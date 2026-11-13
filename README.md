@@ -253,8 +253,7 @@ model) and hosted as the `models-v1` release asset; the site in `site/` is the d
 (static, Cloudflare Pages).
 
 The design, from the two voices to every board's colors, is in
-[`docs/DESIGN.md`](docs/DESIGN.md). The original specification is
-[`docs/MASTER_SPEC.md`](docs/MASTER_SPEC.md). The Python package lives in `src/pco/`,
+[`docs/DESIGN.md`](docs/DESIGN.md). The Python package lives in `src/pco/`,
 and the whole interface is one self-contained page: `src/pco/play/static/index.html`.
 
 </details>
