@@ -27,7 +27,7 @@ from pco.importers.accounts import import_account
 from pco.importers.http import Http
 from pco.importers.pipeline import ImportReport, import_records
 from pco.importers.sources import SourceError, lichess_game_count, pgn_text_records
-from pco.personal.profile import PersonalProfile, train_profile
+from pco.personal.profile import PersonalProfile, profile_dir, train_profile
 from pco.play.twin import GameRow
 from pco.presets import DEFAULT_RECENT_GAMES, DEFAULT_SPEED, PRESETS, preset
 from pco.storage import games as repo
@@ -172,7 +172,7 @@ class Library:
         built = [
             (max(files).name, name)
             for name in players
-            if (files := list((self.settings.profiles_dir / name).glob("profile-*.json")))
+            if (files := list(profile_dir(self.settings.profiles_dir, name).glob("profile-*.json")))
         ]
         if built:
             return max(built)[1]
@@ -475,7 +475,8 @@ class Library:
 
     def _machine_pace(self, player: str) -> dict[str, Any]:
         """The newest build of this player that read every game: this machine's pace."""
-        files = sorted((self.settings.profiles_dir / player).glob("profile-*.json"), reverse=True)
+        directory = profile_dir(self.settings.profiles_dir, player)
+        files = sorted(directory.glob("profile-*.json"), reverse=True)
         key = tuple(f.name for f in files)
         if self._pace_memo.get("key") != key:
             found = build_history(None)
@@ -509,7 +510,7 @@ class Library:
         s = self.settings
         if what == "twin":
             if player:
-                shutil.rmtree(s.profiles_dir / player, ignore_errors=True)
+                shutil.rmtree(profile_dir(s.profiles_dir, player), ignore_errors=True)
         elif what == "everything":
             for suffix in ("", "-wal", "-shm", "-journal"):
                 Path(f"{s.db_path}{suffix}").unlink(missing_ok=True)

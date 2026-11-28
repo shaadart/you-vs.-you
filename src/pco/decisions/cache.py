@@ -111,9 +111,15 @@ class AnalysisCache:
             try:
                 self.conn.execute(sql, params)
             except sqlite3.OperationalError:  # "database is locked" by another process
-                if not self.best_effort:
-                    raise
-                self.skipped_writes += 1
+                self._skip_or_raise()
+
+    def _skip_or_raise(self) -> None:
+        """Inside an `except`, holding the lock. A best-effort cache drops the write and rolls
+        back: a half-open transaction would keep its file lock and block the other process."""
+        if not self.best_effort:
+            raise
+        self.conn.rollback()
+        self.skipped_writes += 1
 
     def put_prior(self, key: str, model_id: str, logprobs: dict[str, float]) -> None:
         blob = zlib.compress(json.dumps(canonical_logprobs(logprobs)).encode())
@@ -144,9 +150,7 @@ class AnalysisCache:
             try:
                 self.conn.commit()
             except sqlite3.OperationalError:
-                if not self.best_effort:
-                    raise
-                self.skipped_writes += 1
+                self._skip_or_raise()
 
     def clear(self) -> None:
         """Forget every cached analysis (positions from your games) and shrink the file."""

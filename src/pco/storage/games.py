@@ -48,15 +48,15 @@ def finish_run(
 def store_raw(conn: sqlite3.Connection, kind: str, text: str, run_id: int) -> int:
     """Insert a raw record unless identical content is already stored; return its id."""
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    row = conn.execute("SELECT id FROM raw_games WHERE content_sha256=?", (digest,)).fetchone()
-    if row:
-        return row[0]
-    cur = conn.execute(
-        "INSERT INTO raw_games (kind, content_sha256, raw_text, first_import_run_id, fetched_at)"
+    # insert first: a check beforehand would race a second importer
+    conn.execute(
+        "INSERT OR IGNORE INTO raw_games"
+        " (kind, content_sha256, raw_text, first_import_run_id, fetched_at)"
         " VALUES (?, ?, ?, ?, ?)",
         (kind, digest, text, run_id, utcnow()),
     )
-    return cur.lastrowid
+    row = conn.execute("SELECT id FROM raw_games WHERE content_sha256=?", (digest,)).fetchone()
+    return row[0]
 
 
 def set_normalize_error(conn: sqlite3.Connection, raw_id: int, error: str | None) -> None:

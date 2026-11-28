@@ -7,7 +7,9 @@ variable > platform default.
 
 from __future__ import annotations
 
+import hashlib
 import os
+import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -22,6 +24,23 @@ def default_home(env: Mapping[str, str] = os.environ) -> Path:
     else:
         base = env.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
     return Path(base) / "pco"
+
+
+def file_component(name: str) -> str:
+    """`name` as exactly one file-name component. Player names come from PGN headers, so one
+    that could leave its folder (or that the filesystem refuses) becomes a hash. Other
+    names stay as they are, so existing files are found. No safe name starts with "~"."""
+    raw = name.encode("utf-8", "surrogatepass")
+    unsafe = name in ("", ".", "..") or name.startswith("~") or len(raw) > 200
+    unsafe = unsafe or "/" in name or "\0" in name
+    if os.name == "nt":
+        unsafe = (
+            unsafe
+            or name.endswith((" ", "."))
+            or re.search(r'[<>:"\\|?*\x00-\x1f]', name) is not None
+            or re.fullmatch(r"(?i)(con|prn|aux|nul|com\d|lpt\d) *(\..*)?", name) is not None
+        )
+    return f"~{hashlib.sha256(raw).hexdigest()[:16]}" if unsafe else name
 
 
 @dataclass(frozen=True)

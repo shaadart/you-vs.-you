@@ -213,6 +213,8 @@ class PlayApp:
             "legal_moves": s.legal_moves(),
             "legal": legal,  # with SAN, for typed move entry
             "san_moves": s.san_moves(),
+            "moves": [m.uci() for m in s.board.move_stack],
+            "positions": s.positions(),  # for looking back at earlier moves
             "last_move": last,
             "check": s.board.is_check(),
             "over": None if over is None else {"result": over.result, "reason": over.reason},

@@ -40,7 +40,7 @@ global.document = {
   createElement: t => new FakeEl(t), createElementNS: (_, t) => new FakeEl(t),
   querySelector: () => null,
   querySelectorAll: sel => (sel === '[data-nav="play"]' ? [playNav] : sel === "[data-nav]" ? navLinks : []),
-  addEventListener() {},
+  addEventListener(t, f) { if (t === "keydown") global.pressKey = key => f({ key, target: {}, preventDefault() {} }); },
   documentElement: new FakeEl("html"),
 };
 global.window = global;
@@ -68,7 +68,7 @@ const base = {
   game: true, fen: START, turn: "white", human_color: "white", human_to_move: true, opponent_to_move: false,
   legal_moves: ["e2e4", "e2e3", "g1f3"],
   legal: [{ uci: "e2e4", san: "e4" }, { uci: "e2e3", san: "e3" }, { uci: "g1f3", san: "Nf3" }],
-  san_moves: [], last_move: null, check: false, over: null, error: null, saved_pgn: null, last_choice: null,
+  san_moves: [], moves: [], positions: [START], last_move: null, check: false, over: null, error: null, saved_pgn: null, last_choice: null,
   whisper: null, elapsed: 0, version: { ...VERSIONS[0], temperature: 0.9 },
 };
 const REFLECTION = {
@@ -120,6 +120,7 @@ global.fetch = async (path, opts) => {
     await new Promise(r => setTimeout(r, 5));  // the server takes a moment
     server = { ...server, human_to_move: false, opponent_to_move: true, last_move: body.uci,
       fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", turn: "black", san_moves: ["e4"],
+      moves: ["e2e4"], positions: [START, "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"],
       whisper: { kind: "unusual", position: "008341", likeness: 0.04, rank: 7, p: 0.01, ply: 0 } };
   }
   if (path === "/api/opponent") server = { ...server, human_to_move: true, opponent_to_move: false, last_move: "e7e5", turn: "white",
@@ -278,6 +279,32 @@ const FORBIDDEN = /\b(ai|bot|engine|computer)\b/i;
   assert(P.resolveTyped("e2e4").match.san === "e4", "uci");
   assert(P.resolveTyped("0-0").match.uci === "e1g1", "castling with zeros");
   assert(P.paceFor({ probability: 1 }) === 250 && P.paceFor({ probability: 0 }) === 1000, "pacing bounds");
+
+  // looking back during a game: arrows show earlier positions, nothing can be played there
+  const E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+  const E5 = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2";
+  server = { ...base, fen: E5, san_moves: ["e4", "e5"], moves: ["e2e4", "e7e5"], positions: [START, E4, E5], last_move: "e7e5" };
+  await P.api("/api/state"); P.go("game"); await tick(); await tick();
+  const on = sq => P.layers.pieces.children.some(u => u.attrs["data-sq"] === sq);
+  assert(byId["move-next"].disabled && !byId["move-prev"].disabled && on("e5"), "starts at the present");
+  await byId["move-prev"].click();
+  assert(P.ui.viewPly === 1 && on("e4") && on("e7") && !on("e5"), "one move back");
+  assert(byId.status.textContent === "An earlier position." && !byId["move-next"].disabled, "says so");
+  const seen = calls.length;
+  P.clickSquare("g1"); P.clickSquare("f3"); await tick();
+  byId.cmd.value = "Nf3"; await byId.cmd.dispatch("keydown", { key: "Enter" }); await tick();
+  assert(calls.length === seen && byId.cmd.value === "Nf3", "no move is played from the past");
+  byId.cmd.value = "";
+  pressKey("ArrowLeft"); pressKey("ArrowLeft");
+  assert(P.ui.viewPly === 0 && on("e2") && byId["move-prev"].disabled, "arrow keys stop at the start");
+  await P.api("/api/state");
+  assert(P.ui.viewPly === 0, "a refresh without a new move keeps your place");
+  pressKey("ArrowRight"); pressKey("ArrowRight");
+  assert(P.ui.viewPly === null && on("e5") && byId["move-next"].disabled, "back to the present");
+  await byId["move-prev"].click();
+  server = { ...server, san_moves: ["e4", "e5", "Nf3"], moves: ["e2e4", "e7e5", "g1f3"], positions: [START, E4, E5, E5] };
+  await P.api("/api/state");
+  assert(P.ui.viewPly === null, "a new move brings you back");
 
   // two-step resign, then the reflection
   const r0 = calls.length;

@@ -286,6 +286,8 @@ svg.board .drag { pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0,0,0
 .moves span { color: var(--ink-2); }
 .moves span.now { color: var(--ink); box-shadow: inset 0 -1px 0 currentColor; justify-self: start; }
 .moves.empty { font: italic 400 15px var(--serif); color: var(--ink-3); }
+.aside .actions { column-gap: 12px; }  /* five controls on one row */
+#move-prev, #move-next { justify-content: center; min-width: 44px; font-size: 16px; }
 
 /* ---- review: replay and the difference ---- */
 .review { max-width: 1180px; margin: 0 auto; padding: 24px 32px 40px; display: grid;
@@ -521,6 +523,8 @@ input[type=range] { width: min(100%, 320px); accent-color: var(--machine); }
         <ol id="moves" class="moves" hidden></ol>
         <div class="actions">
           <button id="toggle-moves" class="quiet" aria-expanded="false">Moves</button>
+          <button id="move-prev" class="quiet" aria-label="Previous move">←</button>
+          <button id="move-next" class="quiet" aria-label="Next move">→</button>
           <button id="resign" class="quiet">Resign</button>
           <button id="flip" class="quiet" title="Flip the board (F)">Flip</button>
         </div>
@@ -732,7 +736,7 @@ input[type=range] { width: min(100%, 320px); accent-color: var(--machine); }
 <div id="shortcuts" class="shortcuts" hidden>
   <p class="label">Keyboard</p>
   <dl><dt>/</dt><dd>type a move</dd><dt>N</dt><dd>meet yourself again</dd><dt>F</dt><dd>flip the board</dd>
-      <dt>← →</dt><dd>step through a replay</dd><dt>Esc</dt><dd>clear · close</dd><dt>?</dt><dd>this panel</dd></dl>
+      <dt>← →</dt><dd>earlier moves · replay</dd><dt>Esc</dt><dd>clear · close</dd><dt>?</dt><dd>this panel</dd></dl>
 </div>
 
 <script>
@@ -753,7 +757,7 @@ const ui = {
   pending: null, anim: null, resignArmed: null, noPace: false, notice: null, overSeen: false,
   version: "current", side: store.get("side", "either"), whisperPly: null, whisperTimer: null,
   sound: store.get("sound", "on") === "on", whispers: store.get("whispers", "on") === "on",
-  diffIndex: 0, replayPly: 0, reviewMode: null, source: null, jobTimer: null, fetchedAt: 0,
+  viewPly: null, diffIndex: 0, replayPly: 0, reviewMode: null, source: null, jobTimer: null, fetchedAt: 0,
   forget: null, settings: null, years: [], tickerTimer: null, tickerFacts: [], tickerIndex: 0, tickerHold: false,
   theme: store.get("theme", "system"), board: store.get("board", "paper"),
 };
@@ -822,6 +826,7 @@ function differenceCopy(d) {
 }
 function statusText() {
   if (!state || !state.game) return "";
+  if (ui.viewPly !== null) return "An earlier position.";
   const o = state.over;
   if (o) {
     const won = (o.result === "1-0") === (state.human_color === "white");
@@ -886,9 +891,12 @@ function syncNav() {
   const href = hasActiveGame() ? "#/game" : "#/";
   for (const a of document.querySelectorAll('[data-nav="play"]')) a.setAttribute("href", href);
 }
+const plyCount = () => ((state && state.moves) || []).length;
 function applyGame(r) {
+  const before = plyCount();
   if (r.data.state) state = r.data.state;
   else if (r.ok) state = r.data;
+  if (plyCount() !== before) ui.viewPly = null;  // a new move is shown where it happens
   ui.fetchedAt = Date.now();
   ui.notice = r.ok ? null : r.data.error;
   ui.pending = null;
@@ -1051,8 +1059,33 @@ function orientation() {
   const human = state && state.human_color === "black" ? "black" : "white";
   return ui.flipped ? (human === "white" ? "black" : "white") : human;
 }
+// Looking back: ui.viewPly is the earlier position on the board, null for the game as it is.
+function lookBack(to) {
+  if (!state || !state.game) return;
+  const ply = Math.max(0, Math.min(plyCount(), to));
+  ui.viewPly = ply === plyCount() ? null : ply;
+  ui.selected = null; ui.promo = null; ui.drag = null; ui.anim = null;
+  renderBoard(); renderAside(); renderPromo();
+}
+const stepBack = by => lookBack((ui.viewPly ?? plyCount()) + by);
+// Whether `uci`, played as move number `ply`, was yours.
+function movedByYou(positions, color, ply) {
+  const humanFirst = (color === "white") === positions[0].includes(" w ");
+  return ((ply - 1) % 2 === 0) === humanFirst;
+}
 function renderBoard() {
   if (!state || !state.game) return;
+  if (ui.viewPly !== null) {
+    const ply = ui.viewPly;
+    board.render({
+      pieces: parseBoard(state.positions[ply]), orientation: orientation(),
+      last: ply ? state.moves[ply - 1] : null,
+      lastBy: ply && movedByYou(state.positions, state.human_color, ply) ? "you" : "twin",
+    });
+    layers.drag.replaceChildren();
+    $("board").setAttribute("aria-label", `Chess board, after ${ply} of ${plyCount()} half-moves`);
+    return;
+  }
   const pending = ui.pending;
   const pieces = pending ? pending.pieces : parseBoard(state.fen);
   const last = pending ? pending.uci : state.last_move;
@@ -1103,8 +1136,10 @@ function renderAside() {
   const moves = $("moves"), san = state.san_moves;
   moves.classList.toggle("empty", san.length === 0);
   if (san.length === 0) moves.replaceChildren(Object.assign(document.createElement("li"), { textContent: "The board is waiting." }));
-  else moves.replaceChildren(...moveRows(san, san.length - 1));
-  moves.scrollTop = moves.scrollHeight;
+  else moves.replaceChildren(...moveRows(san, (ui.viewPly ?? san.length) - 1));
+  if (ui.viewPly === null) moves.scrollTop = moves.scrollHeight;
+  $("move-prev").disabled = (ui.viewPly ?? san.length) === 0;
+  $("move-next").disabled = ui.viewPly === null;
   const resign = $("resign");
   resign.disabled = !!state.over;
   resign.textContent = ui.resignArmed ? "Confirm resign" : "Resign";
@@ -1199,7 +1234,7 @@ async function opponentTurn() {
 
 /* input: click, drag, type */
 function clickSquare(sq) {
-  if (!state || !state.human_to_move || ui.busy || ui.pending) return;
+  if (!state || !state.human_to_move || ui.busy || ui.pending || ui.viewPly !== null) return;
   const pieces = parseBoard(state.fen);
   if (ui.selected && ui.selected !== sq && tryMove(ui.selected, sq)) return;
   ui.selected = mine(pieces[sq]) && sq !== ui.selected ? sq : null;
@@ -1217,7 +1252,7 @@ function svgPoint(e) {
   return pt.matrixTransform(svg.getScreenCTM().inverse());
 }
 $("board").addEventListener("pointerdown", e => {
-  if (!state || !state.human_to_move || ui.busy || ui.pending || e.button > 0) return;
+  if (!state || !state.human_to_move || ui.busy || ui.pending || ui.viewPly !== null || e.button > 0) return;
   const p0 = svgPoint(e), sq = board.sqAt(p0.x, p0.y);
   if (!sq) return;
   const own = mine(parseBoard(state.fen)[sq]);
@@ -1267,7 +1302,7 @@ $("cmd").addEventListener("input", () => {
 $("cmd").addEventListener("keydown", e => {
   if (e.key === "Enter") {
     const { match } = resolveTyped($("cmd").value);
-    if (match && state.human_to_move) { $("cmd").value = ""; $("cmd-hint").textContent = ""; playMove(match.uci); }
+    if (match && state.human_to_move && ui.viewPly === null) { $("cmd").value = ""; $("cmd-hint").textContent = ""; playMove(match.uci); }
   } else if (e.key === "Escape") { $("cmd").value = ""; $("cmd-hint").textContent = ""; $("cmd").blur(); }
 });
 $("retry").addEventListener("click", opponentTurn);
@@ -1285,6 +1320,8 @@ $("toggle-moves").addEventListener("click", () => {
   $("toggle-moves").setAttribute("aria-expanded", String(!moves.hidden));
 });
 $("flip").addEventListener("click", () => { ui.flipped = !ui.flipped; renderBoard(); });
+$("move-prev").addEventListener("click", () => stepBack(-1));
+$("move-next").addEventListener("click", () => stepBack(1));
 
 /* ------------------------------------------------------------ screens */
 async function loadHome() {
@@ -1374,7 +1411,7 @@ async function meet() {
   const color = ui.side === "either" ? (Math.random() < 0.5 ? "white" : "black") : ui.side;
   const r = await request("/api/new", { version: ui.version, color });
   if (!r.ok) { $("meet-notice").hidden = false; $("meet-notice").textContent = r.data.error; return false; }
-  ui.overSeen = false; ui.flipped = false; ui.selected = null; ui.promo = null; ui.whisperPly = null;
+  ui.overSeen = false; ui.flipped = false; ui.selected = null; ui.promo = null; ui.whisperPly = null; ui.viewPly = null;
   reflection = null; clearWhisper();
   applyGame(r);
   $("ritual").classList.add("converge");
@@ -1549,8 +1586,7 @@ $("diff-next").addEventListener("click", () => { ui.diffIndex = Math.min(reflect
 /* replay */
 function renderReplay() {
   const r = reflection, ply = ui.replayPly, last = ply > 0 ? r.moves[ply - 1] : null;
-  const humanFirst = (r.human_color === "white") === r.positions[0].includes(" w ");
-  const byYou = ply > 0 && ((ply - 1) % 2 === 0) === humanFirst;
+  const byYou = ply > 0 && movedByYou(r.positions, r.human_color, ply);
   review.render({ pieces: parseBoard(r.positions[ply]), orientation: r.human_color, last, lastBy: byYou ? "you" : "twin", over: false });
   $("replay-status").textContent = ply === 0 ? "The beginning." : ply === r.moves.length ? "The end." : byYou ? "Your move." : "Your Twin's move.";
   $("replay-count").textContent = `${ply} / ${r.moves.length}`;
@@ -1970,6 +2006,8 @@ document.addEventListener("keydown", e => {
   if (ui.route === "game" && e.key === "/") { e.preventDefault(); $("cmd").focus(); }
   else if (ui.route === "game" && (e.key === "f" || e.key === "F")) { ui.flipped = !ui.flipped; renderBoard(); }
   else if ((e.key === "n" || e.key === "N") && home && home.has_twin) { e.preventDefault(); go("meet"); }
+  else if (ui.route === "game" && e.key === "ArrowLeft") { e.preventDefault(); stepBack(-1); }
+  else if (ui.route === "game" && e.key === "ArrowRight") { e.preventDefault(); stepBack(1); }
   else if (ui.route === "review" && ui.reviewMode === "replay" && e.key === "ArrowLeft") stepReplay(ui.replayPly - 1);
   else if (ui.route === "review" && ui.reviewMode === "replay" && e.key === "ArrowRight") stepReplay(ui.replayPly + 1);
   else if (ui.route === "review" && ui.reviewMode === "difference" && e.key === "ArrowLeft") $("diff-prev").click();

@@ -20,7 +20,7 @@ import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import date, timedelta
 from typing import Any
 
 import chess
@@ -208,12 +208,13 @@ class TwinService:
         raise KeyError(version)
 
     def _recent_cutoff(self) -> str:
-        last = max((g.played_at for g in self.games() if g.played_at), default=None)
-        if last is None:
-            return ""
-        return (datetime.fromisoformat(last[:10]) - timedelta(days=RECENT_DAYS)).strftime(
-            "%Y-%m-%d"
-        )
+        days = {g.played_at[:10] for g in self.games() if g.played_at}
+        for day in sorted(days, reverse=True):
+            try:
+                return (date.fromisoformat(day) - timedelta(days=RECENT_DAYS)).isoformat()
+            except (ValueError, OverflowError):  # stored before importers validated dates
+                continue
+        return ""
 
     @property
     def style_year(self) -> str:

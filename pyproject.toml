@@ -1,6 +1,6 @@
 [project]
 name = "you-vs-you"
-version = "0.2.2"
+version = "0.2.3"
 description = "You vs. You: a local-first chess opponent that learns how you play."
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
@@ -29,7 +29,7 @@ pco = "pco.cli:main"
 you-vs-you = "pco.app:main"
 
 [dependency-groups]
-dev = ["pytest>=8,<9", "ruff>=0.14,<1"]
+dev = ["pytest>=9.0.3,<10", "ruff>=0.14,<1"]
 # Only to re-export the Maia-3 weights to ONNX (scripts/export_onnx.py): `uv sync --group export`.
 # Release builds (packaging/): the frozen app and its icons.
 build = ["pyinstaller>=6.10", "pillow>=10"]

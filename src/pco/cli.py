@@ -20,7 +20,7 @@ from pathlib import Path
 import chess
 
 from pco.assets import MAIA3_5M, AssetError, ensure_asset, stockfish_asset, stockfish_binary
-from pco.config import Settings, load_settings
+from pco.config import Settings, file_component, load_settings
 from pco.importers.http import Http, UrllibHttp
 from pco.importers.pipeline import ImportReport, import_records
 from pco.importers.sources import SourceError, pgn_records
@@ -54,9 +54,11 @@ def _print_data_summary(settings: Settings) -> None:
     for directory in (
         sorted(settings.profiles_dir.glob("*")) if settings.profiles_dir.exists() else []
     ):
-        try:
-            prof = PersonalProfile.latest(settings.profiles_dir, directory.name)
-        except (FileNotFoundError, ValueError) as exc:
+        if not (files := sorted(directory.glob("profile-*.json"))):
+            continue
+        try:  # the folder name is not always the player's name (see file_component)
+            prof = PersonalProfile.load(files[-1])
+        except (OSError, ValueError) as exc:
             print(f"profile {directory.name}: unusable ({exc})")
             continue
         speed = next(
@@ -513,7 +515,7 @@ def cmd_eval(settings: Settings, args: argparse.Namespace) -> int:
         if args.out
         else (
             settings.reports_dir
-            / f"eval-{args.player}-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}.json"
+            / f"eval-{file_component(args.player)}-{datetime.now(UTC):%Y%m%d-%H%M%S}.json"
         )
     )
     out.parent.mkdir(parents=True, exist_ok=True)

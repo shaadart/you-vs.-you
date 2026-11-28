@@ -17,6 +17,7 @@ import urllib.request
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from pco.config import Settings
@@ -34,6 +35,11 @@ class Asset:
     relpath: str  # installed location relative to Settings.assets_dir
     archive_member: str | None = None  # for archives: the single file to extract
     license: str = ""
+    member_sha256: str = ""  # archives: the digest of the extracted file
+
+    @property
+    def installed_sha256(self) -> str:
+        return self.member_sha256 if self.archive_member else self.sha256
 
 
 # The released maia3-5m checkpoint exported to ONNX by scripts/export_onnx.py. That script
@@ -50,7 +56,9 @@ MAIA3_5M = Asset(
 _SF_BASE = "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/"
 
 
-def _stockfish(file: str, sha256: str, member: str, exe: str = "stockfish") -> Asset:
+def _stockfish(
+    file: str, sha256: str, member_sha256: str, member: str, exe: str = "stockfish"
+) -> Asset:
     return Asset(
         name="stockfish-19",
         url=_SF_BASE + file,
@@ -58,26 +66,31 @@ def _stockfish(file: str, sha256: str, member: str, exe: str = "stockfish") -> A
         relpath=f"engines/stockfish-19/{exe}",
         archive_member=f"stockfish/{member}",
         license="GPL-3.0",
+        member_sha256=member_sha256,
     )
 
 
 _SF_MAC = _stockfish(
     "stockfish-macos-universal.tar.gz",
     "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77",
+    "8eed61129d1493c5d1f2fd9323f0c54c47ac49319911fbde18c6b9c87e8b13c5",
     "stockfish-macos-universal",
 )
 # Checksums are the release's published SHA-256 digests; the Linux x86-64, macOS, Windows
-# x86-64 and Linux arm64 archives were also downloaded and hashed by hand. Only these exist
+# x86-64 and Linux arm64 archives were also downloaded and hashed by hand. The second digest
+# is the engine inside each archive, checked whenever it is used. Only these exist
 # for sf_19; other platforms use a Stockfish found on PATH or PCO_STOCKFISH.
 _STOCKFISH = {
     ("linux", "x86_64"): _stockfish(
         "stockfish-linux-x86-64-universal.tar.gz",
         "9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f",
+        "0f83d24cc46d2c66c60f16001af5444873bc112b7d028594513426894c12da19",
         "stockfish-linux-x86-64-universal",
     ),
     ("linux", "aarch64"): _stockfish(
         "stockfish-linux-arm64-universal.tar.gz",
         "fe26cfd1d9db4c8af3d21e24d9ff34cacb31c1f940085a7583da11796f2bac01",
+        "bb6599ef38b7a4ae79200a601c40e81a854219a49dba78b1110e7eb4620609bf",
         "stockfish-linux-arm64-universal",
     ),
     ("darwin", "arm64"): _SF_MAC,
@@ -85,6 +98,7 @@ _STOCKFISH = {
     ("win32", "amd64"): _stockfish(
         "stockfish-windows-x86-64-universal.zip",
         "3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7",
+        "45bc8e4969147db9c2eb533810637994619bff0eacc81ccfd9854394901bcbd0",
         "stockfish-windows-x86-64-universal.exe",
         exe="stockfish.exe",
     ),
@@ -172,6 +186,26 @@ def _extract_member(archive: Path, member: str, dest: Path) -> None:
             shutil.copyfileobj(src, out)
 
 
+@lru_cache(maxsize=16)
+def _digest(path: Path, stamp: tuple[int, ...]) -> str:
+    return sha256_file(path)
+
+
+def intact(path: Path, asset: Asset) -> bool:
+    """Whether a file still has its pinned content. Hashed once per process, and again only
+    when the file changes."""
+    if not asset.installed_sha256:
+        return True
+    st = path.stat()
+    stamp = (st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    return _digest(path, stamp) == asset.installed_sha256
+
+
+def is_installed(settings: Settings, asset: Asset) -> bool:
+    path = asset_path(settings, asset)
+    return path.exists() and intact(path, asset)
+
+
 def ensure_asset(
     settings: Settings,
     asset: Asset,
@@ -179,14 +213,19 @@ def ensure_asset(
     offline: bool = False,
     progress: Progress | None = None,
 ) -> Path:
-    """Return the installed asset path, downloading and verifying it if missing."""
+    """Return the installed asset path, downloading and verifying it if missing or damaged."""
     installed = asset_path(settings, asset)
-    if installed.exists():
-        return _executable(installed) if asset.archive_member else installed
     target = settings.assets_dir / asset.relpath  # downloads always go to the data home
     local = bundled_archive(asset)
+    problem = "is not installed at"
+    if installed.exists():
+        if intact(installed, asset):
+            return _executable(installed) if asset.archive_member else installed
+        problem = "is damaged or was replaced at"
+        if installed != target:  # inside the app: nothing here can repair it
+            raise AssetError(f"{asset.name} {problem} {installed}; reinstall the app.")
     if offline and local is None:
-        raise AssetError(f"{asset.name} is not installed at {target}; run `pco setup`.")
+        raise AssetError(f"{asset.name} {problem} {target}; run `pco setup`.")
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
         download = Path(tmp) / "download"
@@ -229,8 +268,10 @@ def stockfish_binary(settings: Settings, *, offline: bool = True) -> Path:
             raise AssetError(f"PCO_STOCKFISH points to a missing file: {settings.stockfish_path}")
         return settings.stockfish_path
     asset = stockfish_asset()
-    if asset and asset_path(settings, asset).exists():
-        return _executable(asset_path(settings, asset))
+    if asset and (path := asset_path(settings, asset)).exists():
+        if intact(path, asset):
+            return _executable(path)
+        return ensure_asset(settings, asset, offline=offline)  # repair, or say how to
     if asset and bundled_archive(asset) is not None:  # unpack the copy shipped in the app
         return ensure_asset(settings, asset, offline=True)
     found = shutil.which("stockfish")
