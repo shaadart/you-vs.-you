@@ -253,6 +253,8 @@ def test_onboarding_import_build_play_reflect_forget(server):
     assert call(srv, "GET", "/api/settings")[0] == 200
     assert call(srv, "GET", "/api/home")[1]["game"]["plies"] == len(state["san_moves"])
     assert call(srv, "GET", "/api/state")[1]["fen"] == state["fen"]
+    assert len(state["positions"]) == len(state["moves"]) + 1 == len(state["san_moves"]) + 1
+    assert state["positions"][-1] == state["fen"] and state["moves"][-1] == state["last_move"]
     status, body = call(srv, "GET", "/api/reflection")
     assert status == 409 and "not over" in body["error"]
     call(srv, "POST", "/api/resign", {})

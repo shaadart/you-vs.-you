@@ -13,6 +13,8 @@ import io
 import json
 import re
 from dataclasses import dataclass, replace
+from datetime import date as date_type
+from datetime import time as time_type
 
 import chess
 import chess.pgn
@@ -67,9 +69,10 @@ def _header(headers: chess.pgn.Headers, key: str) -> str | None:
 
 def _elo(value: str | None) -> int | None:
     try:
-        return int(value) if value else None
+        elo = int(value) if value else None
     except ValueError:
         return None
+    return elo if elo is not None and 0 <= elo <= 9999 else None
 
 
 def _played_at(headers: chess.pgn.Headers) -> str | None:
@@ -80,9 +83,17 @@ def _played_at(headers: chess.pgn.Headers) -> str | None:
     if not m:
         return None
     day = "-".join(m.groups())
-    time = _header(headers, "UTCTime") if _header(headers, "UTCDate") else None
-    if time and re.fullmatch(r"\d{2}:\d{2}:\d{2}", time):
-        return f"{day}T{time}Z"
+    try:
+        date_type.fromisoformat(day)
+    except ValueError:  # e.g. 2026.99.99
+        return None
+    clock = _header(headers, "UTCTime") if _header(headers, "UTCDate") else None
+    if clock and re.fullmatch(r"\d{2}:\d{2}:\d{2}", clock):
+        try:
+            time_type.fromisoformat(clock)
+        except ValueError:
+            return day
+        return f"{day}T{clock}Z"
     return day
 
 
@@ -93,7 +104,7 @@ def parse_time_control(tc: str | None) -> tuple[int | None, int | None, bool]:
     # '-' unlimited; '1/86400' chess.com daily; '14 days per move' lichess correspondence
     if tc == "-" or "/" in tc or "day" in tc.lower():
         return None, None, True
-    m = re.fullmatch(r"(\d+)(?:\+(\d+))?", tc)
+    m = re.fullmatch(r"(\d{1,7})(?:\+(\d{1,7}))?", tc)  # bounded: stored in SQLite
     if not m:
         return None, None, False
     return int(m.group(1)), int(m.group(2) or 0), False
@@ -241,5 +252,10 @@ def normalize(kind: str, text: str) -> NormalizedGame:
         return NORMALIZERS[kind](text)
     except NormalizationError:
         raise
-    except (ValueError, KeyError, TypeError) as exc:  # malformed JSON / FEN / headers
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        OverflowError,
+    ) as exc:  # malformed JSON / FEN / headers
         raise NormalizationError(f"{type(exc).__name__}: {exc}") from exc

@@ -21,6 +21,7 @@ import numpy as np
 
 from pco import __version__
 from pco.analysis.stockfish import Evaluator
+from pco.config import file_component
 from pco.decisions.analysis import AnalysisConfig, DecisionBuilder
 from pco.decisions.cache import AnalysisCache
 from pco.decisions.episodes import player_episodes
@@ -75,7 +76,7 @@ class PersonalProfile:
         return FeatureSpec(tuple(self.feature_groups))
 
     def save(self, root: Path) -> Path:
-        directory = root / self.player
+        directory = profile_dir(root, self.player)
         directory.mkdir(parents=True, exist_ok=True)
         stamp = self.created_at.replace(":", "").replace("-", "")
         path = directory / f"profile-{stamp}.json"
@@ -97,10 +98,15 @@ class PersonalProfile:
 
     @classmethod
     def latest(cls, root: Path, player: str) -> PersonalProfile:
-        files = sorted((root / player).glob("profile-*.json"))
+        files = sorted(profile_dir(root, player).glob("profile-*.json"))
         if not files:
             raise FileNotFoundError(f"no profile for {player!r}; run `pco train {player}`")
         return cls.load(files[-1])
+
+
+def profile_dir(root: Path, player: str) -> Path:
+    """The one folder under `root` that holds a player's profiles."""
+    return root / file_component(player)
 
 
 def train_profile(

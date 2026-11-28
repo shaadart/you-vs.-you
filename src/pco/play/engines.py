@@ -15,8 +15,8 @@ from pco.assets import (
     MAIA3_5M,
     Asset,
     AssetError,
-    asset_path,
     ensure_asset,
+    is_installed,
     stockfish_asset,
     stockfish_binary,
 )
@@ -73,7 +73,7 @@ class Engines:
     def missing(self) -> list[tuple[str, Asset]]:
         """(label, asset) for every download still needed."""
         out = []
-        if not asset_path(self.settings, MAIA3_5M).exists():
+        if not is_installed(self.settings, MAIA3_5M):
             out.append(("the model", MAIA3_5M))
         try:
             stockfish_binary(self.settings)

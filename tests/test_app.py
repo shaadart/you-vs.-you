@@ -254,6 +254,7 @@ def test_every_platform_build_is_pinned():
         assert re.fullmatch(r"[0-9a-f]{64}", asset.sha256)
         assert asset.url.startswith("https://github.com/official-stockfish/Stockfish/releases/")
         assert asset.archive_member
+        assert re.fullmatch(r"[0-9a-f]{64}", asset.member_sha256)
     assert assets._STOCKFISH[("win32", "amd64")].relpath.endswith(".exe")
     assert re.fullmatch(r"[0-9a-f]{64}", assets.MAIA3_5M.sha256)
 

@@ -69,6 +69,15 @@ class GameSession:
             board.push(move)
         return out
 
+    def positions(self) -> list[str]:
+        """Every position of the game as FEN, from the start to the one on the board."""
+        board = chess.Board(self.start_fen)
+        out = [board.fen()]
+        for move in self.board.move_stack:
+            board.push(move)
+            out.append(board.fen())
+        return out
+
     # ------------------------------------------------------------------ actions
 
     def play_human(self, uci: str) -> None:
