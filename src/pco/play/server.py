@@ -241,7 +241,7 @@ class PlayApp:
             out["estimate"] = self.estimate()
         with self.lock:
             s = self.session
-            if s is not None and s.over is None and s.board.move_stack:
+            if s is not None and s.over is None:
                 out["game"] = {"version": self.version["label"], "plies": len(s.board.move_stack)}
         return out
 

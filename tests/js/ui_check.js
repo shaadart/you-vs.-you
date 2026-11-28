@@ -31,10 +31,16 @@ class FakeEl {
   getScreenCTM() { return { inverse: () => ({}) }; }
 }
 const byId = {};
+const playNav = Object.assign(new FakeEl("a"), { dataset: { nav: "play" }, attrs: { href: "#/" } });
+const styleNav = Object.assign(new FakeEl("a"), { dataset: { nav: "style" }, attrs: { href: "#/style" } });
+const settingsNav = Object.assign(new FakeEl("a"), { dataset: { nav: "settings" }, attrs: { href: "#/settings" } });
+const navLinks = [playNav, styleNav, settingsNav];
 global.document = {
   getElementById: id => (byId[id] ||= new FakeEl("div")),
   createElement: t => new FakeEl(t), createElementNS: (_, t) => new FakeEl(t),
-  querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
+  querySelector: () => null,
+  querySelectorAll: sel => (sel === '[data-nav="play"]' ? [playNav] : sel === "[data-nav]" ? navLinks : []),
+  addEventListener() {},
   documentElement: new FakeEl("html"),
 };
 global.window = global;
@@ -216,6 +222,7 @@ const FORBIDDEN = /\b(ai|bot|engine|computer)\b/i;
   await P.meet(); await tick(); await tick();
   assert(JSON.stringify(calls.find(c => c[0] === "/api/new")[1]) === '{"version":"current","color":"white"}', "new game sent");
   assert(P.ui.route === "game" && !byId["s-game"].hidden, "game shown");
+  assert(playNav.getAttribute("href") === "#/game", "play nav points to active game");
   assert(P.layers.squares.children.length === 64 && P.layers.pieces.children.length === 32, "board drawn");
   assert(byId.status.textContent === "Your move.", "status " + byId.status.textContent);
   assert(byId["twin-meta"].textContent === "Current You · 1135", "opponent identity " + byId["twin-meta"].textContent);
@@ -232,6 +239,17 @@ const FORBIDDEN = /\b(ai|bot|engine|computer)\b/i;
   assert(byId["whisper-text"].textContent === "That was unusual.", "whisper " + byId["whisper-text"].textContent);
   assert(byId["whisper-machine"].textContent === "POSITION 008341 · FAMILIARITY 0.04", "whisper machine voice");
   assert(!byId.whisper.classList.contains("off"), "whisper visible");
+
+  // opening Settings mid-game preserves the active game and Play returns straight to the board
+  const newCallsBeforeSettings = calls.filter(c => c[0] === "/api/new").length;
+  const fenBeforeSettings = P.state.fen;
+  P.go("settings"); await tick(); await tick();
+  assert(P.ui.route === "settings" && !byId["s-settings"].hidden, "settings shown");
+  assert(playNav.getAttribute("href") === "#/game", "play nav stays on active game while in settings");
+  P.go("game"); await tick(); await tick();
+  assert(P.ui.route === "game" && !byId["s-game"].hidden, "returned to game");
+  assert(P.state.fen === fenBeforeSettings && calls.filter(c => c[0] === "/api/new").length === newCallsBeforeSettings,
+    "game state preserved across settings visit");
 
   // local move application: castling, en passant, promotion
   let pcs = P.afterMove(P.parseBoard("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"), "e1g1");
@@ -267,6 +285,7 @@ const FORBIDDEN = /\b(ai|bot|engine|computer)\b/i;
   assert(calls.length === r0 && byId.resign.textContent === "Confirm resign", "first click only arms");
   await byId.resign.click(); await tick(); await tick(); await tick();
   assert(calls.some((c, i) => i >= r0 && c[0] === "/api/resign"), "second click resigns");
+  assert(playNav.getAttribute("href") === "#/", "play nav returns to home once game is over");
   assert(P.ui.route === "reflection", "game over leads to the reflection, route " + P.ui.route);
   await tick(); await tick();
   assert(byId["ref-title"].textContent === "YOU WON." && byId["ref-sub"].textContent === "Barely.", "won, barely");

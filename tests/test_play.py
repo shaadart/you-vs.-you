@@ -239,6 +239,8 @@ def test_onboarding_import_build_play_reflect_forget(server):
 
     status, state = call(srv, "POST", "/api/new", {"version": "current", "color": "black"})
     assert status == 200 and state["version"]["label"] == "Current You"
+    _, h = call(srv, "GET", "/api/home")
+    assert h["game"] == {"version": "Current You", "plies": 0}
     assert state["opponent_to_move"] and "engine" not in json.dumps(state["version"]).lower()
     rng = random.Random(5)
     for _ in range(6):
@@ -247,9 +249,14 @@ def test_onboarding_import_build_play_reflect_forget(server):
             assert status == 200 and state["last_choice"]["san"]
         status, state = call(srv, "POST", "/api/move", {"uci": rng.choice(state["legal_moves"])})
         assert status == 200 and "whisper" in state
+    # Opening or updating Settings mid-game leaves the ongoing session untouched.
+    assert call(srv, "GET", "/api/settings")[0] == 200
+    assert call(srv, "GET", "/api/home")[1]["game"]["plies"] == len(state["san_moves"])
+    assert call(srv, "GET", "/api/state")[1]["fen"] == state["fen"]
     status, body = call(srv, "GET", "/api/reflection")
     assert status == 409 and "not over" in body["error"]
     call(srv, "POST", "/api/resign", {})
+    assert call(srv, "GET", "/api/home")[1]["game"] is None
     status, r = call(srv, "GET", "/api/reflection")
     assert status == 200 and r["outcome"] == "resigned" and r["version"]["id"] == "current"
     assert list((home / "played").glob("*.pgn"))

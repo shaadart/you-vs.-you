@@ -881,12 +881,18 @@ async function request(path, body) {
     return { ok: false, data: { error: "Lost the connection. Is `pco play` still running?" } };
   }
 }
+const hasActiveGame = () => !!(state ? state.game && !state.over : home && home.game);
+function syncNav() {
+  const href = hasActiveGame() ? "#/game" : "#/";
+  for (const a of document.querySelectorAll('[data-nav="play"]')) a.setAttribute("href", href);
+}
 function applyGame(r) {
   if (r.data.state) state = r.data.state;
   else if (r.ok) state = r.data;
   ui.fetchedAt = Date.now();
   ui.notice = r.ok ? null : r.data.error;
   ui.pending = null;
+  syncNav();
   renderGame();
   return r.ok;
 }
@@ -915,9 +921,11 @@ function show(name, param) {
   // Nothing plays until the model and the engine are on this machine.
   if (home && home.setup && !home.setup.ready && !["setup", "settings"].includes(name)) name = "setup";
   ui.route = name; ui.param = param;
+  if (name !== "game") ui.drag = null;
   for (const s of SCREENS) $("s-" + s).hidden = s !== name;
   for (const a of document.querySelectorAll("[data-nav]"))
     a.setAttribute("aria-current", a.dataset.nav === NAV[name] ? "page" : "false");
+  syncNav();
   if (name === "meet" || name === "build") ui.jobAcknowledged = !jobRunning();
   renderPill();
   (ENTER[name] || (() => {}))(param);
@@ -1281,7 +1289,7 @@ $("flip").addEventListener("click", () => { ui.flipped = !ui.flipped; renderBoar
 /* ------------------------------------------------------------ screens */
 async function loadHome() {
   const r = await request("/api/home");
-  if (r.ok) home = r.data;
+  if (r.ok) { home = r.data; syncNav(); }
   return r.ok;
 }
 const ENTER = {
@@ -1717,7 +1725,7 @@ function renderSettings(s) {
   $("set-players").hidden = (s.players || []).length < 2;
   $("set-player").replaceChildren(...(s.players || []).map(name => {
     const b = document.createElement("button"); b.textContent = name; b.dataset.p = name;
-    b.addEventListener("click", async () => { const r = await request("/api/player", { name }); if (r.ok) { home = r.data; ENTER.settings(); } });
+    b.addEventListener("click", async () => { const r = await request("/api/player", { name }); if (r.ok) { home = r.data; state = null; reflection = null; syncNav(); ENTER.settings(); } });
     return b;
   }));
   seg($("set-player"), s.player, "p");
@@ -1769,6 +1777,7 @@ for (const b of $("set-board").children) b.addEventListener("click", () => {
 });
 for (const b of $("set-whispers").children) b.addEventListener("click", () => {
   ui.whispers = b.dataset.v === "on"; store.set("whispers", b.dataset.v); seg($("set-whispers"), b.dataset.v, "v");
+  if (!ui.whispers) clearWhisper();
 });
 for (const b of $("set-sound").children) b.addEventListener("click", () => {
   ui.sound = b.dataset.v === "on"; store.set("sound", b.dataset.v); seg($("set-sound"), b.dataset.v, "v");
@@ -1807,7 +1816,7 @@ $("forget-go").addEventListener("click", async () => {
   const r = await request("/api/forget", { what: ui.forget, confirm: $("forget-word").value });
   $("forget-confirm").hidden = true;
   if (!r.ok) { $("set-notice").hidden = false; $("set-notice").textContent = r.data.error; return; }
-  home = r.data; state = null; reflection = null;
+  home = r.data; state = null; reflection = null; syncNav();
   go(home.games ? "" : "import");
 });
 
@@ -1992,7 +2001,7 @@ function tick(capture) {
   show(r.name, r.param);
 })();
 
-window.__pco = { clickSquare, resolveTyped, paceFor, statusText, playMove, opponentTurn, api, ui, layers, go, show,
+window.__pco = { clickSquare, resolveTyped, paceFor, statusText, playMove, opponentTurn, api, ui, layers, go, show, syncNav,
   homeSummary, whisperCopy, reflectionCopy, differenceCopy, afterMove, parseBoard, meet, renderJob,
   timeLeft, about, estimateLine, glimpseCopy, glimpseClick, renderPill, pollJob, tickerFacts, tickTo,
   applyAppearance, chooseTheme, spring, dwellFor,
