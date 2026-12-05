@@ -18,7 +18,7 @@ from pco.play.opponent import OpponentError
 from pco.play.server import PlayApp
 from pco.play.session import SessionError
 from pco.play.twin import GameRow, TwinService, position_id
-from pco.presets import DEFAULT_RECENT_GAMES
+from pco.presets import DEFAULT_RECENT_GAMES, PRESETS
 
 
 @pytest.fixture(scope="module")
@@ -277,14 +277,13 @@ def test_build_plans_rest_on_what_is_known(built, tmp_path):
     assert plan["basis"] == "last build"
     assert plan["stages"]["FINDING PATTERNS"] == round(20.0 * decisions / per, 1)
     # a new depth reads every game again, at that depth's measured rate
-    library.set_prefs({"speed": "standard"})
-    try:
-        changed = library.build_plan("Me", games, prev=timed)
-    finally:
-        library.set_prefs({"speed": None})
+    fresh.set_prefs({"speed": "standard", "workers": 1})
+    changed = fresh.build_plan("Me", games, prev=timed)
     assert changed["rereads"] and changed["new_decisions"] == decisions
     assert changed["depth"] == "standard"
-    assert changed["stages"]["REMEMBERING"] == pytest.approx(decisions / changed["rate"], abs=0.2)
+    rate = PRESETS["standard"].est_decisions_per_s / 4
+    assert changed["stages"]["REMEMBERING"] == round(decisions / rate, 1)
+    assert changed["rate"] == round(rate, 1)
 
 
 def test_time_left_is_measured_when_possible_and_planned_otherwise():
