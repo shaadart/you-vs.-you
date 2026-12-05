@@ -55,7 +55,7 @@ if sys.platform == "darwin":
         bundle_identifier="com.madebyshaad.youvsyou",
         info_plist={
             "CFBundleDisplayName": "You vs. You",
-            "CFBundleShortVersionString": "0.2.4",
+            "CFBundleShortVersionString": "0.2.5",
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "11.0",
         },
