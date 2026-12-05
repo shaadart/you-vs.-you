@@ -88,9 +88,9 @@ and you meet who you were then.
 
 <img src="docs/screenshots/building.png" alt="Rebuilding your Twin. About a minute left. Each stage listed, the current one counting decisions." width="100%">
 
-The first time, it reads every move you've made in your last 2,000 games. On my
-12-core machine that takes about half an hour. After that, only new games are read,
-so a rebuild takes a couple of minutes.
+The first time, it reads your most recent dated games, up to 2,000. Auto uses
+Thorough for up to 100 games, Balanced for 101–500, and Quick for larger libraries.
+You can choose a depth in Settings. Rebuilds reuse cached analysis at the same depth.
 
 It always tells you what it's doing, how far along it is, and roughly how much time
 is left. You can wander off while it works. It keeps going, and a small dot in the

@@ -625,10 +625,10 @@ input[type=range] { width: min(100%, 320px); accent-color: var(--machine); }
     <section>
       <p class="label">Analysis depth</p>
       <div class="seg" id="set-depth" role="group" aria-label="Analysis depth">
-        <button data-speed="lite">Quick</button><button data-speed="standard">Balanced</button><button data-speed="deep">Thorough</button>
+        <button data-speed="auto">Auto</button><button data-speed="lite">Quick</button><button data-speed="standard">Balanced</button><button data-speed="deep">Thorough</button>
       </div>
       <p id="set-depth-machine" class="machine" style="margin-top:10px"></p>
-      <p class="note">Used the next time your Twin is rebuilt, which then reads every game again, once. Deeper is slower; on three players it was not more accurate.</p>
+      <p class="note">Auto chooses a depth based on how many dated games you have. A different depth reads your training games again on the next build.</p>
     </section>
     <section>
       <p class="label">Hardware</p>
@@ -1735,11 +1735,14 @@ function renderSettings(s) {
   $("set-rebuild").textContent = s.twin ? "Rebuild your Twin" : "Build your Twin";
   $("set-estimate").textContent = estimateLine(s.estimate);
   renderSettingsJob();
-  seg($("set-depth"), s.prefs.speed, "speed");
-  const pr = s.presets[s.prefs.speed];
-  const e = s.estimate, mine = e && e.depth === s.prefs.speed && e.basis !== "measured";
-  $("set-depth-machine").textContent = `${pr.candidates} CANDIDATES · ${n(pr.nodes)} NODES · ~${Math.round(mine ? e.rate : pr.rate)} DECISIONS/S`
-    + (mine ? " ON THIS MACHINE" : "");
+  seg($("set-depth"), s.prefs.speed ?? "auto", "speed");
+  const e = s.estimate, depth = s.prefs.speed ?? e?.depth;
+  const pr = s.presets[depth], mine = e && e.depth === depth && e.basis !== "measured";
+  $("set-depth-machine").textContent = pr
+    ? (s.prefs.speed === null ? `${SPEEDS[depth].toUpperCase()} · ` : "")
+      + `${pr.candidates} CANDIDATES · ${n(pr.nodes)} NODES · ~${Math.round(mine ? e.rate : pr.rate)} DECISIONS/S`
+      + (mine ? " ON THIS MACHINE" : "")
+    : "DEPTH IS CHOSEN AFTER IMPORT";
   const max = Math.min(8, s.cores || 1), workers = s.prefs.workers || s.default_workers;
   const wb = [];
   for (let k = 1; k <= max; k++) { const b = document.createElement("button"); b.dataset.w = String(k); b.textContent = String(k); wb.push(b); }
@@ -1777,7 +1780,7 @@ async function saveSettings(change) {
   if (!r.ok) $("set-notice").textContent = r.data.error;
   else ENTER.settings();
 }
-for (const b of $("set-depth").children) b.addEventListener("click", () => saveSettings({ speed: b.dataset.speed }));
+for (const b of $("set-depth").children) b.addEventListener("click", () => saveSettings({ speed: b.dataset.speed === "auto" ? null : b.dataset.speed }));
 for (const b of $("set-updates").children) b.addEventListener("click", () => saveSettings({ check_updates: b.dataset.v === "on" }));
 const THEMES = ["light", "dark", "blue", "pink"];
 const ROOM_BOARD = { pink: "blush", blue: "terminal" };  // a room's own board, when you're still on Paper
@@ -1917,7 +1920,7 @@ function renderJob(job) {
   $("build-eta").textContent = running ? timeLeft(job.eta) : "";
   $("build-eta-machine").textContent = etaMachine(job);
   $("build-first").hidden = !(running && (m.first || m.rereads));
-  $("build-first").textContent = m.first ? "The first time is the slowest. After this, only new games are read."
+  $("build-first").textContent = m.first ? "Your first build takes longer. Rebuilds at the same depth reuse earlier analysis."
     : "A new depth means reading every game again, once.";
   const names = job.kind === "import" ? ["FINDING YOUR GAMES", ...BUILD_STAGES] : BUILD_STAGES;
   const shown = running ? names : names.filter(s => job.stages.includes(s));

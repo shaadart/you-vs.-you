@@ -357,7 +357,7 @@ class PlayApp:
         plan = self.library.build_plan(player, self.library.load_games(player))
         job.plan = plan["stages"]
         job.meta.update({k: plan[k] for k in ("first", "rereads", "depth", "basis", "decisions")})
-        return self.library.build(say, player, self.cache)
+        return self.library.build(say, player, self.cache, speed=plan["depth"])
 
     def open_update(self) -> dict[str, Any]:
         """Show the release page in the system browser (the URL was checked when found)."""

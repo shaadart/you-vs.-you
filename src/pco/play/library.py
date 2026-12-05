@@ -29,7 +29,7 @@ from pco.importers.pipeline import ImportReport, import_records
 from pco.importers.sources import SourceError, lichess_game_count, pgn_text_records
 from pco.personal.profile import PersonalProfile, profile_dir, train_profile
 from pco.play.twin import GameRow
-from pco.presets import DEFAULT_RECENT_GAMES, DEFAULT_SPEED, PRESETS, preset
+from pco.presets import DEFAULT_RECENT_GAMES, PRESETS, preset
 from pco.storage import games as repo
 from pco.storage.db import connect
 
@@ -38,7 +38,7 @@ Trainer = Callable[[], tuple[Any, Callable[[], Any], Callable[[], None] | None]]
 Report = Callable[..., None]  # (stage, detail="", fraction=None)
 
 DEFAULT_PREFS: dict[str, Any] = {
-    "speed": DEFAULT_SPEED,
+    "speed": None,
     "workers": None,
     "temperature": None,
     "check_updates": True,
@@ -117,6 +117,18 @@ def real_trainer(settings: Settings) -> Trainer:
 
 def default_workers() -> int:
     return max(1, min(4, (os.cpu_count() or 2) - 2))
+
+
+def _training_games(games: list[GameRow]) -> list[GameRow]:
+    return [g for g in games if g.played_at and g.own_moves()]
+
+
+def _automatic_speed(game_count: int) -> str:
+    if game_count <= 100:
+        return "deep"
+    if game_count <= 500:
+        return "standard"
+    return "lite"
 
 
 def most_common_name(pgn_text: str) -> str | None:
@@ -258,7 +270,11 @@ class Library:
     def set_prefs(self, changes: dict[str, Any]) -> dict[str, Any]:
         prefs = self.prefs()
         for key, value in changes.items():
-            if key == "speed" and value not in PRESETS:
+            if (
+                key == "speed"
+                and value is not None
+                and (not isinstance(value, str) or value not in PRESETS)
+            ):
                 raise LibraryError(f"unknown analysis depth {value!r}")
             if key == "workers" and value is not None:
                 if not isinstance(value, int) or not 1 <= value <= (os.cpu_count() or 1):
@@ -393,9 +409,9 @@ class Library:
           when there was none or the depth changed (every game is read again).
         New decisions are always priced at the depth's measured cold analysis rate."""
         prefs = self.prefs()
-        pr = preset(prefs["speed"])
+        dated = _training_games(games)
+        pr = preset(prefs["speed"] or _automatic_speed(len(dated)))
         workers = prefs["workers"] or default_workers()
-        dated = [g for g in games if g.played_at]
         window = dated[-DEFAULT_RECENT_GAMES:]
         decisions = sum(g.own_moves() for g in window)
         prev = prev or self.latest_profile(player)
@@ -440,16 +456,23 @@ class Library:
             "new_decisions": new,
             "first": prev is None,
             "rereads": prev is not None and not same,
-            "depth": prefs["speed"],
+            "depth": pr.name,
             "basis": basis,
             "rate": round(cold_rate, 1),  # decisions/s for games read for the first time
         }
 
-    def build(self, say: Report, player: str, cache) -> PersonalProfile:
+    def build(
+        self, say: Report, player: str, cache, *, speed: str | None = None
+    ) -> PersonalProfile:
         """Train and save a new Twin with the preferred depth (cached work is reused)."""
         if self._trainer is None:
             raise LibraryError("building is not available here")
         prefs = self.prefs()
+        speed = (
+            speed
+            or prefs["speed"]
+            or _automatic_speed(len(_training_games(self.load_games(player))))
+        )
         prior, make_evaluator, cleanup = self._trainer()
         conn = self._connect()
         try:
@@ -459,7 +482,7 @@ class Library:
                 prior,
                 make_evaluator,
                 cache,
-                config=preset(prefs["speed"]).analysis,
+                config=preset(speed).analysis,
                 workers=prefs["workers"] or default_workers(),
                 previous=self.latest_profile(player),
                 recent_games=DEFAULT_RECENT_GAMES,

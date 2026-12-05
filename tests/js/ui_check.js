@@ -5,7 +5,8 @@
 // progressive copy, the difference and replay boards, build stages, and that alert() is
 // never used. Run by tests/test_ui_js.py.
 const fs = require("fs");
-const src = fs.readFileSync(process.argv[2], "utf8").match(/<script>([\s\S]*)<\/script>/)[1];
+const html = fs.readFileSync(process.argv[2], "utf8");
+const src = html.match(/<script>([\s\S]*)<\/script>/)[1];
 
 class FakeEl {
   constructor(tag) {
@@ -52,6 +53,11 @@ global.location = { get hash() { return hash; },
 global.localStorage = { getItem: () => null, setItem() {} };
 global.requestAnimationFrame = cb => setTimeout(cb, 0);
 global.alert = m => { throw new Error("alert() must not be used: " + m); };
+const depthButtons = document.getElementById("set-depth");
+const depthMarkup = html.match(/id="set-depth"[^>]*>([\s\S]*?)<\/div>/)[1];
+for (const [, speed] of depthMarkup.matchAll(/data-speed="([^"]+)"/g)) {
+  depthButtons.appendChild(Object.assign(new FakeEl("button"), { dataset: { speed } }));
+}
 
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const HOME = { player: "me", players: ["me"], has_twin: true, games: 10734, decisions: 400000,
@@ -92,7 +98,7 @@ const YEARS = [  // newest first, as the server sends them
   { year: "2022", games: 121, rating: 486, signature: null, tempos: ["bullet"], version: null, now: false },
   { year: "2021", games: 838, rating: 592, signature: { move: "1.e3", share: 0.6 }, tempos: ["bullet"], version: "year-2021", now: false },
 ];
-let server = { ...base }, home = { ...HOME }, job = null;
+let server = { ...base }, home = { ...HOME }, job = null, preferredSpeed = null;
 const calls = [];
 const reply = (s, ok = true) => ({ ok, json: async () => s });
 global.fetch = async (path, opts) => {
@@ -103,11 +109,13 @@ global.fetch = async (path, opts) => {
   if (path === "/api/reflection") return reply(REFLECTION);
   if (path === "/api/job") return reply({ job });
   if (path === "/api/archive") return reply({ player: "me", years: YEARS });
-  if (path === "/api/settings" && !body) return reply({ player: "me", players: ["me"], prefs: { speed: "lite", workers: null, temperature: null },
-    presets: { lite: { candidates: 3, nodes: 3000, rate: 70 } }, accounts: [{ platform: "chesscom", username: "me", last_import: null }],
+  if (path === "/api/settings" && body) { preferredSpeed = body.speed; return reply({}); }
+  if (path === "/api/settings" && !body) return reply({ player: "me", players: ["me"], prefs: { speed: preferredSpeed, workers: null, temperature: null },
+    presets: { lite: { candidates: 3, nodes: 3000, rate: 70 }, standard: { candidates: 5, nodes: 10000, rate: 45 } },
+    accounts: [{ platform: "chesscom", username: "me", last_import: null }],
     storage: { home: "/h", games_bytes: 1, analysis_bytes: 1, twin_bytes: 1, played_games: 0 }, cores: 12, default_workers: 4,
     twin: { built: "2026-10-26T00:00:00Z", depth: "lite" }, can_import: true, forget_word: "FORGET",
-    estimate: { seconds: 100, new_decisions: 0, first: false, rereads: false } });
+    estimate: { seconds: 100, new_decisions: 0, first: false, rereads: false, depth: preferredSpeed ?? "lite" } });
   if (path === "/api/glimpse" && !body) return reply(glimpseMode === "yours" ? GLIMPSE : PEOPLE);
   if (path === "/api/glimpse") return reply(glimpseMode === "yours"
     ? { mode: "yours", you: { uci: body.uci, san: "e4", count: 2, p: 0.1 }, usual: { uci: "d2d4", san: "d4", count: 63 }, seen: 80,
@@ -364,6 +372,13 @@ const FORBIDDEN = /\b(ai|bot|engine|computer)\b/i;
 
   // work in progress is joined, never refused, and follows you around the app
   P.go("settings"); await tick(); await tick();
+  const auto = depthButtons.children.find(b => b.dataset.speed === "auto");
+  const balanced = depthButtons.children.find(b => b.dataset.speed === "standard");
+  assert(auto.getAttribute("aria-pressed") === "true" && byId["set-depth-machine"].textContent.startsWith("QUICK"), "Auto shows the upcoming depth");
+  await balanced.click(); await tick(); await tick();
+  assert(preferredSpeed === "standard" && balanced.getAttribute("aria-pressed") === "true", "manual depth can be selected");
+  await auto.click(); await tick(); await tick();
+  assert(preferredSpeed === null && auto.getAttribute("aria-pressed") === "true", "Auto clears the manual choice");
   await P.pollJob();
   P.ui.jobAcknowledged = false;
   const b0 = calls.length;
@@ -371,7 +386,7 @@ const FORBIDDEN = /\b(ai|bot|engine|computer)\b/i;
   assert(calls.some((c, i) => i >= b0 && c[0] === "/api/build") && P.ui.route === "build", "rebuild joins and shows the work");
   assert(byId["build-head"].textContent === "Building your Twin." && byId["build-eta"].textContent === "About 25 minutes left.", "build head + eta");
   assert(byId["build-eta-machine"].textContent === "ELAPSED 3:12 · FROM THE PACE SO FAR", "basis is stated");
-  assert(byId["build-first"].textContent === "The first time is the slowest. After this, only new games are read." && !byId["build-first"].hidden, "first-time note");
+  assert(byId["build-first"].textContent === "Your first build takes longer. Rebuilds at the same depth reuse earlier analysis." && !byId["build-first"].hidden, "first-time note");
   assert(byId.stages.children.map(li => li.className).join() === "now,todo,todo,todo,todo", "how far along");
   assert(byId.stages.children[0].children[1].textContent === "DECISION 26,404 OF 66,011 · 52/S", "current stage detail");
   assert(!byId["build-leave"].hidden, "you may leave");
