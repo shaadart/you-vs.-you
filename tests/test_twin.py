@@ -17,7 +17,8 @@ from pco.play.library import LibraryError, most_common_name
 from pco.play.opponent import OpponentError
 from pco.play.server import PlayApp
 from pco.play.session import SessionError
-from pco.play.twin import TwinService, position_id
+from pco.play.twin import GameRow, TwinService, position_id
+from pco.presets import DEFAULT_RECENT_GAMES
 
 
 @pytest.fixture(scope="module")
@@ -177,20 +178,44 @@ def test_jobs_run_one_at_a_time_and_surface_failures():
 def test_library_preferences_and_pgn_owner(tmp_path):
     library = make_library(tmp_path)
     assert library.prefs() == {
-        "speed": "lite",
+        "speed": None,
         "workers": None,
         "temperature": None,
         "check_updates": True,
     }
+    assert library.set_prefs({"check_updates": False})["speed"] is None
     assert library.set_prefs({"speed": "standard"})["speed"] == "standard"
     assert library.prefs()["speed"] == "standard"
-    for bad in ({"speed": "warp"}, {"temperature": 9}, {"color": "red"}, {"workers": 0}):
+    for bad in (
+        {"speed": "warp"},
+        {"speed": []},
+        {"temperature": 9},
+        {"color": "red"},
+        {"workers": 0},
+    ):
         with pytest.raises(LibraryError):
             library.set_prefs(bad)
     assert most_common_name(synthetic_pgn_text(6)) == "Me"
     assert library.pick_player() is None and library.players() == []
     with pytest.raises(LibraryError, match="does not play"):
         library.import_games(quiet, None, "pgn", "Nobody", synthetic_pgn_text(4))
+
+
+def test_automatic_depth_uses_trainable_game_count_and_keeps_the_window(tmp_path):
+    library = make_library(tmp_path)
+    game = GameRow(1, "2026-01-01", None, True, chess.STARTING_FEN, ("e2e4",), None)
+    ignored = [replace(game, played_at=None), replace(game, white=False)] * 500
+    for count, depth in [
+        (80, "deep"),
+        (100, "deep"),
+        (101, "standard"),
+        (500, "standard"),
+        (501, "lite"),
+        (5_000, "lite"),
+    ]:
+        plan = library.build_plan("Me", [game] * count + ignored)
+        assert plan["depth"] == depth
+        assert plan["decisions"] == min(count, DEFAULT_RECENT_GAMES)
 
 
 def test_a_failing_twin_is_surfaced_and_the_position_is_unchanged(built, twin):
@@ -252,13 +277,14 @@ def test_build_plans_rest_on_what_is_known(built, tmp_path):
     assert plan["basis"] == "last build"
     assert plan["stages"]["FINDING PATTERNS"] == round(20.0 * decisions / per, 1)
     # a new depth reads every game again, at that depth's measured rate
-    library.set_prefs({"speed": "deep"})
+    library.set_prefs({"speed": "standard"})
     try:
-        deeper = library.build_plan("Me", games, prev=timed)
+        changed = library.build_plan("Me", games, prev=timed)
     finally:
-        library.set_prefs({"speed": "lite"})
-    assert deeper["rereads"] and deeper["new_decisions"] == decisions
-    assert deeper["seconds"] > plan["seconds"]
+        library.set_prefs({"speed": None})
+    assert changed["rereads"] and changed["new_decisions"] == decisions
+    assert changed["depth"] == "standard"
+    assert changed["stages"]["REMEMBERING"] == pytest.approx(decisions / changed["rate"], abs=0.2)
 
 
 def test_time_left_is_measured_when_possible_and_planned_otherwise():

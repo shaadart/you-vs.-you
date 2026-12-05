@@ -228,6 +228,7 @@ def test_onboarding_import_build_play_reflect_forget(server):
     assert job["result"]["found"] == 60 and job["result"]["player"] == "Me"
     assert job["stages"][0] == "FINDING YOUR GAMES" and job["stages"][-1] == "READY"
     assert set(job["plan"]) >= {"REMEMBERING", "FINDING PATTERNS"} and job["meta"]["first"]
+    assert job["meta"]["depth"] == "deep"
     assert job["eta"] is None and set(job["durations"]) >= {"REMEMBERING", "FINDING PATTERNS"}
     _, h = call(srv, "GET", "/api/home")
     assert h["player"] == "Me" and h["has_twin"] and h["games"] == 60
@@ -270,11 +271,22 @@ def test_onboarding_import_build_play_reflect_forget(server):
     assert archive["years"][0]["version"] == "current" and archive["years"][0]["now"]
 
     status, settings = call(srv, "GET", "/api/settings")
-    assert status == 200 and settings["prefs"]["speed"] == "lite" and settings["twin"]["built"]
+    assert status == 200 and settings["prefs"]["speed"] is None and settings["twin"]["built"]
+    assert settings["twin"]["depth"] == settings["estimate"]["depth"] == "deep"
     status, _ = call(srv, "POST", "/api/settings", {"speed": "warp"})
     assert status == 409
     status, body = call(srv, "POST", "/api/settings", {"speed": "standard"})
     assert status == 200 and body["prefs"]["speed"] == "standard"
+    assert call(srv, "GET", "/api/settings")[1]["estimate"]["depth"] == "standard"
+    status, _ = call(srv, "POST", "/api/build", {})
+    assert status == 200
+    job = wait_job(srv)
+    assert job["status"] == "done" and job["meta"]["depth"] == "standard", job
+    assert call(srv, "GET", "/api/settings")[1]["twin"]["depth"] == "standard"
+    status, body = call(srv, "POST", "/api/settings", {"speed": None})
+    assert status == 200 and body["prefs"]["speed"] is None
+    estimate = call(srv, "GET", "/api/settings")[1]["estimate"]
+    assert estimate["depth"] == "deep" and estimate["rereads"]
 
     status, body = call(srv, "POST", "/api/forget", {"what": "twin", "confirm": "yes"})
     assert status == 409 and "FORGET" in body["error"]
