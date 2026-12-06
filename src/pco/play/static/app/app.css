@@ -630,3 +630,10 @@ input[type=range] { width: min(100%, 320px); accent-color: var(--machine); }
 .screen.today { animation-name: fade; }
 @keyframes fade { from { opacity: 0; } }
 [data-platform="phone"] [data-desktop] { display: none !important; }
+@media (max-width: 860px) {
+  .sources { align-items: flex-start; }
+  #import-form { flex-direction: column; align-items: stretch; gap: 14px; margin-top: 28px; }
+  #import-form input[type=text] { width: 100%; height: 52px; font-size: 16px; }
+  #import-form .cta { width: 100%; }
+  #import-form .file { justify-content: center; }
+}

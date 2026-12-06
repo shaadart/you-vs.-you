@@ -480,3 +480,24 @@ def test_someone_elses_games_need_a_lichess_name(server):
     assert call(srv, "POST", "/api/import", body)[0] == 409
     body = {"source": "lichess", "username": "x", "as_player": "../etc"}
     assert call(srv, "POST", "/api/import", body)[0] == 409
+
+
+def test_someone_elses_bot_is_listed_and_played_but_never_becomes_you(server):
+    srv, app, _ = server
+    call(srv, "POST", "/api/import", {"source": "pgn", "pgn": synthetic_pgn_text()})
+    assert wait_job(srv)["status"] == "done"
+    # a friend's games, as their own player (the app does this for a Lichess name)
+    friend = synthetic_pgn_text(seed=11).replace('"Me"', '"Friend"')
+    app.library.import_games(lambda *a: None, "friend", "pgn", "Friend", friend)
+    app.library.build(lambda *a: None, "friend", app.cache)
+    _, h = call(srv, "GET", "/api/home")
+    assert h["player"] == "Me" and [o["name"] for o in h["others"]] == ["friend"]
+    status, s = call(srv, "POST", "/api/new", {"bot": "player:friend", "color": "white"})
+    assert status == 200, s
+    assert s["version"]["kind"] == "player" and s["version"]["label"] == "friend"
+    status, s = call(srv, "POST", "/api/move", {"uci": "e2e4"})
+    assert status == 200 and s["whisper"] is None
+    assert call(srv, "POST", "/api/new", {"bot": "player:Me", "color": "white"})[0] == 409
+    assert call(srv, "POST", "/api/new", {"bot": "player:nobody", "color": "white"})[0] == 409
+    _, h = call(srv, "GET", "/api/home")
+    assert h["player"] == "Me"

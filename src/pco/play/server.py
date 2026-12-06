@@ -113,6 +113,48 @@ class PlayApp:
             raise SessionError("there is no game; start one")
         return self.session
 
+    def _other(self, bot: str) -> tuple[Any, dict[str, Any]]:
+        """(profile, version view) for "player:<name>" (someone you built) or a legend."""
+        if not bot.startswith("player:"):
+            return legends.profile(bot), legends.view(bot)
+        name = bot[len("player:") :]
+        if name == self.twin.player or name not in self.library.players():
+            raise ValueError(f"there is no one else named {name!r}")
+        profile = self.library.latest_profile(name)
+        if profile is None:
+            raise ValueError(f"{name} has no bot yet")
+        games = sum((profile.data.get("games") or {}).values()) or None
+        view = {
+            "id": bot,
+            "kind": "player",
+            "label": name,
+            "rating": profile.elo,
+            "games": games,
+            "basis": f"{name.upper()}'S BOT",
+            "period": None,
+            "signature": None,
+        }
+        return profile, view
+
+    def others(self) -> list[dict[str, Any]]:
+        """Everyone with a bot who is not you (Lichess players you built)."""
+        out = []
+        for name in self.library.players():
+            if name == self.twin.player:
+                continue
+            p = self.library.latest_profile(name)
+            if p is not None:
+                games = sum((p.data.get("games") or {}).values())
+                out.append(
+                    {
+                        "name": name,
+                        "rating": p.elo,
+                        "games": games,
+                        "meta": f"RATING {p.elo} · {games:,} GAMES",
+                    }
+                )
+        return out
+
     def new_game(
         self,
         version: str = "current",
@@ -130,12 +172,12 @@ class PlayApp:
         if temperature is not None and not 0 <= temperature <= 3:
             raise SessionError("temperature must be between 0 and 3")
         try:
-            if bot:  # a legend's bot: his own profile, the same model and evaluator
+            if bot:  # a legend's bot, or someone else's: their profile, the same model
+                profile, view = self._other(bot)
                 t = self.twin
                 opponent = PersonalOpponent(
-                    legends.profile(bot), t.prior, t.evaluator, self.cache, temperature, self.rng
+                    profile, t.prior, t.evaluator, self.cache, temperature, self.rng
                 )
-                view = legends.view(bot)
             else:
                 opponent = self.twin.opponent(version, temperature, self.rng)
                 view = self.twin.version(version)
@@ -161,7 +203,7 @@ class PlayApp:
                 self.cache.commit()  # never hold the cache's write lock between moves
                 ply = len(before.move_stack)
                 self.analyses[ply] = (logprobs, engine)
-                if self.version.get("kind") != "legend":  # whispers speak of your own games
+                if self.version.get("kind") not in ("legend", "player"):  # yours only
                     w = self.twin.whisper(before, uci, logprobs, self.version["id"], self.memory)
                     self.whisper = w and {**w, "ply": ply}
         self._after_move()
@@ -252,6 +294,7 @@ class PlayApp:
             "update": self.update,
             "game": None,
             "legends": legends.available(),
+            "others": self.others(),
             "legend_facts": {s: legends.facts(s) for s in legends.available()},
         }
         if self.twin.player:
@@ -463,6 +506,11 @@ class PlayApp:
         def work(job, say):
             result = self.library.import_games(say, player, source, username, pgn)
             job.result.update(result)  # "4,862 games found." while the build runs
+            if as_player is not None:  # their bot is built; you stay you
+                result["someone"] = as_player
+                if build and (result["new"] > 0 or self.library.latest_profile(as_player) is None):
+                    result["built"] = self._build(job, say, as_player).created_at
+                return result
             self.select(result["player"])
             if build and (result["new"] > 0 or not self.twin.has_twin):
                 profile = self._build(job, say, result["player"])

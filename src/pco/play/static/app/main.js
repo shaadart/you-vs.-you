@@ -30,7 +30,10 @@ const ui = {
 
 /* ------------------------------------------------------------ who you are playing */
 // A game is against your Twin (a version of you) or a legend's bot ("bot:morphy").
-const botOf = v => (v && typeof v.id === "string" && v.id.startsWith("bot:") ? legend(v.id.slice(4)) : null);
+// someone you built from their Lichess games: "player:<name>", named as they are
+const botOf = v => (!v || typeof v.id !== "string" ? null
+  : v.id.startsWith("bot:") ? legend(v.id.slice(4))
+  : v.id.startsWith("player:") ? { short: v.label, name: v.label, monogram: v.label.slice(0, 1).toUpperCase(), someone: true } : null);
 const opponentName = () => { const l = botOf(state && state.version); return l ? l.short : "Your Twin"; };
 const opponentRef = () => { const l = botOf(state && state.version); return l ? `${l.short}'s bot` : "Your Twin"; };
 const versionName = v => (botOf(v) ? botOf(v).short : v.id === ui.oldest ? "Older You" : v.label);
@@ -687,8 +690,10 @@ const ENTER = {
   async meet(param) {
     $("ritual").classList.remove("converge");
     $("meet-notice").hidden = true;
-    ui.bot = param && param.startsWith("bot:") ? param.slice(4) : null;
-    const l = ui.bot ? legend(ui.bot) : null;
+    ui.bot = param && param.startsWith("bot:") ? param.slice(4) : param && param.startsWith("player:") ? param : null;
+    const someone = ui.bot && ui.bot.startsWith("player:") ? ((home && home.others) || []).find(o => "player:" + o.name === ui.bot) : null;
+    const l = someone ? { short: someone.name, bio: `Built from ${n(someone.games)} of their public games.`, rating: someone.rating, slug: null }
+      : ui.bot ? legend(ui.bot) : null;
     $("meet-one").textContent = l ? l.short : "YOU";
     $("meet-two").textContent = l ? l.short.toUpperCase() : "YOU";
     $("meet-one").classList.toggle("legend", !!l);
@@ -697,8 +702,9 @@ const ENTER = {
     if (l) {
       $("meet-bio").textContent = l.bio;
       $("versions").replaceChildren();
-      const b = (home && home.legend_facts && home.legend_facts[l.slug]) || {};
-      $("meet-basis").textContent = `HIS BOT · ${b.games ? n(b.games) + " GAMES · " : ""}${b.period ? b.period + " · " : ""}RATING ${b.rating || l.rating}`;
+      const b = (l.slug && home && home.legend_facts && home.legend_facts[l.slug]) || {};
+      $("meet-basis").textContent = someone ? `THEIR BOT · ${n(someone.games)} GAMES · RATING ${someone.rating}`
+        : `HIS BOT · ${b.games ? n(b.games) + " GAMES · " : ""}${b.period ? b.period + " · " : ""}RATING ${b.rating || l.rating}`;
       renderSides();
       return;
     }
@@ -1071,7 +1077,8 @@ function renderImport() {
   const pgn = ui.source === "pgn", cc = ui.source === "chesscom", li = ui.source === "lichess";
   $("new-head").textContent = home && home.has_twin ? "BRING A PLAYER." : "SHOW ME YOUR CHESS.";
   $("import-file-label").hidden = !pgn;
-  $("import-self").hidden = !cc;
+  $("import-self").hidden = !(cc || li);
+  $("import-self").lastElementChild.textContent = cc ? "This is my account" : "This is me";
   $("import-user").placeholder = pgn ? "Whose games? (their name in the file)" : li ? "A Lichess username" : "Your Chess.com username";
   if (ui.prefill) { $("import-user").value = ui.prefill; ui.prefill = null; }
   $("import-note").textContent = pgn ? "THE FILE IS READ HERE AND NEVER LEAVES YOUR DEVICE"
@@ -1083,6 +1090,10 @@ function renderImport() {
   $("notify").textContent = store.get("notify-cloud", "") === "yes" ? "We'll tell you here" : "Tell me when it's ready";
 }
 for (const b of $("sources").children) b.addEventListener("click", () => { ui.source = b.dataset.source; renderImport(); $("import-user").focus(); });
+$("build-meet").addEventListener("click", () => {
+  const who = ui.job && ui.job.result && ui.job.result.someone;
+  go("meet", who ? "player:" + who : undefined);
+});
 $("import-file").addEventListener("change", e => {
   const f = e.target.files && e.target.files[0];
   $("import-file-label").firstChild.textContent = f ? f.name : "Choose a PGN file";
@@ -1105,7 +1116,7 @@ $("import-form").addEventListener("submit", async e => {
   } else if (!body.username) return notice("Which username?");
   if (ui.source === "chesscom" && !$("import-self-box").checked) return notice("Chess.com bots are for your own account. Tick “This is my account”.");
   // Someone else's games make their own bot; they never join yours.
-  if (ui.source === "lichess" && home && home.has_twin) body.as_player = body.username;
+  if (ui.source === "lichess" && !$("import-self-box").checked) body.as_player = body.username;
   notice(null);
   await startJob("/api/import", body, "import-notice");
 });
@@ -1117,6 +1128,9 @@ const jobRunning = () => !!(ui.job && ui.job.status === "running");
 function buildCopy(job) {
   const found = job.result && job.result.found, m = job.meta || {};
   if (job.status === "failed") return { head: "Something stopped us.", sub: "" };
+  if (job.status === "done" && job.result && job.result.someone)
+    return job.result.built ? { head: "Ready.", sub: `${job.result.someone}'s bot is waiting.` }
+      : { head: "Nothing new.", sub: `${job.result.someone}'s bot is already up to date.` };
   if (job.status === "done") return job.kind === "import" && !job.result.built
     ? { head: "Nothing new.", sub: "Your Twin is already up to date." }
     : { head: "Ready.", sub: "Your Twin is waiting." };
