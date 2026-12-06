@@ -75,7 +75,7 @@ jobs:
       - name: Build the debug APK
         working-directory: mobile
         run: |
-          npm ci && node --test test/
+          npm ci && node --test test/*.test.mjs
           node build.mjs --model ../maia3-5m.onnx && npx cap sync android
           cd android && ./gradlew assembleDebug --console=plain
           ls -l app/build/outputs/apk/debug/
