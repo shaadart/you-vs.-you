@@ -17,6 +17,7 @@ a = Analysis(
     pathex=[str(src)],
     datas=[
         (str(src / "pco" / "play" / "static"), "pco/play/static"),
+        (str(src / "pco" / "play" / "legends"), "pco/play/legends"),  # the legend bots
         (str(icons / "icon.png"), "pco"),  # the window icon
         *bundled_datas,
     ],
