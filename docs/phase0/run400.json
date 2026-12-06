@@ -1,0 +1,114 @@
+{
+ "cores": 12,
+ "startup_s": 0.21,
+ "cold_wall_s": 364.79,
+ "cold_cpu_s": 2118.3,
+ "cold_job": {
+  "result": {
+   "player": "synth_you",
+   "found": 400,
+   "new": 400,
+   "built": "2026-12-06T13:09:43Z"
+  },
+  "plan": {
+   "FINDING PATTERNS": 240.9,
+   "COMPARING DECISIONS": 35.1,
+   "RECONSTRUCTING YOU": 1.3,
+   "REMEMBERING": 387.6
+  },
+  "meta": {
+   "first": true,
+   "rereads": false,
+   "depth": "standard",
+   "basis": "measured",
+   "decisions": 17442
+  },
+  "durations": {
+   "FINDING YOUR GAMES": 1.1,
+   "REMEMBERING": 288.6,
+   "FINDING PATTERNS": 64.1,
+   "COMPARING DECISIONS": 8.8,
+   "RECONSTRUCTING YOU": 1.1
+  },
+  "seconds": 363.8
+ },
+ "cached_wall_s": 16.42,
+ "cached_cpu_s": 48.8,
+ "cached_job": {
+  "plan": {
+   "REMEMBERING": 13.0,
+   "FINDING PATTERNS": 11.1,
+   "COMPARING DECISIONS": 0.9,
+   "RECONSTRUCTING YOU": 1.5
+  },
+  "meta": {
+   "first": false,
+   "rereads": false,
+   "depth": "standard",
+   "basis": "calibrated",
+   "decisions": 17442
+  },
+  "durations": {
+   "REMEMBERING": 7.5,
+   "FINDING PATTERNS": 6.0,
+   "COMPARING DECISIONS": 0.5,
+   "RECONSTRUCTING YOU": 1.2
+  },
+  "seconds": 15.6
+ },
+ "prefs": {
+  "speed": null,
+  "workers": null,
+  "temperature": null,
+  "check_updates": true
+ },
+ "play": {
+  "twin_replies": 19,
+  "first_reply_ms": 13.7,
+  "reply_ms_median": 40.5,
+  "reply_ms_p95": 44.2,
+  "server_choice_ms_median": 36.4,
+  "human_move_ms_median": 43.2,
+  "human_move_ms_p95": 270.4,
+  "result": {
+   "result": "0-1",
+   "reason": "checkmate"
+  }
+ },
+ "reflection_wall_s": 1.13,
+ "reflection_keys": [
+  "decisions",
+  "differed",
+  "divergences",
+  "highest_eval",
+  "human_color",
+  "lowest_eval",
+  "match",
+  "moves",
+  "outcome",
+  "positions",
+  "reason",
+  "san",
+  "usual_match",
+  "version"
+ ],
+ "export_has_generated_tag": true,
+ "export_headers": [
+  "[Event \"pco local game\"]",
+  "[Site \"pco (local)\"]",
+  "[Date \"2026.12.06\"]",
+  "[Round \"?\"]",
+  "[White \"You\"]",
+  "[Black \"Personal model of synth_you (400 games up to 2026-11-30, rating 1507, sampling T=1) - a statistical imitation, not the player\"]",
+  "[Result \"0-1\"]",
+  "[PcoGenerated \"true\"]",
+  "[Termination \"checkmate\"]"
+ ],
+ "reimport_export": {
+  "status": "failed",
+  "error": "'synth_you' does not play in these games",
+  "result": {}
+ },
+ "after_forget_has_twin": false,
+ "peak_tree_rss_mb": 1484
+}

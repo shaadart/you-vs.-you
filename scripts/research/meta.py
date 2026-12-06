@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-COHORTS = [Path(__file__).with_name(n) for n in ("cohort.json", "cohort2.json")]
+COHORTS = [Path(__file__).with_name(n) for n in ("cohort.json", "cohort2.json", "cohort3.json")]
 
 
 def load(d: Path, player: str, n: int, variant: str):
@@ -77,7 +77,10 @@ def main():
     ap.add_argument("a")
     ap.add_argument("b")
     ap.add_argument("--players")
-    ap.add_argument("--group", help="dev | confirm (cohort.json) | confirm2 (cohort2.json)")
+    ap.add_argument(
+        "--group",
+        help="dev | confirm (cohort.json) | confirm2 (cohort2.json) | world (cohort3.json)",
+    )
     ap.add_argument("--metric", default="nll")
     ap.add_argument("--subset", default="all", choices=["all", "oob", "book", "clean"])
     ap.add_argument("--sizes")
