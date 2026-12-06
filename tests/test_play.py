@@ -200,7 +200,8 @@ def wait_job(srv):
 
 def test_server_serves_offline_page(server):
     srv, _, _ = server
-    status, page = call(srv, "GET", "/")
+    assert call(srv, "GET", "/")[0] == 302  # to the shared app, /app/
+    status, page = call(srv, "GET", "/classic")
     assert status == 200 and b"<svg" in page
     assert b"http://" not in page.replace(
         b"http://www.w3.org/2000/svg", b""
@@ -362,11 +363,17 @@ def test_server_serves_only_bundled_fonts(server):
 
 def test_page_uses_no_remote_resources(server):
     srv, _, _ = server
-    _, page = call(srv, "GET", "/")
+    _, page = call(srv, "GET", "/classic")
     text = page.decode()
     assert "/static/fonts/" in text
-    for remote in ("https://", "fonts.googleapis", "cdn."):
-        assert remote not in text
+    app = Path(__file__).parents[1] / "src/pco/play/static/app"
+    shared = [
+        p.read_text(encoding="utf-8") for p in app.iterdir() if p.suffix in (".html", ".js", ".css")
+    ]
+    assert any('url("fonts/' in t for t in shared)
+    for t in (text, *shared):
+        for remote in ("https://", "fonts.googleapis", "cdn."):
+            assert remote not in t
 
 
 def test_page_never_calls_the_twin_a_machine():

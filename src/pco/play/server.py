@@ -711,7 +711,7 @@ def make_handler(
                 return False
             if session is not None and not self._has_session():
                 log.info("refused %s %s: no session", self.command, self.path.split("?")[0])
-                if self.command == "GET" and self.path.split("?")[0] == "/":
+                if self.command == "GET" and self.path.split("?")[0] in ("/", "/app", "/app/"):
                     self._send(HTTPStatus.FORBIDDEN, _LOCKED_PAGE, "text/html; charset=utf-8")
                 else:
                     self._json(HTTPStatus.FORBIDDEN, {"error": "open the app from its window"})
@@ -782,7 +782,9 @@ def make_handler(
                 "/api/glimpse": app.glimpse,
                 "/api/setup": app.setup_view,
             }
-            if self.path == "/":
+            if self.path == "/":  # the shared app (static/app); the old page stays at /classic
+                self._send(HTTPStatus.FOUND, b"", "text/plain", {"Location": "/app/"})
+            elif self.path == "/classic":
                 self._send(
                     HTTPStatus.OK,
                     _page(),

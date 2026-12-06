@@ -3,7 +3,7 @@
 // docs/DESIGN.md. Places: Today (a lesson), Bots, + (build one), You.
 import { FILES, START, reducedMotion, el, parseBoard, isWhite, pieceId, afterMove, makeBoard } from "./board.js";
 import { n, plural, dmy, fmt2, esc, SPEEDS, whisperCopy, reflectionCopy, bare, times, differenceCopy,
-  signature, timeLeft, about, clock, estimateLine, pct } from "./words.js";
+  signature, timeLeft, about, clock, estimateLine, pct, glimpseCopy } from "./words.js";
 import * as L from "./lesson.js";
 import { LEGENDS, legend } from "./legends.js";
 import { request, platform, readBank, readProgress, writeProgress, openBotFile } from "./api.js";
@@ -129,15 +129,40 @@ const WEEKDAY = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const MONTH = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 const today = () => { const d = new Date(); return `${WEEKDAY[d.getDay()]} ${String(d.getDate()).padStart(2, "0")} ${MONTH[d.getMonth()]}`; };
 
+// "You": positions you have faced many times, answered against your own history (the
+// desktop's glimpse). Only where there is a Twin and a server to ask.
+const YOU = { slug: "you", short: "yourself", place: "", life: "" };
+const canGuessYourself = () => !PHONE && !!(home && home.has_twin) && ui.youOk !== false;
+async function yourPositions(k = L.LESSON_SIZE) {
+  const out = [];
+  for (let i = 0; i < k * 2 && out.length < k; i++) {
+    const r = await request("/api/glimpse");
+    if (!r.ok || r.data.mode !== "yours") break;
+    const g = r.data;
+    if (out.some(x => x.fen === g.fen)) continue;
+    out.push({ you: true, gid: g.id, fen: g.fen, color: g.orientation, last: g.last_move, seen: g.seen,
+      position: g.position, legal: g.legal.map(m => [m.uci, m.san]), move: null, san: null, bot: [], p: 0, ply: 0 });
+  }
+  return out;
+}
 async function startLesson(slug) {
-  const b = await bank(slug).catch(() => []);
-  lesson = { slug, bank: b, items: L.nextLesson(b, progress, slug), i: 0, answers: [], selected: null, done: false, seeing: null };
+  if (slug === "you") {
+    const items = canGuessYourself() ? await yourPositions() : [];
+    if (!items.length) {  // no position of yours seen often enough yet: back to a legend
+      ui.youOk = false; ui.lessonSlug = null;
+      return startLesson(L.legendOfDay(LEGENDS.map(l => l.slug)));
+    }
+    lesson = { slug, bank: items, items, i: 0, answers: [], selected: null, done: false, seeing: null };
+  } else {
+    const b = await bank(slug).catch(() => []);
+    lesson = { slug, bank: b, items: L.nextLesson(b, progress, slug), i: 0, answers: [], selected: null, done: false, seeing: null };
+  }
   renderLesson();
 }
 function lessonEntry() { return lesson && lesson.items[lesson.i]; }
 function renderLessonWho() {
   const box = $("lesson-who");
-  box.replaceChildren(...LEGENDS.map(l => {
+  box.replaceChildren(...[...LEGENDS, ...(canGuessYourself() ? [{ ...YOU, short: "You" }] : [])].map(l => {
     const b = document.createElement("button");
     b.textContent = l.short;
     b.setAttribute("aria-pressed", String(lesson && lesson.slug === l.slug));
@@ -146,12 +171,12 @@ function renderLessonWho() {
   }));
 }
 function renderLesson() {
-  const l = legend(lesson.slug), e = lessonEntry(), a = lesson.answers[lesson.i];
+  const l = legend(lesson.slug) || YOU, e = lessonEntry(), a = lesson.answers[lesson.i], mine = lesson.slug === "you";
   const s = L.streak(progress.days), first = progress.days.length === 0;
   $("today-date").textContent = today() + (s.days ? ` · STREAK ${s.days}` : "");
   $("today-head").textContent = `Think like ${l.short}.`;
   $("today-lede").textContent = lesson.done ? "" : first && lesson.i === 0 && !a
-    ? `Five positions from his games. Find the move he played.`
+    ? mine ? "Five positions you have faced many times. Play what you would play." : `Five positions from his games. Find the move he played.`
     : PHONE || window.innerWidth <= 860 ? "" : `${l.place}, ${l.life}.`;
   renderLessonWho();
   $("lesson-dots").replaceChildren(...lesson.items.map((_, k) => {
@@ -166,8 +191,9 @@ function renderLesson() {
     return;
   }
   const side = e.color === "white" ? "White" : "Black";
-  $("lesson-prompt").textContent = lesson.done ? "" : `${l.short} has ${side}. His move.`;
-  $("lesson-game").textContent = `${e.event ? e.event.toUpperCase() + " " : ""}${e.year} · VS ${(e.opponent || "?").toUpperCase()} · MOVE ${Math.floor(e.ply / 2) + 1}`;
+  $("lesson-prompt").textContent = lesson.done ? "" : mine ? `You've been here ${n(e.seen)} times. Your move.` : `${l.short} has ${side}. His move.`;
+  $("lesson-game").textContent = mine ? `POSITION ${e.position} · SEEN ${n(e.seen)}×`
+    : `${e.event ? e.event.toUpperCase() + " " : ""}${e.year} · VS ${(e.opponent || "?").toUpperCase()} · MOVE ${Math.floor(e.ply / 2) + 1}`;
   const arrows = [];
   if (a && !lesson.seeing) {
     if (a.uci !== e.move) arrows.push({ uci: a.uci, who: "you" });
@@ -194,7 +220,7 @@ function renderLesson() {
   if (lesson.done) {
     const got = lesson.answers.reduce((t, x) => t + x.judge.credit, 0), m = L.match(progress, lesson.slug), st = L.streak(progress.days);
     $("done-score").innerHTML = `${String(got).replace(".5", "½")}<span class="of"> / ${lesson.items.length}</span>`;
-    $("done-like").textContent = m == null ? "A beginning." : `You think like ${l.short}: ${Math.round(m * 100)}%.`;
+    $("done-like").textContent = m == null ? "A beginning." : mine ? `You were yourself ${Math.round(m * 100)}% of the time.` : `You think like ${l.short}: ${Math.round(m * 100)}%.`;
     $("done-machine").textContent = `MATCH ${m == null ? "—" : m.toFixed(2)} · LAST ${(progress.legends[lesson.slug] || {}).answers?.length || 0} ANSWERS · STREAK ${st.days} DAY${st.days === 1 ? "" : "S"}`;
   }
   const last = lesson.i === lesson.items.length - 1;
@@ -203,10 +229,12 @@ function renderLesson() {
   $("lesson-see").hidden = !a || lesson.done || !(e.next && e.next.length) || !!lesson.seeing;
   $("lesson-play").hidden = !lesson.done;
   $("lesson-play").textContent = `Play ${l.short}`;
+  $("lesson-again").textContent = mine ? "More positions" : "Another lesson";
   $("lesson-again").hidden = !lesson.done;
   renderTodayMore();
 }
 function answerCopy(e, a, l) {
+  if (e.you) { const c = glimpseCopy({ position: e.position }, e.answer); return { human: c.you, sub: c.twin, machine: c.machine }; }
   const j = a.judge, top = e.bot[0], san = m => `<span class="san">${esc(m)}</span>`;
   const botLine = `HIS BOT · ` + e.bot.slice(0, 3).map(m => `${san(m.san)} ${pct(m.p)}`).join(" · ");
   if (j.kind === "hit") return {
@@ -239,6 +267,15 @@ async function lessonClick(sq) {
   if (!e || lesson.answers[lesson.i] || lesson.done) return;
   const pieces = parseBoard(e.fen), sel = lesson.selected;
   const move = sel && (e.legal.find(m => m[0] === sel + sq + "q") || e.legal.find(m => m[0] === sel + sq));
+  if (move && e.you) {  // your own position: the server knows what you usually play
+    if (lesson.busy) return;
+    lesson.busy = true;
+    const r = await request("/api/glimpse", { id: e.gid, uci: move[0] });
+    lesson.busy = false;
+    if (!r.ok || r.data.mode !== "yours") { lesson.selected = null; renderLesson(); return; }
+    const usual = r.data.usual || r.data.twin[0];
+    Object.assign(e, { answer: r.data, move: usual.uci, san: usual.san, bot: r.data.twin });
+  }
   if (move) {
     const judge = L.judge(e, move[0]);
     lesson.answers[lesson.i] = { uci: move[0], san: move[1], judge, fresh: true };
@@ -282,7 +319,7 @@ $("lesson-see").addEventListener("click", async () => {
     renderLesson();
   }
 });
-$("lesson-play").addEventListener("click", () => go("meet", "bot:" + lesson.slug));
+$("lesson-play").addEventListener("click", () => go("meet", lesson.slug === "you" ? undefined : "bot:" + lesson.slug));
 $("lesson-again").addEventListener("click", () => startLesson(lesson.slug));
 $("today-resume").addEventListener("click", () => { state = null; go("game"); });
 $("today-twin").addEventListener("click", () => go("meet"));
@@ -641,8 +678,8 @@ const ENTER = {
   async today() {
     await loadHome();
     renderUpdate();
-    const slugs = LEGENDS.map(l => l.slug);
-    const slug = ui.lessonSlug && slugs.includes(ui.lessonSlug) ? ui.lessonSlug : L.legendOfDay(slugs);
+    const slugs = [...LEGENDS.map(l => l.slug), ...(canGuessYourself() ? ["you"] : [])];
+    const slug = ui.lessonSlug && slugs.includes(ui.lessonSlug) ? ui.lessonSlug : L.legendOfDay(LEGENDS.map(l => l.slug));
     if (!lesson || lesson.slug !== slug || lesson.done) await startLesson(slug);
     else renderLesson();
   },
@@ -936,7 +973,7 @@ function renderPhoneSettings() {
   seg($("set-sound"), ui.sound ? "on" : "off", "v");
   $("set-privacy").textContent = "Everything stays on this phone. Bots play here, with no network. Bots are built on your computer and come over as a file or, paired, over your Wi-Fi.";
   $("set-home").textContent = "ON THIS PHONE";
-  $("set-storage").innerHTML = `<dt>Your bot</dt><dd>${home && home.has_twin ? esc(home.player) : "none yet"}</dd>`;
+  $("set-storage").innerHTML = `<dt>Your Twin</dt><dd>${home && home.has_twin ? esc(home.player) : "none yet"}</dd>`;
 }
 async function saveSettings(change) {
   const r = await request("/api/settings", change);

@@ -84,7 +84,8 @@ def test_launch_link_sets_an_httponly_strict_cookie_once(secured):
     assert "HttpOnly" in cookie and "SameSite=Strict" in cookie
     c.cookie = cookie.split(";")[0]
     assert c.call("GET", "/api/home")[0].status == 200
-    assert c.call("GET", "/")[0].status == 200
+    assert c.call("GET", "/")[0].status == 302  # on to the shared app
+    assert c.call("GET", "/app/")[0].status == 200
     # a second use of the same link (e.g. read from a process list) is worthless
     assert Client(srv).call("GET", "/?t=launch-abc")[0].status == 403
     # a new link can be issued for reopening the page in a browser
@@ -107,7 +108,7 @@ def test_page_csp_allows_only_its_own_inline_scripts(secured):
     srv, _ = secured
     c = Client(srv)
     c.cookie = c.call("GET", "/?t=launch-abc")[0].getheader("Set-Cookie").split(";")[0]
-    resp, page = c.call("GET", "/")
+    resp, page = c.call("GET", "/classic")
     csp = resp.getheader("Content-Security-Policy")
     script_src = re.search(r"script-src ([^;]*);", csp).group(1)
     assert "unsafe-inline" not in script_src and "unsafe-eval" not in csp
@@ -338,9 +339,10 @@ def test_vendored_encoding_is_side_to_move_relative():
 
 def test_a_browser_without_the_session_gets_a_human_page(secured):
     srv, _ = secured
-    resp, body = Client(srv).call("GET", "/")
-    assert resp.status == 403 and resp.getheader("Content-Type").startswith("text/html")
-    assert b"needs the app" in body
+    for path in ("/", "/app/"):
+        resp, body = Client(srv).call("GET", path)
+        assert resp.status == 403 and resp.getheader("Content-Type").startswith("text/html")
+        assert b"needs the app" in body
     resp, body = Client(srv).call("GET", "/api/home")
     assert resp.status == 403 and resp.getheader("Content-Type").startswith("application/json")
 
