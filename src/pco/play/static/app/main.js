@@ -770,6 +770,12 @@ const ENTER = {
     const r = await request("/api/twin");
     $("twin-body").hidden = !r.ok; $("twin-none").hidden = r.ok;
     if (r.ok) renderPortrait(r.data);
+    if (r.ok && PHONE) {  // a bot file carries no decision counts or years: say only what it knows
+      const t = r.data;
+      $("twin-counts").textContent = `${n(t.games)} GAMES${t.last_game ? " · UP TO " + dmy(t.last_game) : ""}`;
+      $("twin-machine").textContent = `BUILT ${dmy(t.built)} ON YOUR COMPUTER · RATING ${t.model.rating} · TEMPERATURE ${t.model.temperature}`;
+    }
+    document.querySelector(".you-links .rl-meta").textContent = PHONE ? "APPEARANCE · DATA" : "SOURCES · APPEARANCE · DATA";
     const a = home && home.games ? await request("/api/archive") : { ok: false };
     ui.years = a.ok ? a.data.years : [];
     renderYears(ui.years);

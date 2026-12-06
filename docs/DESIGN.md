@@ -251,3 +251,52 @@ synthesized wooden tap. Everything is off under `prefers-reduced-motion`.
 | Newsreader | The Newsreader Project Authors | SIL OFL 1.1 (`static/fonts/OFL-Newsreader.txt`) |
 | IBM Plex Mono | IBM Corp. | SIL OFL 1.1 (`static/fonts/OFL-IBMPlexMono.txt`) |
 | Geist Pixel (Square) | Vercel, with basement.studio (npm `geist` 1.8.2) | SIL OFL 1.1 (`static/fonts/OFL-GeistPixel.txt`) |
+
+---
+
+# The shared app (December 2026)
+
+One page for the desktop and the phone: `src/pco/play/static/app/`, served by `pco play`
+at `/app/` (`/` redirects; the previous page stays at `/classic` for one release) and
+assembled into the Capacitor app by `mobile/build.mjs`. Mirror is unchanged: the same
+tokens, rooms, boards, type and two voices. What changed is the structure.
+
+## Places
+
+**Today · Bots · + · You.** On the desktop they sit top right, the + as a small ink
+square. On the phone they are a bottom bar (hidden during a game and while a lesson's
+answer is up).
+
+- **Today** is a lesson: five positions from a legend's games (or, with a Twin, from your
+  own most-visited positions). Guess the move. The legend rotates by day; the picker under
+  the title changes it. Below: return to your game, play your Twin, or build one.
+- **Bots**: Legends (Morphy, Capablanca, Tal), Yours (your Twin, and players you built),
+  Discover (any public Lichess player). Shared bots arrive with accounts.
+- **+** builds a bot: *Me, on Chess.com* (your own account, ticked), *Anyone on
+  Lichess*, *A PGN file* (desktop). On your computer, free; in the cloud, "coming soon,
+  comes with Plus". The phone pairs with the computer here.
+- **You**: the portrait, your years, then Settings.
+
+## The lesson
+
+- The prompt is a question in the human voice: "Capablanca has Black. His move." The
+  game it came from is a machine fragment under the board.
+- Answers are judged three ways. *His move* (amber), *close* (his bot gives your move at
+  least 15%; half amber), *missed* (ink-3). Five bars show the lesson; the current one is
+  an outline.
+- On the phone the answer rises as a sheet from the bottom: one human line, one quiet
+  sub-line, the bot's top three in the machine voice, then Next. Its top edge takes the
+  answer's colour. On the desktop it sits in the text column.
+- "See what happened" plays the real game on from there, one move at a time.
+- The end leads with the score in pixels (`4 / 5`, halves as ½), then "You think like
+  Capablanca: 62%." The number is the mean of your last 40 answers to him. A streak counts
+  days with a finished lesson, shown top right as a small amber square (outlined when
+  today is still open). No XP, hearts or leagues.
+
+## Words
+
+Your reconstruction is still **Your Twin**. Everyone else's is a **bot**: "his bot" for a
+legend ("His bot saw it too."), "their bot" for someone you built. A legend's bot is
+named for him in the game ("Morphy is thinking."). After the game it is "Morphy's bot",
+because it is an imitation, not the man. Whispers speak only of your own games, so none
+appear against a bot.
