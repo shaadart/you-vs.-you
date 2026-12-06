@@ -4,6 +4,7 @@ import math
 import random
 from dataclasses import replace
 
+import chess
 import numpy as np
 import pytest
 from fakes import FakeEvaluator, FakePrior
@@ -13,7 +14,16 @@ from pco.decisions.analysis import AnalysisConfig, DecisionBuilder
 from pco.decisions.cache import AnalysisCache
 from pco.evaluation.predictors import GenericPrior, mean_nll
 from pco.evaluation.splits import chronological_split
-from pco.personal.features import CONTEXT, CTX, FEATURES, INDEX, Block, FeatureSpec, featurize
+from pco.personal.features import (
+    COLUMNS,
+    CONTEXT,
+    CTX,
+    FEATURES,
+    INDEX,
+    Block,
+    FeatureSpec,
+    featurize,
+)
 from pco.personal.model import distribution, fit_weights, objective, stack
 from pco.personal.predictor import Residual
 from pco.priors.base import MoveDistribution
@@ -131,7 +141,7 @@ def test_features_never_depend_on_the_actual_move(analyzed):
     without = featurize(a, a.dist.logprobs)
     assert np.array_equal(with_label.x, without.x) and with_label.moves == without.moves
     assert with_label.label == -1 and a.episode.actual_move not in with_label.moves
-    assert len(FEATURES) == with_label.x.shape[1]
+    assert len(COLUMNS) == with_label.x.shape[1]
 
 
 # ------------------------------------------------------------------ profile & live opponent
@@ -354,3 +364,32 @@ def test_train_on_recent_games_only(db):  # noqa: F811
     )
     assert sum(p.data["games"].values()) <= 30
     assert p.data["last_game"] is not None
+
+
+def test_style_columns_describe_the_move_and_are_opt_in():
+    from pco.personal.features import STYLE_FEATURES, _style
+
+    def style(fen: str, uci: str, moves: tuple[str, ...] = ()) -> dict[str, float]:
+        board = chess.Board(fen)
+        for m in moves:
+            board.push_uci(m)
+        move = chess.Move.from_uci(uci)
+        out = np.zeros(len(STYLE_FEATURES))
+        captured = board.piece_at(move.to_square)
+        _style(board, move, board.piece_at(move.from_square), captured, "opening", out)
+        assert board.fen() == chess.Board(fen).fen() or moves  # board left unchanged
+        return {n: v for n, v in zip(STYLE_FEATURES, out, strict=True) if v}
+
+    start = chess.STARTING_FEN
+    assert style(start, "e2e4") == {"pawn_center": 1}
+    assert style(start, "h2h4") == {"pawn_flank": 1}
+    assert style(start, "g1f3") == {"minor_develop": 1}
+    # after Nf3 Nf6 Ng1 Ng8, playing Nf3 again recreates the position after 1. Nf3
+    cycle = ("g1f3", "g8f6", "f3g1", "f6g8")
+    assert style(start, "g1f3", cycle)["repeat"] == 1
+    # Bxc6 trades a bishop for a knight; the knight on c6 is defended by the b7 pawn
+    ruy = "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 4"
+    assert style(ruy, "b5c6") == {"trade": 1, "to_attacked": 1}
+    x = np.zeros((1, len(COLUMNS)))
+    assert FeatureSpec().expand(x, np.zeros((1, len(CONTEXT)))).shape[1] == len(FEATURES)
+    assert FeatureSpec(("style",)).names[len(FEATURES) :] == list(STYLE_FEATURES)

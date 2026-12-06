@@ -4,8 +4,9 @@
     logit(m) = log P_base(m)                    for every other legal move
     P(m) = exp(logit(m)) / Z
 
-w = 0 reproduces the base distribution exactly; L2 regularization pulls toward it, so
-with little evidence the model stays the generic prior. The objective (mean NLL + L2)
+w = 0 reproduces the base distribution exactly; L2 regularization pulls toward a center
+(0 by default, or population weights fitted on other players), so with little evidence
+the model stays the generic prior (or the population's residual). The objective (mean NLL + L2)
 is convex in w; Newton's method with backtracking solves it in a few iterations.
 A training decision whose actual move lies outside C still counts: its likelihood is
 P_base(actual) / Z, so the model learns how much mass to keep outside C.
@@ -65,8 +66,10 @@ def _log_normalizer(s: Stacked, logits: np.ndarray) -> np.ndarray:
     return peak + np.log(total)
 
 
-def objective(w: np.ndarray, s: Stacked, lam: float) -> tuple[float, np.ndarray, np.ndarray]:
-    """Weighted mean NLL + lam/2 |w|^2, its gradient and Hessian."""
+def objective(
+    w: np.ndarray, s: Stacked, lam: float, center: np.ndarray | None = None
+) -> tuple[float, np.ndarray, np.ndarray]:
+    """Weighted mean NLL + lam/2 |w - center|^2, its gradient and Hessian."""
     logits = s.base_lp + s.x @ w
     log_z = _log_normalizer(s, logits)
     inside = s.label_row >= 0
@@ -79,10 +82,11 @@ def objective(w: np.ndarray, s: Stacked, lam: float) -> tuple[float, np.ndarray,
     observed = np.zeros_like(w)
     if inside.any():
         observed = (s.weight[inside][:, None] * s.x[s.label_row[inside]]).sum(axis=0)
-    grad = ((s.weight[:, None] * mu).sum(axis=0) - observed) / n + lam * w
+    delta = w if center is None else w - center
+    grad = ((s.weight[:, None] * mu).sum(axis=0) - observed) / n + lam * delta
     pw = p * s.weight[s.ep_of]
     hess = ((s.x * pw[:, None]).T @ s.x - (mu * s.weight[:, None]).T @ mu) / n
-    return nll + 0.5 * lam * float(w @ w), grad, hess + lam * np.eye(len(w))
+    return nll + 0.5 * lam * float(delta @ delta), grad, hess + lam * np.eye(len(w))
 
 
 def fit_weights(
@@ -91,16 +95,20 @@ def fit_weights(
     max_iter: int = 50,
     tol: float = 1e-7,
     w0: np.ndarray | None = None,
+    center: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Newton with backtracking; `w0` warm-starts a fit (e.g. along a lambda grid)."""
-    w = np.zeros(s.x.shape[1]) if w0 is None else np.array(w0, float)
-    f, g, h = objective(w, s, lam)
+    """Newton with backtracking; `w0` warm-starts a fit (e.g. along a lambda grid).
+    `center` is where L2 regularization pulls (default 0, the plain prior)."""
+    if w0 is None:
+        w0 = np.zeros(s.x.shape[1]) if center is None else center
+    w = np.array(w0, float)
+    f, g, h = objective(w, s, lam, center)
     for _ in range(max_iter):
         step = np.linalg.solve(h, g)
         t = 1.0
         while True:  # backtracking (Armijo)
             w_new = w - t * step
-            f_new, g_new, h_new = objective(w_new, s, lam)
+            f_new, g_new, h_new = objective(w_new, s, lam, center)
             if f_new <= f - 1e-4 * t * float(g @ step) or t < 1e-6:
                 break
             t *= 0.5

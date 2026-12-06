@@ -61,9 +61,10 @@ def make_predictors(prior: HumanPrior, cache: AnalysisCache, analyze=None) -> li
         Book(Temperature(EloOffset(prior, cache))),
     ]
     if analyze is not None:
-        from pco.personal.predictor import Residual
+        from pco.personal.predictor import DEFAULT_SPEC, ELO_FIT_DECISIONS, Residual
 
-        residual = Residual(EloOffset(prior, cache), analyze)
+        base = EloOffset(prior, cache, min_decisions=ELO_FIT_DECISIONS)
+        residual = Residual(base, analyze, spec=DEFAULT_SPEC)  # the model `pco train` deploys
         predictors += [residual, Book(residual)]  # one fitted residual shared by both
     return predictors
 

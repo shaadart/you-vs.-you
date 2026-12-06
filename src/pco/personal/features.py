@@ -52,6 +52,20 @@ BASE_FEATURES = (
     *(f"piece_{p}" for p in PIECES),
 )
 INDEX = {name: i for i, name in enumerate(BASE_FEATURES)}
+# Opt-in "style" group: move character beyond v1, computed for every candidate but only
+# used by specs that include the group (so profiles without it keep their features).
+STYLE_FEATURES = (
+    "trade",  # capture of a piece of equal value to the mover
+    "pawn_flank",  # pawn move on the a, b, g or h file
+    "pawn_center",  # pawn move on the d or e file
+    "minor_develop",  # knight or bishop leaving its home rank
+    "queen_early",  # queen move in the first 10 moves
+    "king_walk",  # king move that is not castling, before the endgame
+    "threat",  # the moved piece then attacks an enemy piece worth more
+    "to_attacked",  # the destination square is attacked by the opponent
+    "repeat",  # the resulting position already occurred in the recent history
+)
+COLUMNS = (*BASE_FEATURES, *STYLE_FEATURES)  # what featurize computes
 
 # Per-decision context. All zeros is the reference situation: blitz/unknown time class,
 # comfortable or unknown clock, equal ratings, middlegame.
@@ -81,6 +95,7 @@ GROUPS: dict[str, tuple[tuple[str, str], ...]] = {
         for ph in ("phase_opening", "phase_endgame")
         for c in ("prior_logp", "engine_best", "capture", "check")
     ),
+    "style": (),  # adds STYLE_FEATURES as plain columns, no interactions
 }
 
 
@@ -99,14 +114,18 @@ class FeatureSpec:
 
     @property
     def names(self) -> list[str]:
-        return [*BASE_FEATURES, *(f"{c}*{t}" for c, t in self.pairs)]
+        style = STYLE_FEATURES if "style" in self.groups else ()
+        return [*BASE_FEATURES, *style, *(f"{c}*{t}" for c, t in self.pairs)]
 
     def expand(self, x_base: np.ndarray, ctx_rows: np.ndarray) -> np.ndarray:
-        """Append interaction columns: base column x context value, row by row."""
+        """Select the base (and style) columns, then append interaction columns: base column
+        x context value, row by row."""
+        nb = len(BASE_FEATURES)
+        x = x_base if "style" in self.groups else x_base[:, :nb]
         if not self.pairs:
-            return x_base
+            return x
         cols = [x_base[:, INDEX[c]] * ctx_rows[:, CTX[t]] for c, t in self.pairs]
-        return np.hstack([x_base, np.column_stack(cols)])
+        return np.hstack([x, np.column_stack(cols)])
 
 
 V1 = FeatureSpec()  # the Iteration 5 model
@@ -150,6 +169,32 @@ def decision_context(a: EpisodeAnalysis, ph: str) -> np.ndarray:
     return ctx
 
 
+def _style(board: chess.Board, move: chess.Move, piece, captured, ph: str, out) -> None:
+    me = board.turn
+    home = 0 if me == chess.WHITE else 7
+    file = chess.square_file(move.from_square)
+    kind = piece.piece_type
+    out[0] = bool(captured) and PIECE_VALUE[captured.piece_type] == PIECE_VALUE[kind]
+    out[1] = kind == chess.PAWN and file in (0, 1, 6, 7)
+    out[2] = kind == chess.PAWN and file in (3, 4)
+    out[3] = kind in (chess.KNIGHT, chess.BISHOP) and chess.square_rank(move.from_square) == home
+    out[4] = kind == chess.QUEEN and board.fullmove_number <= 10
+    out[5] = kind == chess.KING and not board.is_castling(move) and ph != "endgame"
+    out[7] = board.is_attacked_by(not me, move.to_square)
+    board.push(move)
+    try:
+        worth = PIECE_VALUE[kind]
+        out[6] = any(
+            (p := board.piece_at(sq)) is not None
+            and p.color != me
+            and PIECE_VALUE[p.piece_type] > worth
+            for sq in board.attacks(move.to_square)
+        )
+        out[8] = board.is_repetition(2)
+    finally:
+        board.pop()
+
+
 def featurize(
     a: EpisodeAnalysis, base: dict[str, float], actual: str | None = None
 ) -> Block | None:
@@ -171,7 +216,7 @@ def featurize(
     )
     last = board.move_stack[-1] if board.move_stack else None
 
-    x = np.zeros((len(moves), len(BASE_FEATURES)))
+    x = np.zeros((len(moves), len(COLUMNS)))
     for i, uci in enumerate(moves):
         move = chess.Move.from_uci(uci)
         piece = board.piece_at(move.from_square)
@@ -203,6 +248,7 @@ def featurize(
             max(-2, min(2, rank_delta if me == chess.WHITE else -rank_delta)) / 2
         )
         row[INDEX[f"piece_{chess.piece_name(piece.piece_type)}"]] = 1
+        _style(board, move, piece, captured, ph, row[len(BASE_FEATURES) :])
     rest = _logsumexp([lp for m, lp in base.items() if m not in a.live_candidates])
     label = moves.index(actual) if actual in moves else -1
     return Block(

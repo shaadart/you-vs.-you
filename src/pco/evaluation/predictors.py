@@ -113,8 +113,13 @@ class EloOffset:
         cache: AnalysisCache | None,
         grid: Sequence[int] = (),
         start: int | None = None,
+        min_decisions: int = 0,
     ):
+        """`min_decisions`: when val has fewer decisions, the newest training decisions are
+        added to the fitting set (one parameter cannot overfit them; a tiny val can pick a
+        wildly wrong offset)."""
         self.prior, self.cache = prior, cache
+        self.min_decisions = min_decisions
         self.grid = list(grid)  # explicit grid; empty = coarse-to-fine search (fit)
         self.start = start  # previous profile's offset: local search around it (incremental)
         self.offset = 0
@@ -127,23 +132,37 @@ class EloOffset:
             raise ValueError("analyses were built with a different prior than this predictor's")
         if offset == 0:
             return [a.dist.logprobs for a in analyses]
-        reqs = [
-            PriorRequest(a.episode.board(), max(0, a.episode.self_elo + offset), a.episode.oppo_elo)
-            for a in analyses
-        ]
+        return self._episode_dists([a.episode for a in analyses], offset)
+
+    def _episode_dists(self, episodes: Sequence[DecisionEpisode], offset: int) -> list[LogProbs]:
+        reqs = [PriorRequest(e.board(), max(0, e.self_elo + offset), e.oppo_elo) for e in episodes]
         return [d.logprobs for d in prior_distributions(self.prior, self.cache, reqs)]
 
     def fit(self, train, val) -> None:
         """Coarse-to-fine by default: offsets -400..400 step 200, then +-100 around the best
         (7 prior passes over val instead of 13; E6.1). Ties prefer no change."""
         self.fit_curve = {}
+        missing = max(0, self.min_decisions - len(val))
+        extra = list(train[-missing:]) if missing else []
+        if not val and not extra:  # nothing to fit on (e.g. every val game filtered out)
+            self.offset = 0
+            return
+
+        def nll(o: int) -> float:
+            total = -sum(
+                d[a.episode.actual_move] for d, a in zip(self._dists(val, o), val, strict=True)
+            )
+            if extra:
+                dists = self._episode_dists(extra, o)
+                total -= sum(d[e.actual_move] for d, e in zip(dists, extra, strict=True))
+            return total / (len(val) + len(extra))
 
         def score(offsets):
             for o in offsets:
                 if o not in self.fit_curve:
                     if self.on_offset:
                         self.on_offset(o)
-                    self.fit_curve[o] = mean_nll(self._dists(val, o), val)
+                    self.fit_curve[o] = nll(o)
             return min(self.fit_curve, key=lambda o: (self.fit_curve[o], abs(o)))
 
         if self.grid:

@@ -31,13 +31,10 @@ from pco.evaluation.quality import MoveScorer, quality_matching_temperature, qua
 from pco.evaluation.splits import SplitSpec, chronological_split
 from pco.personal.drift import behavior_drift
 from pco.personal.features import PERSONAL_FEATURE_VERSION, FeatureSpec
-from pco.personal.predictor import HALF_LIVES, Residual
+from pco.personal.predictor import DEFAULT_SPEC, ELO_FIT_DECISIONS, HALF_LIVES, Residual
 from pco.priors.base import HumanPrior
 
 PROFILE_FORMAT = 2  # 2: feature groups + recency half-life
-# v1 features: context groups (time control, clock, opponent, phase) did not generalize
-# across players in a pre-registered test (EXPERIMENTS E6.2); they stay opt-in.
-DEFAULT_SPEC = FeatureSpec()
 TEMPERATURES = (0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
 
 
@@ -180,7 +177,7 @@ def train_profile(
         val = builder.analyze(split.val, remember(len(split.train)))
         say("FINDING PATTERNS", f"{len(split.train):,} DECISIONS")
         start = previous.elo_offset if previous is not None else None
-        elo = EloOffset(prior, cache, start=start)
+        elo = EloOffset(prior, cache, start=start, min_decisions=ELO_FIT_DECISIONS)
         elo.on_offset = lambda o: say("FINDING PATTERNS", f"RATING {o:+d}")
         residual = Residual(
             elo,

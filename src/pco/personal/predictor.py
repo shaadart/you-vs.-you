@@ -17,6 +17,10 @@ LAMBDAS = (1e-1, 1e-2, 1e-3, 1e-4, 1e-5)  # strong -> weak, so each fit warm-sta
 # Recency half-life in games, chosen on val; None = all games equal. Helped one of three
 # players (the longest history) and was correctly not selected for the others (E6.1/E6.2).
 HALF_LIVES: tuple[float | None, ...] = (None, 400, 200, 100, 50)
+# The deployed model (pco train) and its `pco eval` twin share these. v1 features: the
+# context groups (E6.2) and the style group (E10.5) did not generalize; they stay opt-in.
+DEFAULT_SPEC = V1
+ELO_FIT_DECISIONS = 0  # >0 fits the Elo offset on at least this many decisions (E10.5)
 
 Analyze = Callable[[Sequence[DecisionEpisode]], list[EpisodeAnalysis]]
 
@@ -61,9 +65,12 @@ class Residual:
         half_lives: Sequence[float | None] = HALF_LIVES,
         name: str | None = None,
         progress: Callable[[int, int], None] | None = None,
+        center: np.ndarray | None = None,
     ):
-        """`progress(done, total)` is called after each regularization/recency fit."""
+        """`progress(done, total)` is called after each regularization/recency fit.
+        `center` is where regularization pulls the weights (default 0: the base itself)."""
         self.base, self.analyze, self.spec = base, analyze, spec
+        self.center = center
         self.progress = progress
         self.lambdas, self.half_lives = tuple(lambdas), tuple(half_lives)
         self.name = name or f"residual({base.name})"
@@ -92,7 +99,7 @@ class Residual:
             s_train = stack(tr_blocks, self.spec, recency_weights(tr_index, h))
             w = None
             for lam in self.lambdas:
-                w = fit_weights(s_train, lam, w0=w)
+                w = fit_weights(s_train, lam, w0=w, center=self.center)
                 nll = mean_nll(w, s_val)
                 self.val_curve[f"h={h},lam={lam:g}"] = nll
                 # ties prefer no recency weighting and stronger regularization
