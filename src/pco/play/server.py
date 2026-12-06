@@ -41,6 +41,7 @@ from pco.play import legends
 from pco.play.jobs import JobBusy, JobRunner
 from pco.play.library import Library, LibraryError, default_workers
 from pco.play.opponent import OpponentError
+from pco.play.pairing import Pairing
 from pco.play.session import GameSession, SessionError
 from pco.play.twin import TwinService, numbered, position_id
 from pco.presets import PRESETS
@@ -83,6 +84,7 @@ class PlayApp:
         self.inference = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pco-inference")
         self.jobs = JobRunner()
         self.twin = TwinService(None, None, list, prior, evaluator, cache)
+        self.pairing = Pairing(self)  # off until you start it
         self.session: GameSession | None = None
         self.api_calls = 0  # page requests that carried the session (the window test reads it)
         self._glimpses: dict[int, chess.Board] = {}
@@ -630,6 +632,7 @@ class PlayApp:
         self.select(self.library.pick_player(name))
 
     def close(self) -> None:
+        self.pairing.stop()
         self.inference.shutdown()
         if self.engines is not None:
             self.engines.close()
@@ -828,6 +831,7 @@ def make_handler(
                 "/api/settings": app.settings_view,
                 "/api/job": lambda: {"job": app.jobs.view()},
                 "/api/glimpse": app.glimpse,
+                "/api/pairing": app.pairing.view,
                 "/api/setup": app.setup_view,
             }
             if self.path == "/":  # the shared app (static/app); the old page stays at /classic
@@ -932,6 +936,9 @@ def make_handler(
                     )
                 ),
                 "/api/build": lambda: job_view(app.start_build()),
+                "/api/pairing": lambda: (
+                    app.pairing.start() if body.get("open") else app.pairing.stop()
+                ),
                 "/api/progress": lambda: {"progress": app.save_progress(body.get("progress"))},
                 "/api/setup": lambda: job_view(app.start_setup()),
                 "/api/open-update": app.open_update,

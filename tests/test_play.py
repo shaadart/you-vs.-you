@@ -501,3 +501,59 @@ def test_someone_elses_bot_is_listed_and_played_but_never_becomes_you(server):
     assert call(srv, "POST", "/api/new", {"bot": "player:nobody", "color": "white"})[0] == 409
     _, h = call(srv, "GET", "/api/home")
     assert h["player"] == "Me"
+
+
+def test_pairing_is_off_until_started_and_exposes_only_bots(server):
+    import http.client as hc
+
+    srv, app, _ = server
+    call(srv, "POST", "/api/import", {"source": "pgn", "pgn": synthetic_pgn_text()})
+    assert wait_job(srv)["status"] == "done"
+    assert call(srv, "GET", "/api/pairing")[1]["open"] is False
+    view = call(srv, "POST", "/api/pairing", {"open": True})[1]
+    assert view["open"] and len(view["code"]) == 6
+    port = app.pairing.server.server_address[1]
+
+    def lan(method, path, body=None, token=None):
+        conn = hc.HTTPConnection("127.0.0.1", port, timeout=10)
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        conn.request(method, path, None if body is None else json.dumps(body), headers)
+        r = conn.getresponse()
+        out = (r.status, json.loads(r.read()))
+        conn.close()
+        return out
+
+    assert lan("GET", "/pair/bots")[0] == 401  # nothing without the token
+    assert lan("POST", "/pair", {"code": "WRONG1"})[0] == 403
+    status, body = lan("POST", "/pair", {"code": view["code"].lower()})
+    assert status == 200
+    token = body["token"]
+    assert lan("POST", "/pair", {"code": view["code"]})[0] == 403  # a code works once
+    status, body = lan("GET", "/pair/bots", token=token)
+    assert status == 200 and body["bots"][0] == {
+        "name": "Me",
+        "kind": "you",
+        "rating": body["bots"][0]["rating"],
+        "games": 60,
+    }
+    status, twin = lan("GET", "/pair/bot/Me", token=token)
+    assert status == 200 and twin["format"] == "you-vs-you-twin/1"
+    for path in ("/api/home", "/api/settings", "/pair/bot/..%2Fx", "/api/twin.json"):
+        assert lan("GET", path, token=token)[0] == 404, path
+    assert lan("POST", "/api/forget", {"what": "everything", "confirm": "FORGET"}, token)[0] == 404
+    assert (
+        lan("POST", "/pair/build", {"source": "chesscom", "username": "someone"}, token)[0] == 409
+    )
+    call(srv, "POST", "/api/pairing", {"open": False})
+    assert app.pairing.server is None
+
+
+def test_pairing_closes_after_ten_wrong_codes(server):
+    _, app, _ = server
+    app.pairing.start(port=0)
+    for _ in range(10):
+        with pytest.raises(PermissionError):
+            app.pairing.redeem("AAAAAA")
+    good = app.pairing.code
+    assert good is None  # the code is gone; the right one no longer helps
+    app.pairing.stop()

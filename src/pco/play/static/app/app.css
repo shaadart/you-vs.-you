@@ -637,3 +637,13 @@ input[type=range] { width: min(100%, 320px); accent-color: var(--machine); }
   #import-form .cta { width: 100%; }
   #import-form .file { justify-content: center; }
 }
+/* pairing: the code is read off the computer and typed on the phone */
+[data-platform="desktop"] [data-phone] { display: none !important; }
+.pair { margin-top: 48px; padding-top: 22px; border-top: 1px solid var(--rule); }
+.pair-fields { margin-top: 18px; display: grid; grid-template-columns: 1fr; gap: 12px; }
+.pair-fields input { height: 52px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 4px; background: var(--surface);
+  font: 400 16px var(--mono); color: var(--ink); }
+#pair-code-in { letter-spacing: .4em; text-transform: uppercase; }
+.pair-code { margin: 14px 0 6px; font: 500 clamp(44px, 6vw, 64px)/1 var(--pixel); letter-spacing: .08em; }
+#pair-done .bot-list { margin-top: 14px; }
+.notice.ok { color: var(--human); }

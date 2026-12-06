@@ -753,7 +753,7 @@ const ENTER = {
     const r = await request("/api/settings");
     if (r.ok) { ui.settings = r.data; renderSettings(r.data); }
   },
-  new() { renderImport(); },
+  new() { renderImport(); renderPairing(); },
   build() { pollJob(); },
   setup() { renderSetup(); pollJob(); },
 };
@@ -1090,6 +1090,52 @@ function renderImport() {
   $("notify").textContent = store.get("notify-cloud", "") === "yes" ? "We'll tell you here" : "Tell me when it's ready";
 }
 for (const b of $("sources").children) b.addEventListener("click", () => { ui.source = b.dataset.source; renderImport(); $("import-user").focus(); });
+/* pairing: the computer shows a code; the phone types it */
+let pairTimer = null;
+async function renderPairing() {
+  clearTimeout(pairTimer);
+  if (PHONE) {
+    const r = await request("/api/pair");
+    const paired = r.ok && r.data.paired;
+    $("pair-form").hidden = paired; $("pair-done").hidden = !paired;
+    if (paired) {
+      $("pair-with").textContent = r.data.address;
+      const b = await request("/api/pair/bots");
+      $("pair-bots").replaceChildren(...(b.ok ? b.data.bots : []).map(bot => botRow({
+        mono: bot.name.slice(0, 1).toUpperCase(), kind: bot.kind === "you" ? "you" : "legend",
+        name: bot.kind === "you" ? `${bot.name} (you)` : bot.name, meta: `RATING ${bot.rating} · ${n(bot.games)} GAMES`,
+        side: `<span class="bot-go">Take it</span>`,
+        onOpen: async () => {
+          const t = await request("/api/pair/take", { name: bot.name, kind: bot.kind });
+          pairNotice(t.ok ? `${bot.kind === "you" ? "Your Twin" : bot.name + "'s bot"} is on this phone now.` : t.data.error, t.ok);
+        },
+      })));
+      if (!b.ok) pairNotice(b.data.error);
+    }
+    return;
+  }
+  const r = await request("/api/pairing");
+  const v = r.ok ? r.data : { open: false };
+  $("pair-open").hidden = !v.open;
+  $("pair-start").textContent = v.open ? "Stop pairing" : "Pair a phone";
+  if (v.open) {
+    $("pair-code").textContent = v.paired ? "PAIRED" : v.code;
+    $("pair-addr").textContent = `ADDRESS ${v.address} · CLOSES IN ${Math.ceil(v.seconds_left / 60)} MIN`;
+    pairTimer = setTimeout(() => { if (ui.route === "new") renderPairing(); }, 3000);
+  }
+}
+const pairNotice = (t, ok = false) => { $("pair-notice").hidden = !t; $("pair-notice").textContent = t || ""; $("pair-notice").classList.toggle("ok", ok); };
+$("pair-start").addEventListener("click", async () => {
+  const open = $("pair-open").hidden;
+  await request("/api/pairing", { open });
+  renderPairing();
+});
+$("pair-go").addEventListener("click", async () => {
+  const r = await request("/api/pair", { address: $("pair-address").value.trim(), code: $("pair-code-in").value.trim() });
+  pairNotice(r.ok ? null : r.data.error);
+  renderPairing();
+});
+$("pair-forget").addEventListener("click", async () => { await request("/api/unpair", {}); pairNotice(null); renderPairing(); });
 $("build-meet").addEventListener("click", () => {
   const who = ui.job && ui.job.result && ui.job.result.someone;
   go("meet", who ? "player:" + who : undefined);

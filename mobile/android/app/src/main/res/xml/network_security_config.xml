@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pairing talks plain HTTP to your own computer on the local network (src/pco/play/pairing.py).
+     A domain-config cannot name "every private address", so cleartext is allowed app-wide;
+     the app contacts nothing else over the network. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

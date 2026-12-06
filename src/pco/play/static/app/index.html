@@ -326,7 +326,7 @@
   <section id="s-new" class="screen column" hidden>
     <h1 class="headline big" id="new-head">BRING A PLAYER.</h1>
     <div id="sources" class="sources" role="group" aria-label="Whose games">
-      <button data-source="chesscom">Me, on Chess.com</button><button data-source="lichess">Anyone on Lichess</button><button data-source="pgn">A PGN file</button>
+      <button data-source="chesscom">Me, on Chess.com</button><button data-source="lichess">Anyone on Lichess</button><button data-source="pgn" data-desktop>A PGN file</button>
     </div>
     <form id="import-form" class="field" hidden>
       <input id="import-user" type="text" autocomplete="off" spellcheck="false" aria-label="Username">
@@ -337,10 +337,37 @@
     <p id="import-note" class="machine" style="margin-top:14px"></p>
     <p id="import-expect" class="first-note" hidden>You will see how long it takes as soon as the games are counted.</p>
     <p id="import-notice" class="notice" hidden></p>
+    <section id="pair-phone" class="pair" data-phone>
+      <div id="pair-form">
+        <p class="where-name">Pair with your computer</p>
+        <p class="where-note">Bots are built on your computer and come to this phone. On the computer: You vs. You, then +, then Pair a phone. Both on the same Wi-Fi.</p>
+        <div class="pair-fields">
+          <input id="pair-address" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.0.5:8766" aria-label="The computer's address">
+          <input id="pair-code-in" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="6" placeholder="CODE" aria-label="The code on the computer">
+          <button id="pair-go" class="cta" type="button">Pair</button>
+        </div>
+      </div>
+      <div id="pair-done" hidden>
+        <p class="where-name">Paired <span id="pair-with" class="machine"></span></p>
+        <p class="where-note">Build a bot above, or take one the computer already has.</p>
+        <ul id="pair-bots" class="bot-list"></ul>
+        <button id="pair-forget" class="quiet" type="button">Unpair</button>
+      </div>
+      <p id="pair-notice" class="notice" hidden></p>
+    </section>
     <div class="where">
       <div class="where-row">
         <p class="where-name">On your computer</p>
         <p class="where-note">Free. About an hour for 2,000 games. Your games never leave it.</p>
+      </div>
+      <div class="where-row" data-desktop id="pair-desk">
+        <p class="where-name">Your phone</p>
+        <p class="where-note">Build bots here, play them on your phone, offline. Both on the same Wi-Fi.</p>
+        <div id="pair-open" hidden>
+          <p id="pair-code" class="pair-code" aria-live="polite"></p>
+          <p id="pair-addr" class="machine"></p>
+        </div>
+        <button id="pair-start" class="quiet" type="button">Pair a phone</button>
       </div>
       <div class="where-row soon">
         <p class="where-name">In the cloud <span class="soon-tag">Coming soon</span></p>

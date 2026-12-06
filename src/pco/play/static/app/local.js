@@ -58,6 +58,51 @@ function ready() {
   })());
 }
 
+/* ------------------------------------------------------------------ the paired computer */
+// Plain HTTP on the LAN, through the native HTTP layer (a WebView fetch from the app's
+// https origin to http://192.168… is blocked as mixed content).
+async function remote(method, path, body) {
+  const pair = await kv.get("pair");
+  if (!pair) throw new Error("pair with your computer first");
+  const url = `http://${pair.address}${path}`;
+  const headers = { "Content-Type": "application/json", ...(pair.token ? { Authorization: `Bearer ${pair.token}` } : {}) };
+  let status, data;
+  try {
+    const native = globalThis.Capacitor && globalThis.Capacitor.Plugins && globalThis.Capacitor.Plugins.CapacitorHttp;
+    if (native) {
+      const r = await native.request({ url, method, headers, data: body, connectTimeout: 8000, readTimeout: 20000 });
+      status = r.status; data = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+    } else {
+      const r = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      status = r.status; data = await r.json();
+    }
+  } catch (e) {
+    throw new Error("The computer did not answer. Same Wi-Fi? Is pairing still open there?");
+  }
+  if (status === 401) throw new Error("The computer forgot this phone. Pair again.");
+  if (status >= 400) throw new Error((data && data.error) || "The computer said no.");
+  return data;
+}
+async function pair(b) {
+  const address = String(b.address || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  if (!/^[0-9a-zA-Z.-]+(:\d{1,5})?$/.test(address)) throw new Error("Type the address shown on the computer.");
+  const withPort = /:\d+$/.test(address) ? address : `${address}:8766`;
+  await kv.put("pair", { address: withPort, token: null });
+  try {
+    const r = await remote("POST", "/pair", { code: String(b.code || "") });
+    await kv.put("pair", { address: withPort, token: r.token });
+  } catch (e) { await kv.del("pair"); throw e; }
+  return { paired: true, address: withPort };
+}
+async function take(name, kind) {
+  const t = await remote("GET", `/pair/bot/${encodeURIComponent(name)}`);
+  const problem = validateTwin(t);
+  if (problem) throw new Error(problem);
+  if (kind === "you") await kv.put("twin", t);
+  else await kv.put("others", { ...((await kv.get("others")) || {}), [name]: t });
+  return { taken: name };
+}
+
 /* ------------------------------------------------------------------ bots */
 const legendTwins = {};
 async function botProfile(id) {
@@ -69,6 +114,11 @@ async function botProfile(id) {
       return r.json();
     }));
   }
+  if (id.startsWith("player:")) {
+    const t = ((await kv.get("others")) || {})[id.slice(7)];
+    if (!t) throw new Error("that bot is not on this phone");
+    return t;
+  }
   const t = await kv.get("twin");
   if (!t) throw new Error("there is no Twin on this phone yet");
   return t;
@@ -76,6 +126,7 @@ async function botProfile(id) {
 const gamesOf = (t) => Object.values(t.games || {}).reduce((a, b) => a + b, 0);
 function viewOf(id, t) {
   const l = id.startsWith("bot:") ? legend(id.slice(4)) : null;
+  if (id.startsWith("player:")) return { id, kind: "player", label: id.slice(7), rating: t.elo, games: gamesOf(t), basis: `${id.slice(7).toUpperCase()}'S BOT`, signature: null };
   return l
     ? { id, kind: "legend", label: l.short, rating: t.elo, games: gamesOf(t), basis: `${l.short.toUpperCase()}'S BOT`, signature: null }
     : { id: "current", kind: "current", label: "Current You", rating: t.elo, games: gamesOf(t), basis: "YOUR GAMES UP TO " + (t.last_game || "").slice(0, 10), signature: null };
@@ -107,6 +158,7 @@ async function loadGame() {
   if (g) return g;
   const saved = await kv.get("game");
   if (!saved) return null;
+  if (!saved.view || !["white", "black"].includes(saved.color)) { await kv.del("game"); return null; }  // the old phone page's format
   try { chess = replay(saved.moves); g = saved; } catch { await kv.del("game"); }
   return g;
 }
@@ -146,7 +198,7 @@ function state() {
   };
 }
 async function newGame(body) {
-  const id = body.bot ? `bot:${body.bot}` : "current";
+  const id = !body.bot ? "current" : String(body.bot).startsWith("player:") ? String(body.bot) : `bot:${body.bot}`;
   const t = await botProfile(id);
   g = { id, color: body.color === "black" ? "black" : "white", moves: [], over: null, started: Date.now(), resumed: Date.now(),
     elapsed: 0, decisions: [], view: viewOf(id, t) };
@@ -235,7 +287,9 @@ async function home() {
     built: t ? t.created_at : null, last_game: t ? t.last_game : null,
     job: null, setup: { ready: true, missing: [], problem: null }, update: null,
     game: saved && !saved.over && saved.moves.length ? { version: saved.view.label, plies: saved.moves.length } : null,
-    legends: LEGENDS.map((l) => l.slug), legend_facts: facts, others: [],
+    legends: LEGENDS.map((l) => l.slug), legend_facts: facts,
+    others: Object.entries((await kv.get("others")) || {}).map(([name, o]) =>
+      ({ name, rating: o.elo, games: gamesOf(o), meta: `RATING ${o.elo} · ${gamesOf(o).toLocaleString("en-US")} GAMES` })),
   };
 }
 
@@ -252,7 +306,23 @@ const routes = {
       model: { rating: t.elo, temperature: t.play_temperature, has_covariance: true, decisions: 0, depth: null } };
   },
   "GET /api/archive": async () => ({ years: [] }),
-  "GET /api/job": async () => ({ job: null }),
+  // Paired, the computer's build is this phone's build: the same job, followed here, and
+  // its bot taken home the moment it is ready.
+  "GET /api/job": async () => {
+    if (!(await kv.get("pair"))) return { job: null };
+    const { job } = await remote("GET", "/pair/job");
+    if (job && job.status === "done" && job.result && job.result.built && (await kv.get("taken-job")) !== job.id) {
+      const who = job.result.someone || job.result.player;
+      await take(who, job.result.someone ? "player" : "you");
+      await kv.put("taken-job", job.id);
+    }
+    return { job };
+  },
+  "GET /api/pair": async () => { const p = await kv.get("pair"); return { paired: !!(p && p.token), address: p ? p.address : null }; },
+  "POST /api/pair": pair,
+  "POST /api/unpair": async () => { await kv.del("pair"); return { paired: false }; },
+  "GET /api/pair/bots": async () => remote("GET", "/pair/bots"),
+  "POST /api/pair/take": async (b) => take(String(b.name || ""), b.kind === "you" ? "you" : "player"),
   "GET /api/progress": async () => ({ progress: (await kv.get("progress")) || null }),
   "POST /api/progress": async (b) => { await kv.put("progress", b.progress); return { progress: b.progress }; },
   "POST /api/new": newGame,
@@ -270,7 +340,11 @@ const routes = {
     if (g && g.id === "current") { g = null; await kv.del("game"); }
     return home();
   },
-  "POST /api/import": async () => { throw new Error("On the phone, bots are built on your computer. Pair it in +."); },
+  "POST /api/import": async (b) => {
+    if (!(await kv.get("pair"))) throw new Error("On the phone, bots are built on your computer. Pair with it below.");
+    if (b.source === "pgn") throw new Error("Open PGN files on the computer.");
+    return remote("POST", "/pair/build", { source: b.source, username: b.username, mine: !b.as_player });
+  },
   "POST /api/build": async () => { throw new Error("On the phone, bots are built on your computer."); },
 };
 
