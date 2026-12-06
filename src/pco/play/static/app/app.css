@@ -657,3 +657,6 @@ input[type=range] { width: min(100%, 320px); accent-color: var(--machine); }
 }
 @media (max-width: 860px) { .today { align-items: stretch; } }
 @media (pointer: coarse) { .cmd { display: none; } }
+.lesson-cmd { margin: 14px 0 0; width: max-content; }
+.lesson-cmd input { width: 140px; }
+.lesson-cmd { margin-left: 0; }

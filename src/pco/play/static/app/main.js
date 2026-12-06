@@ -266,11 +266,12 @@ function renderTodayMore() {
   if (twin) $("today-twin-meta").textContent = home.rating ? `RATING ${home.rating}` : "";
   $("today-build").hidden = twin;
 }
-async function lessonClick(sq) {
+async function lessonClick(sq, exact = null) {
   const e = lessonEntry();
   if (!e || lesson.answers[lesson.i] || lesson.done) return;
   const pieces = parseBoard(e.fen), sel = lesson.selected;
-  const move = sel && (e.legal.find(m => m[0] === sel + sq + "q") || e.legal.find(m => m[0] === sel + sq));
+  const move = exact ? e.legal.find(m => m[0] === exact)  // typed: an under-promotion stays one
+    : sel && (e.legal.find(m => m[0] === sel + sq + "q") || e.legal.find(m => m[0] === sel + sq));
   if (move && e.you) {  // your own position: the server knows what you usually play
     if (lesson.busy) return;
     lesson.busy = true;
@@ -298,6 +299,31 @@ $("lesson-board").addEventListener("pointerdown", e => {
   pt.x = e.clientX; pt.y = e.clientY;
   const q = pt.matrixTransform(svg.getScreenCTM().inverse()), sq = lessonBoard.sqAt(q.x, q.y);
   if (sq) lessonClick(sq);
+});
+// the keyboard's way to answer: SAN or UCI, the same rules as the game's typed moves
+function resolveLesson(text) {
+  const e = lessonEntry(), t = text.trim();
+  if (!e || !t) return { match: null, candidates: [] };
+  const legal = e.legal.map(([uci, san]) => ({ uci, san }));
+  const exact = legal.find(m => m.uci === t.toLowerCase() || normSan(m.san) === normSan(t));
+  if (exact) return { match: exact, candidates: [exact] };
+  const cands = legal.filter(m => normSan(m.san).startsWith(normSan(t)) || m.uci.startsWith(t.toLowerCase()));
+  return { match: cands.length === 1 ? cands[0] : null, candidates: cands };
+}
+$("lesson-cmd").addEventListener("input", () => {
+  const { match, candidates } = resolveLesson($("lesson-cmd").value), hint = $("lesson-cmd-hint");
+  hint.classList.toggle("ok", !!match);
+  hint.textContent = !$("lesson-cmd").value.trim() ? "" : match ? `→ ${match.san}`
+    : candidates.length ? candidates.slice(0, 3).map(m => m.san).join(" ") : "no such move";
+});
+$("lesson-cmd").addEventListener("keydown", async e => {
+  if (e.key === "Enter") {
+    const { match } = resolveLesson($("lesson-cmd").value);
+    if (match && lesson && !lesson.answers[lesson.i]) {
+      $("lesson-cmd").value = ""; $("lesson-cmd-hint").textContent = "";
+      await lessonClick(null, match.uci);
+    } else if (lesson && lesson.answers[lesson.i] && !$("lesson-next").hidden) $("lesson-next").click();
+  }
 });
 $("lesson-next").addEventListener("click", async () => {
   lesson.seeing = null;
