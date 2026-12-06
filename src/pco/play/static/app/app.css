@@ -629,3 +629,4 @@ input[type=range] { width: min(100%, 320px); accent-color: var(--machine); }
 /* a transform (even a finished enter animation) would anchor the fixed answer sheet to the screen */
 .screen.today { animation-name: fade; }
 @keyframes fade { from { opacity: 0; } }
+[data-platform="phone"] [data-desktop] { display: none !important; }

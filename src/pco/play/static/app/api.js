@@ -33,3 +33,6 @@ export async function readProgress() {
 export async function writeProgress(p) {
   return (await request("/api/progress", { progress: p })).ok;
 }
+
+// The phone only: a bot file exported by the desktop app (Settings → Your Twin, for the phone).
+export async function openBotFile(file) { return (await phone()).openTwinFile(file); }

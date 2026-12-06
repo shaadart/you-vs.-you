@@ -6,7 +6,7 @@ import { n, plural, dmy, fmt2, esc, SPEEDS, whisperCopy, reflectionCopy, bare, t
   signature, timeLeft, about, clock, estimateLine, pct } from "./words.js";
 import * as L from "./lesson.js";
 import { LEGENDS, legend } from "./legends.js";
-import { request, platform, readBank, readProgress, writeProgress } from "./api.js";
+import { request, platform, readBank, readProgress, writeProgress, openBotFile } from "./api.js";
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -338,6 +338,13 @@ function renderBots() {
   $("bots-yours").replaceChildren(...yours);
   $("bots-open-label").hidden = !PHONE;
 }
+$("bots-open").addEventListener("change", async e => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try { await openBotFile(file); $("bots-notice").hidden = true; await loadHome(); renderBots(); }
+  catch (err) { $("bots-notice").hidden = false; $("bots-notice").textContent = err.message; }
+});
 $("discover").addEventListener("submit", e => {
   e.preventDefault();
   const u = $("discover-user").value.trim();
@@ -699,6 +706,7 @@ const ENTER = {
   },
   async settings() {
     await loadHome();
+    if (PHONE) { renderPhoneSettings(); return; }
     const r = await request("/api/settings");
     if (r.ok) { ui.settings = r.data; renderSettings(r.data); }
   },
@@ -919,6 +927,16 @@ function renderSettings(s) {
     ["Rating offset", (tw.elo_offset >= 0 ? "+" : "") + tw.elo_offset], ["Fitted temperature", tw.temperature],
     ["Recency half-life", tw.half_life ? `${tw.half_life} games` : "none"]]
     .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("") : "";
+}
+// The phone keeps no sources, depth or hardware: those live on the computer.
+function renderPhoneSettings() {
+  seg($("set-theme"), ui.theme, "v");
+  renderBoardChoice();
+  seg($("set-whispers"), ui.whispers ? "on" : "off", "v");
+  seg($("set-sound"), ui.sound ? "on" : "off", "v");
+  $("set-privacy").textContent = "Everything stays on this phone. Bots play here, with no network. Bots are built on your computer and come over as a file or, paired, over your Wi-Fi.";
+  $("set-home").textContent = "ON THIS PHONE";
+  $("set-storage").innerHTML = `<dt>Your bot</dt><dd>${home && home.has_twin ? esc(home.player) : "none yet"}</dd>`;
 }
 async function saveSettings(change) {
   const r = await request("/api/settings", change);

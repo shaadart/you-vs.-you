@@ -32,6 +32,7 @@ const kv = {
 
 /* ------------------------------------------------------------------ model and engine, on first use */
 let readyPromise = null;
+const started = performance.now();
 function ready() {
   return (readyPromise ||= (async () => {
     const ort = await import("./vendor/ort.wasm.min.mjs");
@@ -52,6 +53,7 @@ function ready() {
       });
       return out.logits.data;
     };
+    console.log(`pco-ready ${((performance.now() - started) / 1000).toFixed(1)}s`);  // CI waits for this line (.github/workflows/mobile.yml)
     return { engine, runPrior };
   })());
 }
