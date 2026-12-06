@@ -35,6 +35,7 @@ from pco.personal.predictor import DEFAULT_SPEC, ELO_FIT_DECISIONS, HALF_LIVES, 
 from pco.priors.base import HumanPrior
 
 PROFILE_FORMAT = 2  # 2: feature groups + recency half-life
+PHONE_TWIN_FORMAT = "you-vs-you-twin/1"  # the file the phone app opens (mobile/www/app.js)
 TEMPERATURES = (0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
 
 
@@ -71,6 +72,27 @@ class PersonalProfile:
     @property
     def spec(self) -> FeatureSpec:
         return FeatureSpec(tuple(self.feature_groups))
+
+    def phone_twin(self) -> dict[str, Any]:
+        """What the phone app needs to play this Twin offline (`mobile/`), nothing more:
+        no validation statistics, no covariance. The book holds the player's own positions."""
+        return {
+            "format": PHONE_TWIN_FORMAT,
+            "player": self.player,
+            "created_at": self.created_at,
+            "games": self.data.get("games", {}),
+            "last_game": self.data.get("last_game"),
+            "prior_model": self.prior_model,
+            "engine_id": self.engine_id,
+            "elo": self.elo,
+            "elo_offset": self.elo_offset,
+            "feature_groups": self.feature_groups,
+            "weights": self.weights,
+            "analysis_config": self.analysis_config,
+            "book_alpha": self.book_alpha,
+            "book": self.book,
+            "play_temperature": self.play_temperature,
+        }
 
     def save(self, root: Path) -> Path:
         directory = profile_dir(root, self.player)

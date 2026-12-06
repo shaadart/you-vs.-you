@@ -264,6 +264,9 @@ def test_onboarding_import_build_play_reflect_forget(server):
     assert status == 200 and r["outcome"] == "resigned" and r["version"]["id"] == "current"
     assert list((home / "played").glob("*.pgn"))
 
+    status, phone = call(srv, "GET", "/api/twin.json")  # the phone app's file
+    assert status == 200 and phone["format"] == "you-vs-you-twin/1" and phone["player"] == "Me"
+    assert len(phone["weights"]) == 23 and phone["book"] and "validation" not in phone
     status, portrait = call(srv, "GET", "/api/twin")
     assert status == 200 and portrait["games"] == 60 and portrait["model"]["has_covariance"]
     status, archive = call(srv, "GET", "/api/archive")
@@ -292,6 +295,7 @@ def test_onboarding_import_build_play_reflect_forget(server):
     assert status == 409 and "FORGET" in body["error"]
     status, h = call(srv, "POST", "/api/forget", {"what": "twin", "confirm": "FORGET"})
     assert status == 200 and h["player"] == "Me" and not h["has_twin"] and h["games"] == 60
+    assert call(srv, "GET", "/api/twin.json")[0] == 409
     status, h = call(srv, "POST", "/api/forget", {"what": "everything", "confirm": "FORGET"})
     assert status == 200 and h["player"] is None and h["games"] == 0
     assert not (home / "pco.sqlite3").exists() and not (home / "played").exists()
@@ -374,3 +378,13 @@ def test_page_never_calls_the_twin_a_machine():
     visible = re.sub(r"<[^>]+>", " ", visible)
     assert "What do you want to do with yourself?" in visible and "SHOW ME YOUR CHESS." in visible
     assert not re.search(r"\b(ai|bot|engine|computer)\b", visible, flags=re.I)
+
+
+def test_phone_app_reads_the_exported_twin_format():
+    """The phone app (mobile/) checks Twin files against the same format and feature count."""
+    from pco.personal.features import BASE_FEATURES
+    from pco.personal.profile import PHONE_TWIN_FORMAT
+
+    js = (Path(__file__).parents[1] / "mobile" / "src" / "twinfile.js").read_text()
+    assert f'TWIN_FORMAT = "{PHONE_TWIN_FORMAT}"' in js
+    assert f"t.weights.length !== {len(BASE_FEATURES)}" in js

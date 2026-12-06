@@ -250,6 +250,19 @@ def cmd_app(settings: Settings, args: argparse.Namespace) -> int:
     return run(settings, port=args.port, window=not args.no_window, test=args.self_test)
 
 
+def cmd_export_twin(settings: Settings, args: argparse.Namespace) -> int:
+    from pco.personal.profile import PersonalProfile
+
+    try:
+        profile = PersonalProfile.latest(settings.profiles_dir, args.player)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    Path(args.out).write_text(json.dumps(profile.phone_twin()), encoding="utf-8")
+    print(f"wrote {args.out}: {profile.player}'s Twin from {profile.created_at}")
+    return 0
+
+
 def cmd_train(settings: Settings, args: argparse.Namespace) -> int:
     from pco.analysis.stockfish import StockfishEvaluator
     from pco.decisions.cache import AnalysisCache
@@ -534,6 +547,10 @@ def main(argv: list[str] | None = None, http: Http | None = None) -> int:
     games = sub.add_parser("games", help="summarize imported games per player")
     games.add_argument("--verify", action="store_true", help="replay every stored game")
 
+    ex = sub.add_parser("export-twin", help="write a player's Twin for the phone app")
+    ex.add_argument("player")
+    ex.add_argument("--out", required=True, help="file to write (JSON)")
+
     play = sub.add_parser("play", help="play your Twin in your browser (local)")
     play.add_argument("--port", type=int, default=8765, help="localhost port (0 = any free)")
     play.add_argument(
@@ -640,6 +657,8 @@ def main(argv: list[str] | None = None, http: Http | None = None) -> int:
             return cmd_app(settings, args)
         if args.command == "train":
             return cmd_train(settings, args)
+        if args.command == "export-twin":
+            return cmd_export_twin(settings, args)
         if args.command == "quickstart":
             return cmd_quickstart(settings, args, http or UrllibHttp())
         return {"setup": cmd_setup, "doctor": cmd_doctor}[args.command](settings)

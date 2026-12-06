@@ -12,3 +12,11 @@ installer/
 build/
 packaging/_bundled/
 packaging/windows/MicrosoftEdgeWebview2Setup.exe
+
+# Phase 2 browser spike (npm deps, local bench output)
+web/spike/node_modules/
+web/spike/results/
+
+# Phone apps (mobile/): npm deps and the assembled web bundle (build.mjs)
+mobile/node_modules/
+mobile/www/

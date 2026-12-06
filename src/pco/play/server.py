@@ -699,6 +699,18 @@ def make_handler(
                 self._respond(app.reflection, game=True)
             elif self.path in views:
                 self._respond(views[self.path])
+            elif self.path == "/api/twin.json":  # the phone app's file (mobile/)
+                with app.lock:
+                    twin = app.twin.profile if app.twin.has_twin else None
+                if twin is None:
+                    self._json(HTTPStatus.CONFLICT, {"error": "there is no Twin yet"})
+                else:
+                    self._send(
+                        HTTPStatus.OK,
+                        json.dumps(twin.phone_twin()).encode(),
+                        "application/json",
+                        {"Content-Disposition": 'attachment; filename="you-vs-you-twin.json"'},
+                    )
             elif self.path == "/api/pgn":
                 with app.lock:
                     pgn = app.session.to_pgn().encode() if app.session else b""

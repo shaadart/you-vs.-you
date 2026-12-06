@@ -1,0 +1,81 @@
+name: mobile
+
+# Builds the phone apps (mobile/, Capacitor). iOS: an unsigned simulator build, launched on a
+# simulator until the page reports the model and engine ready. Android: a debug APK.
+# Nothing is signed or published here.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["mobile/**", "web/spike/twin.js", ".github/workflows/mobile.yml"]
+
+permissions:
+  contents: read
+
+env:
+  MODEL_URL: https://github.com/shaadart/you-vs.-you/releases/download/models-v1/maia3-5m.onnx
+  MODEL_SHA256: d8cca3fba6205f723ffed6bca6300f56a566049cfde384fb0e936286f03fd4bc
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with: {node-version: 24}
+      - name: Fetch the model (checksum-verified)
+        run: |
+          curl -fsSL --retry 5 -o maia3-5m.onnx "$MODEL_URL"
+          echo "$MODEL_SHA256  maia3-5m.onnx" | shasum -a 256 -c
+      - name: Build the web bundle and sync it into the iOS project
+        working-directory: mobile
+        run: npm ci && node build.mjs --model ../maia3-5m.onnx && npx cap sync ios
+      - name: Build for the simulator (unsigned)
+        working-directory: mobile/ios/App
+        shell: bash  # -o pipefail: a failed build must fail here, not at install
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -20
+      - name: Launch on a simulator and wait for the Twin to be ready
+        working-directory: mobile/ios/App
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid"
+          xcrun simctl install "$udid" build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch --console-pty "$udid" io.github.shaadart.youvsyou > console.log 2>&1 &
+          for i in $(seq 1 120); do grep -q "pco-ready" console.log && break; sleep 2; done
+          xcrun simctl io "$udid" screenshot simulator.png
+          cat console.log | tail -40
+          grep "pco-ready" console.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: ios-simulator
+          path: |
+            mobile/ios/App/simulator.png
+            mobile/ios/App/console.log
+          retention-days: 14
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with: {node-version: 24}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
+        with: {distribution: temurin, java-version: 21}
+      - name: Fetch the model (checksum-verified)
+        run: |
+          curl -fsSL --retry 5 -o maia3-5m.onnx "$MODEL_URL"
+          echo "$MODEL_SHA256  maia3-5m.onnx" | sha256sum -c
+      - name: Build the debug APK
+        working-directory: mobile
+        run: |
+          npm ci && node --test test/
+          node build.mjs --model ../maia3-5m.onnx && npx cap sync android
+          cd android && ./gradlew assembleDebug --console=plain
+          ls -l app/build/outputs/apk/debug/
