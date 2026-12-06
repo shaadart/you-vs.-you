@@ -647,3 +647,13 @@ input[type=range] { width: min(100%, 320px); accent-color: var(--machine); }
 .pair-code { margin: 14px 0 6px; font: 500 clamp(44px, 6vw, 64px)/1 var(--pixel); letter-spacing: .08em; }
 #pair-done .bot-list { margin-top: 14px; }
 .notice.ok { color: var(--human); }
+/* the end of a lesson: the score leads; the last board steps back (phone: away) */
+.today.done .lesson-board { opacity: .55; transition: opacity .6s var(--ease); }
+.today.done .lesson-board .prompt { visibility: hidden; }
+@media (max-width: 860px) {
+  .today.done .lesson-board { display: none; }
+  .today.done #lesson-done { margin-top: 8px; }
+  .today.done .lesson-done .score { font-size: 96px; margin-top: 18px; }
+}
+@media (max-width: 860px) { .today { align-items: stretch; } }
+@media (pointer: coarse) { .cmd { display: none; } }

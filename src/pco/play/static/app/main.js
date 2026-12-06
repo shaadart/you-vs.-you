@@ -220,6 +220,7 @@ function renderLesson() {
   $("answer-machine").innerHTML = copy && !lesson.done ? copy.machine : "";
   // the end of the lesson
   $("lesson-done").hidden = !lesson.done;
+  $("s-today").classList.toggle("done", lesson.done);
   if (lesson.done) {
     const got = lesson.answers.reduce((t, x) => t + x.judge.credit, 0), m = L.match(progress, lesson.slug), st = L.streak(progress.days);
     $("done-score").innerHTML = `${String(got).replace(".5", "½")}<span class="of"> / ${lesson.items.length}</span>`;
