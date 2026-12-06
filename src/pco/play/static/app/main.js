@@ -1,0 +1,1214 @@
+// You vs. You: one app for the desktop (`pco play`, talking to the local server) and the
+// phone (Capacitor, where api.js answers the same requests on the device). Design spec:
+// docs/DESIGN.md. Places: Today (a lesson), Bots, + (build one), You.
+import { FILES, START, reducedMotion, el, parseBoard, isWhite, pieceId, afterMove, makeBoard } from "./board.js";
+import { n, plural, dmy, fmt2, esc, SPEEDS, whisperCopy, reflectionCopy, bare, times, differenceCopy,
+  signature, timeLeft, about, clock, estimateLine, pct } from "./words.js";
+import * as L from "./lesson.js";
+import { LEGENDS, legend } from "./legends.js";
+import { request, platform, readBank, readProgress, writeProgress } from "./api.js";
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("pco." + k); return v === null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("pco." + k, v); } catch (e) { /* storage unavailable */ } },
+};
+const PHONE = platform === "phone";
+document.documentElement.dataset.platform = platform;
+
+let home = null, state = null, reflection = null, versions = [], progress = L.emptyProgress();
+const ui = {
+  route: null, param: null, selected: null, flipped: false, busy: false, drag: null, promo: null,
+  pending: null, anim: null, resignArmed: null, noPace: false, notice: null, overSeen: false,
+  version: "current", bot: null, side: store.get("side", "either"), whisperPly: null, whisperTimer: null,
+  sound: store.get("sound", "on") === "on", whispers: store.get("whispers", "on") === "on",
+  viewPly: null, diffIndex: 0, replayPly: 0, reviewMode: null, source: null, jobTimer: null, fetchedAt: 0,
+  forget: null, settings: null, years: [],
+  theme: store.get("theme", "system"), board: store.get("board", "paper"),
+  lessonSlug: store.get("lesson", null),
+};
+
+/* ------------------------------------------------------------ who you are playing */
+// A game is against your Twin (a version of you) or a legend's bot ("bot:morphy").
+const botOf = v => (v && typeof v.id === "string" && v.id.startsWith("bot:") ? legend(v.id.slice(4)) : null);
+const opponentName = () => { const l = botOf(state && state.version); return l ? l.short : "Your Twin"; };
+const opponentRef = () => { const l = botOf(state && state.version); return l ? `${l.short}'s bot` : "Your Twin"; };
+const versionName = v => (botOf(v) ? botOf(v).short : v.id === ui.oldest ? "Older You" : v.label);
+
+function statusText() {
+  if (!state || !state.game) return "";
+  if (ui.viewPly !== null) return "An earlier position.";
+  const them = opponentName(), o = state.over;
+  if (o) {
+    const won = (o.result === "1-0") === (state.human_color === "white");
+    return {
+      checkmate: won ? "Checkmate. You won." : `Checkmate. ${them} won.`,
+      resignation: "You resigned.",
+      stalemate: "Stalemate. A draw.",
+      insufficient_material: "A draw. Not enough material.",
+      threefold_repetition: "A draw by repetition.",
+      fivefold_repetition: "A draw by repetition.",
+      fifty_moves: "A draw. Fifty quiet moves.",
+      seventyfive_moves: "A draw. Seventy-five quiet moves.",
+    }[o.reason] || "The game is over.";
+  }
+  if (state.error && state.opponent_to_move) return `${them} couldn't move.`;
+  if (ui.busy || state.opponent_to_move) return `${them} is thinking.`;
+  return state.check ? "Your move. You're in check." : "Your move.";
+}
+
+/* ------------------------------------------------------------ server */
+const hasActiveGame = () => !!(state ? state.game && !state.over : home && home.game);
+function syncNav() { /* the game is reached from Today; nothing to retarget */ }
+const plyCount = () => ((state && state.moves) || []).length;
+function applyGame(r) {
+  const before = plyCount();
+  if (r.data.state) state = r.data.state;
+  else if (r.ok) state = r.data;
+  if (plyCount() !== before) ui.viewPly = null;  // a new move is shown where it happens
+  ui.fetchedAt = Date.now();
+  ui.notice = r.ok ? null : r.data.error;
+  ui.pending = null;
+  renderGame();
+  return r.ok;
+}
+const api = async (path, body) => applyGame(await request(path, body));
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+// A beat proportional to uncertainty: confident replies come fast, hesitations feel human.
+const paceFor = c => Math.min(1000, 250 + 750 * (1 - c.probability));
+
+/* ------------------------------------------------------------ router */
+const SCREENS = ["today", "bots", "meet", "game", "reflection", "review", "you", "settings", "new", "build", "setup"];
+const NAV = { today: "today", bots: "bots", meet: "bots", game: "", reflection: "", review: "",
+  you: "you", settings: "you", new: "new", build: "new", setup: "" };
+const ALIASES = { "": "today", home: "today", style: "you", twin: "you", import: "new" };
+function parseRoute() {
+  const h = (window.location && window.location.hash) || "";
+  const [raw, param] = h.replace(/^#\/?/, "").split("/");
+  const name = raw in ALIASES ? ALIASES[raw] : raw;
+  return { name: SCREENS.includes(name) ? name : "today", param: param ? decodeURIComponent(param) : null };
+}
+function go(name, param) {
+  const hash = "#/" + (name || "") + (param ? "/" + encodeURIComponent(param) : "");
+  if (window.location && window.location.hash !== hash) window.location.hash = hash;
+  else show(name || "today", param || null);
+}
+function show(name, param) {
+  // Nothing plays until the model and the engine are on this machine.
+  if (home && home.setup && !home.setup.ready && !["setup", "settings", "today"].includes(name)) name = "setup";
+  ui.route = name; ui.param = param;
+  if (name !== "game") ui.drag = null;
+  document.body.dataset.route = name;
+  delete document.body.dataset.sheet;
+  for (const s of SCREENS) $("s-" + s).hidden = s !== name;
+  for (const a of document.querySelectorAll("[data-nav]"))
+    a.setAttribute("aria-current", a.dataset.nav === NAV[name] ? "page" : "false");
+  if (name === "meet" || name === "build") ui.jobAcknowledged = !jobRunning();
+  renderPill();
+  if (window.scrollTo && name !== "game") window.scrollTo(0, 0);
+  (ENTER[name] || (() => {}))(param);
+}
+window.addEventListener("hashchange", () => { const r = parseRoute(); show(r.name, r.param); });
+
+/* ------------------------------------------------------------ the streak, in the top bar */
+function renderStreak() {
+  const s = L.streak(progress.days), box = $("streak");
+  box.hidden = s.days === 0;
+  box.classList.toggle("cold", !s.today);
+  $("streak-text").textContent = `${s.days} DAY${s.days === 1 ? "" : "S"}`;
+  box.title = s.today ? "Today's lesson is done." : "One lesson today keeps it going.";
+}
+async function loadProgress() { progress = L.normalize(await readProgress()); renderStreak(); }
+
+/* ------------------------------------------------------------ today: think like a legend */
+const lessonBoard = makeBoard($("lesson-board"));
+let lesson = null;  // { slug, bank, items, i, answers: [{uci, judge}], selected, done, seeing }
+const banks = {};
+async function bank(slug) { return (banks[slug] ||= await readBank(slug)); }
+const WEEKDAY = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const MONTH = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const today = () => { const d = new Date(); return `${WEEKDAY[d.getDay()]} ${String(d.getDate()).padStart(2, "0")} ${MONTH[d.getMonth()]}`; };
+
+async function startLesson(slug) {
+  const b = await bank(slug).catch(() => []);
+  lesson = { slug, bank: b, items: L.nextLesson(b, progress, slug), i: 0, answers: [], selected: null, done: false, seeing: null };
+  renderLesson();
+}
+function lessonEntry() { return lesson && lesson.items[lesson.i]; }
+function renderLessonWho() {
+  const box = $("lesson-who");
+  box.replaceChildren(...LEGENDS.map(l => {
+    const b = document.createElement("button");
+    b.textContent = l.short;
+    b.setAttribute("aria-pressed", String(lesson && lesson.slug === l.slug));
+    b.addEventListener("click", () => { if (!lesson || lesson.slug !== l.slug) { ui.lessonSlug = l.slug; store.set("lesson", l.slug); startLesson(l.slug); } });
+    return b;
+  }));
+}
+function renderLesson() {
+  const l = legend(lesson.slug), e = lessonEntry(), a = lesson.answers[lesson.i];
+  const s = L.streak(progress.days), first = progress.days.length === 0;
+  $("today-date").textContent = today() + (s.days ? ` · STREAK ${s.days}` : "");
+  $("today-head").textContent = `Think like ${l.short}.`;
+  $("today-lede").textContent = lesson.done ? "" : first && lesson.i === 0 && !a
+    ? `Five positions from his games. Find the move he played.`
+    : PHONE || window.innerWidth <= 860 ? "" : `${l.place}, ${l.life}.`;
+  renderLessonWho();
+  $("lesson-dots").replaceChildren(...lesson.items.map((_, k) => {
+    const li = document.createElement("li"), ans = lesson.answers[k];
+    li.className = ans ? ans.judge.kind : k === lesson.i && !lesson.done ? "now" : "";
+    if (ans && k === lesson.i && ans.fresh) { li.classList.add("pop"); ans.fresh = false; setTimeout(() => li.classList.remove("pop"), 380); }
+    li.setAttribute("aria-label", ans ? { hit: "his move", near: "close", miss: "missed" }[ans.judge.kind] : "to come");
+    return li;
+  }));
+  if (!e) {  // an empty bank: the legend's positions did not load
+    $("lesson-prompt").textContent = "These positions could not be opened.";
+    return;
+  }
+  const side = e.color === "white" ? "White" : "Black";
+  $("lesson-prompt").textContent = lesson.done ? "" : `${l.short} has ${side}. His move.`;
+  $("lesson-game").textContent = `${e.event ? e.event.toUpperCase() + " " : ""}${e.year} · VS ${(e.opponent || "?").toUpperCase()} · MOVE ${Math.floor(e.ply / 2) + 1}`;
+  const arrows = [];
+  if (a && !lesson.seeing) {
+    if (a.uci !== e.move) arrows.push({ uci: a.uci, who: "you" });
+    arrows.push({ uci: e.move, who: "twin" });
+  }
+  const seen = lesson.seeing;
+  lessonBoard.render({
+    pieces: seen ? seen.pieces : parseBoard(e.fen), orientation: e.color,
+    last: seen ? seen.last : a ? null : e.last, lastBy: seen ? seen.by : "twin", arrows, anim: seen ? seen.anim : null,
+    selected: a ? null : lesson.selected,
+    targets: lesson.selected && !a ? e.legal.filter(m => m[0].startsWith(lesson.selected)).map(m => m[0].slice(2, 4)) : [],
+  });
+  if (seen) seen.anim = null;
+  // the answer, in two voices
+  const copy = a ? answerCopy(e, a, l) : null;
+  $("lesson-answer").classList.toggle("idle", !copy || lesson.done);
+  $("lesson-sheet").dataset.state = lesson.done ? "done" : a ? a.judge.kind : "ask";
+  if (a && !lesson.done) document.body.dataset.sheet = "1"; else delete document.body.dataset.sheet;
+  $("answer-human").textContent = copy && !lesson.done ? copy.human : "";
+  $("answer-sub").textContent = copy && !lesson.done ? copy.sub : "";
+  $("answer-machine").innerHTML = copy && !lesson.done ? copy.machine : "";
+  // the end of the lesson
+  $("lesson-done").hidden = !lesson.done;
+  if (lesson.done) {
+    const got = lesson.answers.reduce((t, x) => t + x.judge.credit, 0), m = L.match(progress, lesson.slug), st = L.streak(progress.days);
+    $("done-score").innerHTML = `${String(got).replace(".5", "½")}<span class="of"> / ${lesson.items.length}</span>`;
+    $("done-like").textContent = m == null ? "A beginning." : `You think like ${l.short}: ${Math.round(m * 100)}%.`;
+    $("done-machine").textContent = `MATCH ${m == null ? "—" : m.toFixed(2)} · LAST ${(progress.legends[lesson.slug] || {}).answers?.length || 0} ANSWERS · STREAK ${st.days} DAY${st.days === 1 ? "" : "S"}`;
+  }
+  const last = lesson.i === lesson.items.length - 1;
+  $("lesson-next").hidden = !a || lesson.done;
+  $("lesson-next").textContent = last ? "Finish" : "Next";
+  $("lesson-see").hidden = !a || lesson.done || !(e.next && e.next.length) || !!lesson.seeing;
+  $("lesson-play").hidden = !lesson.done;
+  $("lesson-play").textContent = `Play ${l.short}`;
+  $("lesson-again").hidden = !lesson.done;
+  renderTodayMore();
+}
+function answerCopy(e, a, l) {
+  const j = a.judge, top = e.bot[0], san = m => `<span class="san">${esc(m)}</span>`;
+  const botLine = `HIS BOT · ` + e.bot.slice(0, 3).map(m => `${san(m.san)} ${pct(m.p)}`).join(" · ");
+  if (j.kind === "hit") return {
+    human: "That's his move.",
+    sub: top.uci === e.move ? `His bot saw it too.` : `His bot expected ${top.san}. He didn't.`,
+    machine: botLine,
+  };
+  if (j.kind === "near") return {
+    human: `Close. He played ${e.san}.`,
+    sub: `His bot gives your ${a.san} ${pct(j.p)}: he might well have.`,
+    machine: botLine,
+  };
+  return {
+    human: `He played ${e.san}.`,
+    sub: e.p < 0.1 ? `Even his bot didn't see it coming: ${pct(e.p)}.` : `You chose ${a.san}.`,
+    machine: botLine,
+  };
+}
+function renderTodayMore() {
+  const playing = hasActiveGame();
+  $("today-resume").hidden = !playing;
+  if (playing) $("today-resume-meta").textContent = home && home.game ? `${String(home.game.version).toUpperCase()} · MOVE ${Math.floor(home.game.plies / 2) + 1}` : "";
+  const twin = !!(home && home.has_twin);
+  $("today-twin").hidden = !twin || playing;
+  if (twin) $("today-twin-meta").textContent = home.rating ? `RATING ${home.rating}` : "";
+  $("today-build").hidden = twin;
+}
+async function lessonClick(sq) {
+  const e = lessonEntry();
+  if (!e || lesson.answers[lesson.i] || lesson.done) return;
+  const pieces = parseBoard(e.fen), sel = lesson.selected;
+  const move = sel && (e.legal.find(m => m[0] === sel + sq + "q") || e.legal.find(m => m[0] === sel + sq));
+  if (move) {
+    const judge = L.judge(e, move[0]);
+    lesson.answers[lesson.i] = { uci: move[0], san: move[1], judge, fresh: true };
+    lesson.selected = null;
+    tick(!!pieces[move[0].slice(2, 4)]);
+    renderLesson();
+    return;
+  }
+  const own = pieces[sq] && isWhite(pieces[sq]) === (e.color === "white");
+  lesson.selected = own && sq !== sel ? sq : null;
+  renderLesson();
+}
+$("lesson-board").addEventListener("pointerdown", e => {
+  if (e.button > 0) return;
+  const svg = $("lesson-board"), pt = svg.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  const q = pt.matrixTransform(svg.getScreenCTM().inverse()), sq = lessonBoard.sqAt(q.x, q.y);
+  if (sq) lessonClick(sq);
+});
+$("lesson-next").addEventListener("click", async () => {
+  lesson.seeing = null;
+  if (lesson.i < lesson.items.length - 1) { lesson.i += 1; renderLesson(); return; }
+  lesson.done = true;
+  progress = L.record(progress, lesson.slug, lesson.answers.map(x => x.judge.credit), lesson.bank.length);
+  await writeProgress(progress);
+  renderStreak();
+  renderLesson();
+});
+// What happened next in the real game: his move, then a few more, one after another.
+$("lesson-see").addEventListener("click", async () => {
+  const e = lessonEntry(), moves = [e.move, ...(e.next || [])];
+  let pieces = parseBoard(e.fen);
+  lesson.seeing = { pieces, last: null, by: "twin", anim: null };
+  renderLesson();
+  for (let k = 0; k < moves.length && lesson.seeing; k++) {
+    await sleep(k === 0 ? 150 : 820);
+    if (!lesson.seeing || lessonEntry() !== e) return;
+    pieces = afterMove(pieces, moves[k]);
+    Object.assign(lesson.seeing, { pieces, last: moves[k], by: k % 2 === 0 ? "twin" : "you", anim: moves[k] });
+    tick(false);
+    renderLesson();
+  }
+});
+$("lesson-play").addEventListener("click", () => go("meet", "bot:" + lesson.slug));
+$("lesson-again").addEventListener("click", () => startLesson(lesson.slug));
+$("today-resume").addEventListener("click", () => { state = null; go("game"); });
+$("today-twin").addEventListener("click", () => go("meet"));
+
+/* ------------------------------------------------------------ bots */
+function face(mono, kind) {
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 64 64"); svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = `<rect width="32" height="32" fill="var(--sq-light)"/><rect x="32" width="32" height="32" fill="var(--sq-dark)"/>`
+    + `<rect y="32" width="32" height="32" fill="var(--sq-dark)"/><rect x="32" y="32" width="32" height="32" fill="var(--sq-light)"/>`
+    + `<text x="32" y="45" text-anchor="middle" style="font:500 38px var(--pixel);letter-spacing:-.04em" fill="${kind === "you" ? "var(--human)" : "var(--ink)"}">${esc(mono)}</text>`;
+  const s = document.createElement("span"); s.className = "face"; s.append(svg); return s;
+}
+function botRow({ mono, kind, name, meta, side, onOpen }) {
+  const li = document.createElement("li"), b = document.createElement("button");
+  b.className = "bot";
+  b.append(face(mono, kind));
+  const nm = document.createElement("span"); nm.className = "bot-name"; nm.textContent = name;
+  const mt = document.createElement("span"); mt.className = "bot-meta"; mt.textContent = meta;
+  const sd = document.createElement("span"); sd.className = "bot-side"; sd.innerHTML = side;
+  b.append(nm, sd, mt);
+  b.addEventListener("click", onOpen);
+  li.append(b);
+  return li;
+}
+function renderBots() {
+  const playable = new Set((home && home.legends) || []);
+  $("bots-legends").replaceChildren(...LEGENDS.map(l => {
+    const m = L.match(progress, l.slug);
+    return botRow({
+      mono: l.monogram, kind: "legend", name: l.name,
+      meta: `${l.place} · ${l.life}`,
+      side: m == null ? `<span class="bot-go">${playable.has(l.slug) ? "Play" : "Lessons"}</span>`
+        : `<span class="bot-match">${Math.round(m * 100)}%</span><span class="bot-match-l">You think alike</span>`,
+      onOpen: () => (playable.has(l.slug) ? go("meet", "bot:" + l.slug) : (ui.lessonSlug = l.slug, store.set("lesson", l.slug), go("today"))),
+    });
+  }));
+  const yours = [];
+  if (home && home.has_twin) yours.push(botRow({
+    mono: "Y", kind: "you", name: PHONE && home.player ? home.player : "Your Twin",
+    meta: [home.rating ? `RATING ${home.rating}` : "", home.games ? plural(home.games, "game").toUpperCase() : ""].filter(Boolean).join(" · "),
+    side: `<span class="bot-go">Play</span>`, onOpen: () => go("meet"),
+  }));
+  for (const p of (home && home.others) || []) yours.push(botRow({
+    mono: p.name.slice(0, 1).toUpperCase(), kind: "legend", name: p.name, meta: (p.meta || "").toUpperCase(),
+    side: `<span class="bot-go">Play</span>`, onOpen: () => go("meet", "player:" + p.name),
+  }));
+  if (!yours.length) {
+    const li = document.createElement("li");
+    li.innerHTML = `<a class="row-link" href="#/new"><span class="plus-mark" aria-hidden="true">+</span><span class="rl-main">Build a bot from your games</span><span class="rl-meta">CHESS.COM · LICHESS · PGN</span></a>`;
+    yours.push(li);
+  }
+  $("bots-yours").replaceChildren(...yours);
+  $("bots-open-label").hidden = !PHONE;
+}
+$("discover").addEventListener("submit", e => {
+  e.preventDefault();
+  const u = $("discover-user").value.trim();
+  if (!u) return;
+  ui.source = "lichess"; ui.prefill = u;
+  go("new");
+});
+
+/* ------------------------------------------------------------ the game */
+const board = makeBoard($("board"));
+const review = makeBoard($("review-board"));
+const layers = board.layers;
+const mine = p => !!p && !!state && isWhite(p) === (state.human_color === "white");
+const targetsFrom = from => state.legal_moves.filter(m => m.startsWith(from)).map(m => m.slice(2, 4));
+
+/* ------------------------------------------------------------ the game */
+function orientation() {
+  const human = state && state.human_color === "black" ? "black" : "white";
+  return ui.flipped ? (human === "white" ? "black" : "white") : human;
+}
+// Looking back: ui.viewPly is the earlier position on the board, null for the game as it is.
+function lookBack(to) {
+  if (!state || !state.game) return;
+  const ply = Math.max(0, Math.min(plyCount(), to));
+  ui.viewPly = ply === plyCount() ? null : ply;
+  ui.selected = null; ui.promo = null; ui.drag = null; ui.anim = null;
+  renderBoard(); renderAside(); renderPromo();
+}
+const stepBack = by => lookBack((ui.viewPly ?? plyCount()) + by);
+// Whether `uci`, played as move number `ply`, was yours.
+function movedByYou(positions, color, ply) {
+  const humanFirst = (color === "white") === positions[0].includes(" w ");
+  return ((ply - 1) % 2 === 0) === humanFirst;
+}
+function renderBoard() {
+  if (!state || !state.game) return;
+  if (ui.viewPly !== null) {
+    const ply = ui.viewPly;
+    board.render({
+      pieces: parseBoard(state.positions[ply]), orientation: orientation(),
+      last: ply ? state.moves[ply - 1] : null,
+      lastBy: ply && movedByYou(state.positions, state.human_color, ply) ? "you" : "twin",
+    });
+    layers.drag.replaceChildren();
+    $("board").setAttribute("aria-label", `Chess board, after ${ply} of ${plyCount()} half-moves`);
+    return;
+  }
+  const pending = ui.pending;
+  const pieces = pending ? pending.pieces : parseBoard(state.fen);
+  const last = pending ? pending.uci : state.last_move;
+  const lastBy = pending || (state.last_move && state.turn !== state.human_color) ? "you" : "twin";
+  board.render({
+    pieces, orientation: orientation(), last, lastBy,
+    check: !pending && state.check ? state.turn : null,
+    selected: ui.selected, anim: ui.anim, over: !!state.over,
+    targets: ui.selected && state.human_to_move && !pending ? targetsFrom(ui.selected) : [],
+    ghost: ui.drag && ui.drag.active ? ui.drag.from : null,
+  });
+  ui.anim = null;
+  renderDrag();
+  $("board").setAttribute("aria-label", `Chess board, ${state.turn} to move${state.check ? ", check" : ""}`);
+}
+function renderDrag() {
+  layers.drag.replaceChildren();
+  const d = ui.drag;
+  if (!d || !d.active || !d.pos || !state) return;
+  const p = parseBoard(state.fen)[d.from], over = board.sqAt(d.pos.x, d.pos.y);
+  if (over && targetsFrom(d.from).includes(over)) {
+    const [x, y] = board.xy(over);
+    layers.drag.appendChild(el("rect", { x: x + 2, y: y + 2, width: 96, height: 96, class: "drop" }));
+  }
+  if (p) layers.drag.appendChild(el("use", { href: pieceId(p), x: d.pos.x - 55, y: d.pos.y - 60, width: 110, height: 110 }));
+}
+function renderGame() {
+  if (!state || !state.game) return;
+  renderBoard(); renderAside(); renderPromo();
+  if (state.over && !ui.overSeen) {
+    ui.overSeen = true;
+    clearWhisper();
+    reflection = null;
+    if (ui.route === "game") setTimeout(() => { if (ui.route === "game") go("reflection"); }, ui.noPace ? 0 : 1600);
+  }
+}
+function renderAside() {
+  const v = state.version || {};
+  $("opp-name").textContent = opponentName();
+  $("twin-meta").textContent = v.label ? (botOf(v) ? `BOT · ${v.rating}` : `${versionName(v)} · ${v.rating}`) : "";
+  $("twin-live").classList.toggle("busy", ui.busy);
+  $("twin-live").classList.toggle("dots", ui.busy);
+  $("status").textContent = statusText();
+  const notice = ui.notice || (state.error ? state.error : null);
+  $("notice").hidden = !notice;
+  $("notice").textContent = notice || "";
+  $("retry").hidden = !(state.error && state.opponent_to_move && !ui.busy);
+  renderClock();
+  const moves = $("moves"), san = state.san_moves;
+  moves.classList.toggle("empty", san.length === 0);
+  if (san.length === 0) moves.replaceChildren(Object.assign(document.createElement("li"), { textContent: "The board is waiting." }));
+  else moves.replaceChildren(...moveRows(san, (ui.viewPly ?? san.length) - 1));
+  if (ui.viewPly === null) moves.scrollTop = moves.scrollHeight;
+  $("move-prev").disabled = (ui.viewPly ?? san.length) === 0;
+  $("move-next").disabled = ui.viewPly === null;
+  const resign = $("resign");
+  resign.disabled = !!state.over;
+  resign.textContent = ui.resignArmed ? "Confirm resign" : "Resign";
+  resign.classList.toggle("danger", !!ui.resignArmed);
+}
+function moveRows(san, now, onPick) {
+  const rows = [];
+  for (let i = 0; i < san.length; i += 2) {
+    const li = document.createElement("li");
+    const num = document.createElement("span"); num.className = "n"; num.textContent = String(i / 2 + 1);
+    li.append(num);
+    for (const j of [i, i + 1]) {
+      const s = document.createElement("span");
+      s.textContent = san[j] || "";
+      if (j === now) s.className = "now";
+      if (onPick && san[j]) s.addEventListener("click", () => onPick(j + 1));
+      li.append(s);
+    }
+    rows.push(li);
+  }
+  return rows;
+}
+function renderClock() {
+  if (!state || !state.game) return;
+  const secs = Math.floor(state.elapsed + (state.over ? 0 : (Date.now() - ui.fetchedAt) / 1000));
+  $("clock").textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+}
+setInterval(() => { if (ui.route === "game") renderClock(); }, 1000);
+
+function showWhisper(w) {
+  const copy = whisperCopy(w);
+  if (!copy || !ui.whispers) return;
+  clearTimeout(ui.whisperTimer);
+  $("whisper-text").textContent = copy.text;
+  $("whisper-machine").textContent = copy.machine;
+  $("whisper").classList.remove("off");
+  ui.whisperTimer = setTimeout(clearWhisper, 7000);
+}
+function clearWhisper() { clearTimeout(ui.whisperTimer); $("whisper").classList.add("off"); }
+
+function renderPromo() {
+  const box = $("promo");
+  if (!ui.promo || !state) { box.hidden = true; box.replaceChildren(); return; }
+  const to = ui.promo.to, [x, y] = board.xy(to), up = y !== 0;
+  box.className = "promo" + (up ? " up" : "");
+  box.style.left = `${x / 8}%`;
+  box.style.top = up ? "" : "0";
+  box.style.bottom = up ? "0" : "";
+  const white = state.human_color === "white";
+  box.replaceChildren(...["q", "n", "r", "b"].map(k => {
+    const uci = ui.promo.opts.find(m => m[4] === k);
+    const b = document.createElement("button");
+    b.dataset.uci = uci;
+    b.setAttribute("aria-label", { q: "Queen", n: "Knight", r: "Rook", b: "Bishop" }[k]);
+    b.innerHTML = `<svg viewBox="0 0 45 45"><use href="#p-${white ? "w" : "b"}${k.toUpperCase()}"/></svg>`;
+    b.addEventListener("click", () => playMove(uci));
+    return b;
+  }));
+  box.hidden = false;
+}
+
+async function playMove(uci) {
+  if (!state || !state.human_to_move || ui.busy) return;
+  const capture = !!parseBoard(state.fen)[uci.slice(2, 4)];
+  ui.selected = null; ui.promo = null;
+  if (!ui.dropped) ui.anim = uci;
+  ui.dropped = false;
+  ui.pending = { uci, pieces: afterMove(parseBoard(state.fen), uci) };
+  clearWhisper();
+  renderBoard(); renderPromo();
+  tick(capture);
+  if (await api("/api/move", { uci })) {
+    if (state.whisper && state.whisper.ply !== ui.whisperPly) { ui.whisperPly = state.whisper.ply; showWhisper(state.whisper); }
+    await opponentTurn();
+  }
+}
+async function opponentTurn() {
+  if (!state || !state.opponent_to_move || ui.busy) return;
+  ui.busy = true; ui.notice = null; renderAside();
+  const before = state.fen, t0 = performance.now();
+  const r = await request("/api/opponent", {});
+  const c = r.ok && r.data.last_choice;
+  if (c && !ui.noPace) {
+    const wait = paceFor(c) - (performance.now() - t0);
+    if (wait > 0) await sleep(wait);
+  }
+  ui.busy = false;
+  if (c) ui.anim = c.uci;
+  applyGame(r);
+  if (c) tick(!!parseBoard(before)[c.uci.slice(2, 4)]);
+}
+
+/* input: click, drag, type */
+function clickSquare(sq) {
+  if (!state || !state.human_to_move || ui.busy || ui.pending || ui.viewPly !== null) return;
+  const pieces = parseBoard(state.fen);
+  if (ui.selected && ui.selected !== sq && tryMove(ui.selected, sq)) return;
+  ui.selected = mine(pieces[sq]) && sq !== ui.selected ? sq : null;
+  renderBoard();
+}
+function tryMove(from, to) {
+  const opts = state.legal_moves.filter(m => m.slice(0, 4) === from + to);
+  if (opts.length === 1) { playMove(opts[0]); return true; }
+  if (opts.length > 1) { ui.selected = from; ui.promo = { from, to, opts }; renderBoard(); renderPromo(); return true; }
+  return false;
+}
+function svgPoint(e) {
+  const svg = $("board"), pt = svg.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+$("board").addEventListener("pointerdown", e => {
+  if (!state || !state.human_to_move || ui.busy || ui.pending || ui.viewPly !== null || e.button > 0) return;
+  const p0 = svgPoint(e), sq = board.sqAt(p0.x, p0.y);
+  if (!sq) return;
+  const own = mine(parseBoard(state.fen)[sq]);
+  ui.drag = { from: sq, own, id: e.pointerId, x0: e.clientX, y0: e.clientY, active: false, pos: null, wasSelected: ui.selected === sq };
+  if (own && ui.selected !== sq) { ui.selected = sq; ui.promo = null; renderBoard(); renderPromo(); }
+  if (own) { $("board").setPointerCapture(e.pointerId); e.preventDefault(); }
+});
+$("board").addEventListener("pointermove", e => {
+  const d = ui.drag;
+  if (!d || !d.own || e.pointerId !== d.id) return;
+  if (!d.active && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
+  if (!d.active) { d.active = true; renderBoard(); }
+  d.pos = svgPoint(e);
+  renderDrag();
+});
+$("board").addEventListener("pointerup", e => {
+  const d = ui.drag;
+  if (!d || e.pointerId !== d.id) return;
+  ui.drag = null;
+  const p = svgPoint(e), sq = board.sqAt(p.x, p.y);
+  if (d.active) {
+    if (sq && targetsFrom(d.from).includes(sq)) { ui.dropped = true; tryMove(d.from, sq); return; }
+    renderBoard();
+    return;
+  }
+  if (d.own) { if (d.wasSelected) { ui.selected = null; renderBoard(); } return; }
+  clickSquare(d.from);
+});
+$("board").addEventListener("pointercancel", () => { ui.drag = null; renderBoard(); });
+
+const normSan = s => s.replace(/[+#!?]/g, "").replace(/0/g, "O");
+function resolveTyped(text) {
+  const t = text.trim();
+  if (!t || !state) return { match: null, candidates: [] };
+  const legal = state.legal || [];
+  const exact = legal.find(m => m.uci === t.toLowerCase() || normSan(m.san) === normSan(t));
+  if (exact) return { match: exact, candidates: [exact] };
+  const cands = legal.filter(m => normSan(m.san).startsWith(normSan(t)) || m.uci.startsWith(t.toLowerCase()));
+  return { match: cands.length === 1 ? cands[0] : null, candidates: cands };
+}
+$("cmd").addEventListener("input", () => {
+  const { match, candidates } = resolveTyped($("cmd").value), hint = $("cmd-hint");
+  hint.classList.toggle("ok", !!match);
+  hint.textContent = !$("cmd").value.trim() ? "" : match ? `→ ${match.san}`
+    : candidates.length ? candidates.slice(0, 3).map(m => m.san).join(" ") : "no such move";
+});
+$("cmd").addEventListener("keydown", e => {
+  if (e.key === "Enter") {
+    const { match } = resolveTyped($("cmd").value);
+    if (match && state.human_to_move && ui.viewPly === null) { $("cmd").value = ""; $("cmd-hint").textContent = ""; playMove(match.uci); }
+  } else if (e.key === "Escape") { $("cmd").value = ""; $("cmd-hint").textContent = ""; $("cmd").blur(); }
+});
+$("retry").addEventListener("click", opponentTurn);
+$("resign").addEventListener("click", async () => {
+  if (!ui.resignArmed) {
+    ui.resignArmed = setTimeout(() => { ui.resignArmed = null; renderAside(); }, 3000);
+    renderAside(); return;
+  }
+  clearTimeout(ui.resignArmed); ui.resignArmed = null;
+  await api("/api/resign", {});
+});
+$("toggle-moves").addEventListener("click", () => {
+  const moves = $("moves");
+  moves.hidden = !moves.hidden;
+  $("toggle-moves").setAttribute("aria-expanded", String(!moves.hidden));
+});
+$("flip").addEventListener("click", () => { ui.flipped = !ui.flipped; renderBoard(); });
+$("move-prev").addEventListener("click", () => stepBack(-1));
+$("move-next").addEventListener("click", () => stepBack(1));
+
+
+/* ------------------------------------------------------------ screens */
+async function loadHome() {
+  const r = await request("/api/home");
+  if (r.ok) home = r.data;
+  return r.ok;
+}
+const ENTER = {
+  async today() {
+    await loadHome();
+    renderUpdate();
+    const slugs = LEGENDS.map(l => l.slug);
+    const slug = ui.lessonSlug && slugs.includes(ui.lessonSlug) ? ui.lessonSlug : L.legendOfDay(slugs);
+    if (!lesson || lesson.slug !== slug || lesson.done) await startLesson(slug);
+    else renderLesson();
+  },
+  async bots() { await loadHome(); renderBots(); },
+  async meet(param) {
+    $("ritual").classList.remove("converge");
+    $("meet-notice").hidden = true;
+    ui.bot = param && param.startsWith("bot:") ? param.slice(4) : null;
+    const l = ui.bot ? legend(ui.bot) : null;
+    $("meet-one").textContent = l ? l.short : "YOU";
+    $("meet-two").textContent = l ? l.short.toUpperCase() : "YOU";
+    $("meet-one").classList.toggle("legend", !!l);
+    $("meet-two").classList.toggle("legend", !!l);
+    $("meet-bio").hidden = !l;
+    if (l) {
+      $("meet-bio").textContent = l.bio;
+      $("versions").replaceChildren();
+      const b = (home && home.legend_facts && home.legend_facts[l.slug]) || {};
+      $("meet-basis").textContent = `HIS BOT · ${b.games ? n(b.games) + " GAMES · " : ""}${b.period ? b.period + " · " : ""}RATING ${b.rating || l.rating}`;
+      renderSides();
+      return;
+    }
+    const r = await request("/api/versions");
+    versions = r.ok ? r.data.versions : [];
+    if (!versions.length) { go("new"); return; }
+    const years = versions.filter(v => v.kind === "year");
+    ui.oldest = years.length ? years[years.length - 1].id : null;
+    if (param) ui.version = param;
+    if (!versions.some(v => v.id === ui.version)) ui.version = "current";
+    renderVersions();
+  },
+  game() {
+    if (!state || !state.game) { request("/api/state").then(r => { applyGame(r); if (!state || !state.game) go(""); }); return; }
+    renderGame();
+  },
+  async reflection() {
+    $("ref-body").hidden = true; $("ref-wait").hidden = false; $("ref-notice").hidden = true;
+    if (!reflection) {
+      const r = await request("/api/reflection");
+      if (!r.ok) { $("ref-wait").hidden = true; $("ref-notice").hidden = false; $("ref-notice").textContent = r.data.error; return; }
+      reflection = r.data;
+    }
+    renderReflection(reflection);
+  },
+  review(param) {
+    if (!reflection) { go("reflection"); return; }
+    ui.reviewMode = param === "replay" ? "replay" : "difference";
+    $("diff").hidden = ui.reviewMode !== "difference";
+    $("replay").hidden = ui.reviewMode !== "replay";
+    if (ui.reviewMode === "replay") { ui.replayPly = reflection.moves.length; renderReplay(); }
+    else { ui.diffIndex = 0; renderDifference(); }
+  },
+  async you() {
+    await loadHome();
+    const r = await request("/api/twin");
+    $("twin-body").hidden = !r.ok; $("twin-none").hidden = r.ok;
+    if (r.ok) renderPortrait(r.data);
+    const a = home && home.games ? await request("/api/archive") : { ok: false };
+    ui.years = a.ok ? a.data.years : [];
+    renderYears(ui.years);
+  },
+  async settings() {
+    await loadHome();
+    const r = await request("/api/settings");
+    if (r.ok) { ui.settings = r.data; renderSettings(r.data); }
+  },
+  new() { renderImport(); },
+  build() { pollJob(); },
+  setup() { renderSetup(); pollJob(); },
+};
+function renderUpdate() {
+  const upd = $("home-update"), h = home || {};
+  upd.hidden = !h.update;
+  if (!h.update) return;
+  upd.replaceChildren(document.createTextNode(`Version ${h.update.version} is out. `));
+  const a = document.createElement("button");
+  a.className = "quiet"; a.textContent = "See what's new";
+  a.addEventListener("click", () => request("/api/open-update", {}));
+  upd.append(a);
+}
+
+/* meet: YOU ↓ YOU ↓ PLAY, or a legend and his bot */
+function renderSides() {
+  for (const b of $("sides").children) b.setAttribute("aria-pressed", String(b.dataset.side === ui.side));
+}
+function renderVersions() {
+  const shown = versions.filter(v => v.kind !== "year" || v.id === ui.oldest || v.id === ui.version);
+  const buttons = shown.map(v => {
+    const b = document.createElement("button");
+    b.textContent = versionName(v);
+    b.setAttribute("aria-pressed", String(v.id === ui.version));
+    b.addEventListener("click", () => { ui.version = v.id; renderVersions(); });
+    return b;
+  });
+  $("versions").replaceChildren(...buttons);
+  const v = versions.find(x => x.id === ui.version) || versions[0];
+  $("meet-basis").innerHTML = `${esc(v.basis)} · RATING ${v.rating} · ${n(v.games)} GAMES${signature(v.signature)}`;
+  renderSides();
+}
+for (const b of $("sides").children) b.addEventListener("click", () => {
+  ui.side = b.dataset.side; store.set("side", ui.side); renderSides();
+});
+async function meet() {
+  const color = ui.side === "either" ? (Math.random() < 0.5 ? "white" : "black") : ui.side;
+  const r = await request("/api/new", ui.bot ? { bot: ui.bot, color } : { version: ui.version, color });
+  if (!r.ok) { $("meet-notice").hidden = false; $("meet-notice").textContent = r.data.error; return false; }
+  ui.overSeen = false; ui.flipped = false; ui.selected = null; ui.promo = null; ui.whisperPly = null; ui.viewPly = null;
+  reflection = null; clearWhisper();
+  applyGame(r);
+  $("ritual").classList.add("converge");
+  await sleep(reducedMotion || ui.noPace ? 0 : 650);
+  go("game");
+  await opponentTurn();
+  return true;
+}
+$("meet-play").addEventListener("click", meet);
+$("you-play").addEventListener("click", () => go("meet"));
+$("game-back").addEventListener("click", () => go(""));
+
+/* the reflection, the difference, replay */
+/* the reflection: progressive disclosure */
+async function renderReflection(r) {
+  const copy = reflectionCopy(r, botOf(r.version) ? `${botOf(r.version).short}'s bot` : "Your Twin");
+  $("ref-wait").hidden = true; $("ref-body").hidden = false;
+  $("ref-title").textContent = copy.title;
+  $("ref-sub").textContent = copy.sub;
+  $("ref-match").textContent = copy.match || "";
+  $("ref-match-machine").textContent = copy.matchMachine || "";
+  $("ref-match-block").hidden = !copy.match;
+  $("ref-parted").textContent = copy.parted || "";
+  $("ref-parted-machine").textContent = copy.partedMachine || "";
+  $("ref-parted-block").hidden = !copy.parted;
+  $("ref-difference").hidden = !(r.divergences && r.divergences.length);
+  const steps = ["ref-title", "ref-sub", "ref-match-block", "ref-parted-block", "ref-actions"].map($);
+  steps.forEach(s => s.classList.remove("on"));
+  for (const s of steps) {
+    s.classList.add("on");
+    if (!reducedMotion && !ui.noPace) await sleep(s.id === "ref-title" ? 900 : 700);
+  }
+}
+$("ref-difference").addEventListener("click", () => go("review", "difference"));
+$("ref-replay").addEventListener("click", () => go("review", "replay"));
+$("ref-another").addEventListener("click", () => go("meet", ui.bot ? "bot:" + ui.bot : undefined));
+$("ref-done").addEventListener("click", () => go(""));
+for (const b of document.querySelectorAll("[data-back]")) b.addEventListener("click", () => go("reflection"));
+for (const b of document.querySelectorAll("[data-go]")) b.addEventListener("click", () => go(b.dataset.go));
+
+/* see the difference */
+function renderDifference() {
+  const ds = reflection.divergences, d = ds[ui.diffIndex];
+  if (!d) return;
+  const l = botOf(reflection.version), copy = differenceCopy(d, l ? `${l.short}'s bot` : "Your Twin", l ? l.short : "you");
+  $("diff-you").textContent = copy.you;
+  $("diff-twin").textContent = copy.twin;
+  $("diff-verdict").textContent = copy.verdict;
+  $("diff-history").textContent = copy.history;
+  $("diff-machine").textContent = copy.machine;
+  $("diff-count").textContent = `${ui.diffIndex + 1} / ${ds.length}`;
+  $("diff-prev").disabled = ui.diffIndex === 0;
+  $("diff-next").disabled = ui.diffIndex === ds.length - 1;
+  review.render({
+    pieces: parseBoard(d.fen), orientation: reflection.human_color, last: null, over: false,
+    arrows: [{ uci: d.twin, who: "twin" }, { uci: d.human, who: "you" }],
+  });
+}
+$("diff-prev").addEventListener("click", () => { ui.diffIndex = Math.max(0, ui.diffIndex - 1); renderDifference(); });
+$("diff-next").addEventListener("click", () => { ui.diffIndex = Math.min(reflection.divergences.length - 1, ui.diffIndex + 1); renderDifference(); });
+
+/* replay */
+function renderReplay() {
+  const r = reflection, ply = ui.replayPly, last = ply > 0 ? r.moves[ply - 1] : null;
+  const byYou = ply > 0 && movedByYou(r.positions, r.human_color, ply);
+  review.render({ pieces: parseBoard(r.positions[ply]), orientation: r.human_color, last, lastBy: byYou ? "you" : "twin", over: false });
+  $("replay-status").textContent = ply === 0 ? "The beginning." : ply === r.moves.length ? "The end." : byYou ? "Your move." : `${botOf(r.version) ? botOf(r.version).short : "Your Twin"}'s move.`;
+  $("replay-count").textContent = `${ply} / ${r.moves.length}`;
+  const san = r.san || [];
+  $("replay-moves").replaceChildren(...moveRows(san, ply - 1, p => { ui.replayPly = p; renderReplay(); }));
+}
+const stepReplay = to => { ui.replayPly = Math.max(0, Math.min(reflection.moves.length, to)); renderReplay(); };
+$("replay-first").addEventListener("click", () => stepReplay(0));
+$("replay-prev").addEventListener("click", () => stepReplay(ui.replayPly - 1));
+$("replay-next").addEventListener("click", () => stepReplay(ui.replayPly + 1));
+$("replay-last").addEventListener("click", () => stepReplay(reflection.moves.length));
+/* you: a portrait, your years */
+/* the twin: a portrait */
+function renderPortrait(t) {
+  $("twin-year").textContent = `/ ${(t.last_game || t.built || "").slice(0, 4)}`;
+  $("twin-counts").textContent = `${n(t.games)} GAMES · ${n(t.decisions)} DECISIONS · ${(t.years || []).length} YEARS · ${t.versions.length} VERSIONS`;
+  $("observations").replaceChildren(...t.observations.map(o => {
+    const li = document.createElement("li");
+    const p = document.createElement("p"); p.textContent = o.text;
+    const m = document.createElement("p"); m.className = "machine"; m.textContent = o.machine;
+    li.append(p, m); return li;
+  }));
+  $("twin-thin").hidden = t.model.has_covariance;
+  const m = t.model;
+  $("twin-machine").textContent = `BUILT ${dmy(t.built)} · ${n(t.built_games)} GAMES · ${n(m.decisions)} DECISIONS · DEPTH ${(SPEEDS[m.depth] || "CUSTOM").toUpperCase()}`
+    + ` · RATING ${m.rating} · TEMPERATURE ${m.temperature}`;
+}
+
+/* your years, on the home: oldest to newest, each playable */
+function renderYears(years) {
+  const ys = (years || []).slice().sort((a, b) => a.year.localeCompare(b.year));
+  $("home-years").hidden = ys.length < 2;  // a single year is just "you"
+  const most = Math.max(1, ...ys.map(y => y.games));
+  $("years").replaceChildren(...ys.map(y => {
+    const b = document.createElement("button");
+    b.className = "year-tile" + (y.now ? " now" : "");
+    b.dataset.version = y.version || "";
+    b.disabled = !y.version;
+    b.setAttribute("aria-label", y.version ? `Play You · ${y.year}` : `${y.year}: too few games to meet`);
+    b.title = y.version
+      ? `Play You · ${y.year}${y.now ? " (now)" : ""} · ${n(y.games)} games${y.rating ? ` · rating ${y.rating}` : ""}`
+      : `${n(y.games)} games · too few to meet`;
+    b.innerHTML = `<span class="yr">${esc(y.year)}<svg class="go" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.2 9 5 2 8.8z"/></svg></span>`
+      + `<span class="vol"><i style="width:${Math.max(6, Math.round(100 * y.games / most))}%"></i></span>`
+      + `<span class="op">${y.signature ? esc(y.signature.move) : ""}</span>`;
+    b.addEventListener("click", () => { if (y.version) { ui.version = y.version; go("meet", y.version); } });
+    return b;
+  }));
+}
+/* settings */
+/* settings: practical */
+function seg(container, value, key) {
+  for (const b of container.children) b.setAttribute("aria-pressed", String(b.dataset[key] === String(value)));
+}
+function renderSettings(s) {
+  seg($("set-updates"), s.prefs.check_updates === false ? "off" : "on", "v");
+  $("set-accounts").replaceChildren(...(s.accounts.length ? s.accounts : [null]).map(a => {
+    const p = document.createElement("p"); p.className = "row";
+    if (!a) { p.innerHTML = `<span class="body">No accounts yet.</span>`; return p; }
+    const name = { chesscom: "Chess.com", lichess: "Lichess" }[a.platform] || a.platform;
+    p.innerHTML = `<span class="body">${esc(name)} · ${esc(a.username)}</span><span class="machine">${a.last_import ? "LAST LOOKED " + dmy(a.last_import) : "NOT YET"}</span>`;
+    return p;
+  }));
+  $("set-refresh").disabled = !s.accounts.length || !s.can_import;
+  const h = home || {};
+  $("set-twin").textContent = s.twin
+    ? `Built ${dmy(s.twin.built)} from ${plural(h.built_games || 0, "game")}.` + (h.new_games ? ` ${plural(h.new_games, "new game")} since.` : " Nothing new since.")
+    : "There is no Twin yet.";
+  $("set-twin-machine").textContent = s.twin ? `DEPTH ${(SPEEDS[s.twin.depth] || "CUSTOM").toUpperCase()}` : "";
+  $("set-rebuild").disabled = !s.player;
+  $("set-rebuild").textContent = s.twin ? "Rebuild your Twin" : "Build your Twin";
+  $("set-estimate").textContent = estimateLine(s.estimate);
+  renderSettingsJob();
+  seg($("set-depth"), s.prefs.speed ?? "auto", "speed");
+  const e = s.estimate, depth = s.prefs.speed ?? e?.depth;
+  const pr = s.presets[depth], mine = e && e.depth === depth && e.basis !== "measured";
+  $("set-depth-machine").textContent = pr
+    ? (s.prefs.speed === null ? `${SPEEDS[depth].toUpperCase()} · ` : "")
+      + `${pr.candidates} CANDIDATES · ${n(pr.nodes)} NODES · ~${Math.round(mine ? e.rate : pr.rate)} DECISIONS/S`
+      + (mine ? " ON THIS MACHINE" : "")
+    : "DEPTH IS CHOSEN AFTER IMPORT";
+  const max = Math.min(8, s.cores || 1), workers = s.prefs.workers || s.default_workers;
+  const wb = [];
+  for (let k = 1; k <= max; k++) { const b = document.createElement("button"); b.dataset.w = String(k); b.textContent = String(k); wb.push(b); }
+  $("set-workers").replaceChildren(...wb);
+  for (const b of wb) b.addEventListener("click", () => saveSettings({ workers: +b.dataset.w }));
+  seg($("set-workers"), workers, "w");
+  $("set-workers-machine").textContent = `${s.cores} CORES · ${workers} PARALLEL ANALYSES${s.prefs.workers ? "" : " · AUTO"}`;
+  seg($("set-theme"), ui.theme, "v");
+  renderBoardChoice();
+  seg($("set-whispers"), ui.whispers ? "on" : "off", "v");
+  seg($("set-sound"), ui.sound ? "on" : "off", "v");
+  $("set-home").textContent = s.storage.home;
+  const mb = b => `${(b / 1048576).toFixed(1)} MB`;
+  $("set-storage").innerHTML = `<dt>Games</dt><dd>${mb(s.storage.games_bytes)}</dd><dt>Twin</dt><dd>${mb(s.storage.twin_bytes)}</dd>`
+    + `<dt>Analysis</dt><dd>${mb(s.storage.analysis_bytes)}</dd><dt>Played here</dt><dd>${n(s.storage.played_games)} games</dd>`;
+  const t = s.prefs.temperature;
+  $("set-temp").value = t == null ? 0.9 : t;
+  $("set-temp-out").textContent = t == null ? "fitted" : Number(t).toFixed(2);
+  $("set-players").hidden = (s.players || []).length < 2;
+  $("set-player").replaceChildren(...(s.players || []).map(name => {
+    const b = document.createElement("button"); b.textContent = name; b.dataset.p = name;
+    b.addEventListener("click", async () => { const r = await request("/api/player", { name }); if (r.ok) { home = r.data; state = null; reflection = null; syncNav(); ENTER.settings(); } });
+    return b;
+  }));
+  seg($("set-player"), s.player, "p");
+  const tw = s.twin;
+  $("set-model").innerHTML = tw ? [["Human model", tw.prior], ["Evaluator", tw.engine], ["Rating", tw.rating],
+    ["Rating offset", (tw.elo_offset >= 0 ? "+" : "") + tw.elo_offset], ["Fitted temperature", tw.temperature],
+    ["Recency half-life", tw.half_life ? `${tw.half_life} games` : "none"]]
+    .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("") : "";
+}
+async function saveSettings(change) {
+  const r = await request("/api/settings", change);
+  $("set-notice").hidden = r.ok;
+  if (!r.ok) $("set-notice").textContent = r.data.error;
+  else ENTER.settings();
+}
+for (const b of $("set-depth").children) b.addEventListener("click", () => saveSettings({ speed: b.dataset.speed === "auto" ? null : b.dataset.speed }));
+for (const b of $("set-updates").children) b.addEventListener("click", () => saveSettings({ check_updates: b.dataset.v === "on" }));
+const THEMES = ["light", "dark", "blue", "pink"];
+const ROOM_BOARD = { pink: "blush", blue: "terminal" };  // a room's own board, when you're still on Paper
+function applyAppearance() {
+  const d = document.documentElement;
+  if (THEMES.includes(ui.theme)) d.dataset.theme = ui.theme; else delete d.dataset.theme;
+  if (ui.board !== "paper") d.dataset.board = ui.board; else delete d.dataset.board;
+}
+function chooseTheme(theme) {
+  ui.theme = theme; store.set("theme", ui.theme);
+  if (ROOM_BOARD[theme] && ui.board === "paper") { ui.board = ROOM_BOARD[theme]; store.set("board", ui.board); }
+  applyAppearance(); seg($("set-theme"), ui.theme, "v");
+  renderBoardChoice();  // its tones follow the room
+}
+for (const b of $("set-theme").children) b.addEventListener("click", () => chooseTheme(b.dataset.v));
+function renderBoardChoice() {
+  let chosen = null;
+  for (const b of $("set-board").children) {
+    const on = b.dataset.board === ui.board;
+    b.setAttribute("aria-checked", String(on));
+    if (on) chosen = b;
+  }
+  if (!chosen) return;
+  const theme = document.documentElement.dataset.theme;
+  const night = theme === "dark"
+    || (!theme && !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches));
+  const st = chosen.style;
+  const tones = night ? [st.getPropertyValue("--ln"), st.getPropertyValue("--dn")] : [st.getPropertyValue("--l"), st.getPropertyValue("--d")];
+  $("set-board-name").textContent = [chosen.dataset.name, ...tones.map(t => t.trim())].join(" · ").toUpperCase();
+}
+for (const b of $("set-board").children) b.addEventListener("click", () => {
+  ui.board = b.dataset.board; store.set("board", ui.board); applyAppearance(); renderBoardChoice();
+});
+for (const b of $("set-whispers").children) b.addEventListener("click", () => {
+  ui.whispers = b.dataset.v === "on"; store.set("whispers", b.dataset.v); seg($("set-whispers"), b.dataset.v, "v");
+  if (!ui.whispers) clearWhisper();
+});
+for (const b of $("set-sound").children) b.addEventListener("click", () => {
+  ui.sound = b.dataset.v === "on"; store.set("sound", b.dataset.v); seg($("set-sound"), b.dataset.v, "v");
+});
+$("set-temp").addEventListener("input", e => { $("set-temp-out").textContent = Number(e.target.value).toFixed(2); });
+$("set-temp").addEventListener("change", e => saveSettings({ temperature: Number(e.target.value) }));
+$("set-temp-reset").addEventListener("click", () => saveSettings({ temperature: null }));
+function renderSettingsJob() {
+  const running = jobRunning(), job = ui.job;
+  for (const id of ["set-rebuild", "set-estimate"]) $(id).hidden = running;
+  $("set-refresh").hidden = running;
+  $("set-job").hidden = !running;
+  if (running) $("set-job").innerHTML = `${esc(job.kind === "import" ? "Bringing in your games and rebuilding." : "Your Twin is being rebuilt.")}`
+    + ` ${esc(timeLeft(job.eta))} <a class="quiet" href="#/build">See</a>`;
+}
+async function startJob(path, body, notice = "set-notice") {
+  const r = await request(path, body);
+  if (!r.ok) { $(notice).hidden = false; $(notice).textContent = r.data.error; return false; }
+  ui.job = r.data.job; ui.jobAcknowledged = false;
+  go("build");
+  return true;
+}
+$("set-refresh").addEventListener("click", () => startJob("/api/import", { source: "accounts", build: true }));
+$("set-rebuild").addEventListener("click", () => startJob("/api/build", {}));
+for (const b of document.querySelectorAll("[data-forget]")) b.addEventListener("click", () => {
+  ui.forget = b.dataset.forget;
+  $("forget-confirm").hidden = false;
+  $("forget-what").textContent = ui.forget === "twin"
+    ? "Your Twin will be forgotten. Your games stay. Type FORGET:"
+    : "Your games, your Twin, and everything learned from them will be forgotten. Type FORGET:";
+  $("forget-word").value = ""; $("forget-go").disabled = true;
+});
+$("forget-word").addEventListener("input", e => { $("forget-go").disabled = e.target.value !== "FORGET"; });
+$("forget-cancel").addEventListener("click", () => { $("forget-confirm").hidden = true; ui.forget = null; });
+$("forget-go").addEventListener("click", async () => {
+  const r = await request("/api/forget", { what: ui.forget, confirm: $("forget-word").value });
+  $("forget-confirm").hidden = true;
+  if (!r.ok) { $("set-notice").hidden = false; $("set-notice").textContent = r.data.error; return; }
+  home = r.data; state = null; reflection = null; syncNav();
+  go(home.games ? "" : "new");
+});
+
+/* +: bring a player. Chess.com: only your own account. Lichess: anyone public. A PGN file. */
+const PLUS_PRICE = (() => {
+  try { return /-IN\b|^hi\b/.test(navigator.language || "") || (Intl.DateTimeFormat().resolvedOptions().timeZone || "").startsWith("Asia/Kolkata") ? "₹149" : "$5.99"; }
+  catch (e) { return "$5.99"; }
+})();
+function renderImport() {
+  for (const b of $("sources").children) b.setAttribute("aria-pressed", String(b.dataset.source === ui.source));
+  $("import-form").hidden = !ui.source;
+  const pgn = ui.source === "pgn", cc = ui.source === "chesscom", li = ui.source === "lichess";
+  $("new-head").textContent = home && home.has_twin ? "BRING A PLAYER." : "SHOW ME YOUR CHESS.";
+  $("import-file-label").hidden = !pgn;
+  $("import-self").hidden = !cc;
+  $("import-user").placeholder = pgn ? "Whose games? (their name in the file)" : li ? "A Lichess username" : "Your Chess.com username";
+  if (ui.prefill) { $("import-user").value = ui.prefill; ui.prefill = null; }
+  $("import-note").textContent = pgn ? "THE FILE IS READ HERE AND NEVER LEAVES YOUR DEVICE"
+    : li ? "ANY PUBLIC LICHESS PLAYER · ONLY PUBLIC GAMES ARE READ"
+    : cc ? "YOUR OWN ACCOUNT ONLY · ONLY PUBLIC GAMES ARE READ" : "";
+  $("import-expect").hidden = !ui.source;
+  $("plus-price").textContent = PLUS_PRICE;
+  $("notify").setAttribute("aria-pressed", String(store.get("notify-cloud", "") === "yes"));
+  $("notify").textContent = store.get("notify-cloud", "") === "yes" ? "We'll tell you here" : "Tell me when it's ready";
+}
+for (const b of $("sources").children) b.addEventListener("click", () => { ui.source = b.dataset.source; renderImport(); $("import-user").focus(); });
+$("import-file").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  $("import-file-label").firstChild.textContent = f ? f.name : "Choose a PGN file";
+});
+$("notify").addEventListener("click", () => {  // interest, kept on this device only: nothing is sent
+  store.set("notify-cloud", store.get("notify-cloud", "") === "yes" ? "" : "yes");
+  renderImport();
+});
+function readFile(file) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsText(file); });
+}
+$("import-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const notice = t => { $("import-notice").hidden = !t; $("import-notice").textContent = t || ""; };
+  const body = { source: ui.source, username: $("import-user").value.trim() || null, build: true };
+  if (ui.source === "pgn") {
+    const f = $("import-file").files && $("import-file").files[0];
+    if (!f) return notice("Choose a PGN file first.");
+    body.pgn = await readFile(f);
+  } else if (!body.username) return notice("Which username?");
+  if (ui.source === "chesscom" && !$("import-self-box").checked) return notice("Chess.com bots are for your own account. Tick “This is my account”.");
+  // Someone else's games make their own bot; they never join yours.
+  if (ui.source === "lichess" && home && home.has_twin) body.as_player = body.username;
+  notice(null);
+  await startJob("/api/import", body, "import-notice");
+});
+
+/* build, the pill, setup */
+/* build: what is happening, how far along, about how long. No progress bar. */
+const BUILD_STAGES = ["REMEMBERING", "FINDING PATTERNS", "COMPARING DECISIONS", "RECONSTRUCTING YOU", "READY"];
+const jobRunning = () => !!(ui.job && ui.job.status === "running");
+function buildCopy(job) {
+  const found = job.result && job.result.found, m = job.meta || {};
+  if (job.status === "failed") return { head: "Something stopped us.", sub: "" };
+  if (job.status === "done") return job.kind === "import" && !job.result.built
+    ? { head: "Nothing new.", sub: "Your Twin is already up to date." }
+    : { head: "Ready.", sub: "Your Twin is waiting." };
+  if (job.stage === "FINDING YOUR GAMES" || (job.kind === "import" && job.stage === "STARTING"))
+    return { head: "Looking for your games.", sub: "" };
+  if (found) return { head: `${n(found)} games found.`, sub: "We're going through them." };
+  return { head: m.first ? "Building your Twin." : "Rebuilding your Twin.", sub: "We're going through your games." };
+}
+function etaMachine(job) {
+  if (job.status === "done") return `TOOK ${clock(job.seconds)}`;
+  if (job.status !== "running") return "";
+  const basis = job.eta == null ? "ESTIMATING"
+    : job.eta_basis === "live" ? "FROM THE PACE SO FAR"
+    : { "last build": "FROM YOUR LAST BUILD", calibrated: "FROM THIS MACHINE'S PAST PACE" }[(job.meta || {}).basis]
+      || "ROUGHLY, FROM MEASURED SPEEDS";
+  return `ELAPSED ${clock(job.seconds)} · ${basis}`;
+}
+function renderJob(job) {
+  const copy = buildCopy(job), m = job.meta || {}, running = job.status === "running";
+  $("build-head").textContent = copy.head;
+  $("build-sub").textContent = copy.sub;
+  $("build-eta").textContent = running ? timeLeft(job.eta) : "";
+  $("build-eta-machine").textContent = etaMachine(job);
+  $("build-first").hidden = !(running && (m.first || m.rereads));
+  $("build-first").textContent = m.first ? "Your first build takes longer. Rebuilds at the same depth reuse earlier analysis."
+    : "A new depth means reading every game again, once.";
+  const names = job.kind === "import" ? ["FINDING YOUR GAMES", ...BUILD_STAGES] : BUILD_STAGES;
+  const shown = running ? names : names.filter(s => job.stages.includes(s));
+  $("stages").replaceChildren(...shown.map(s => {
+    const li = document.createElement("li"), word = document.createElement("span"), note = document.createElement("span");
+    word.textContent = s; note.className = "machine";
+    const now = running && s === job.stage, done = job.stages.includes(s) && !now;
+    li.className = now ? "now" : done ? "done" : "todo";
+    if (now) { word.className = "dots"; note.textContent = job.fragments.length ? job.fragments[job.fragments.length - 1] : ""; }
+    else if (done && job.durations[s] != null) note.textContent = clock(job.durations[s]);
+    li.append(word, note);
+    return li;
+  }));
+  const frags = running ? job.fragments.slice(-4, -1) : [];
+  $("fragments").replaceChildren(...frags.map((f, i) => {
+    const p = document.createElement("p"); p.className = "machine"; p.textContent = f;
+    p.style.opacity = String(0.3 + 0.5 * (i + 1) / frags.length); return p;
+  }));
+  $("build-leave").hidden = !running;
+  $("build-done").hidden = !(job.status === "done" && (job.kind !== "import" || job.result.built));
+  $("build-failed").hidden = job.status !== "failed";
+  $("build-error").textContent = job.error || "";
+}
+// One watcher for background work, wherever you are: the top bar, home and settings stay in step.
+function renderPill() {
+  const job = ui.job, pill = $("job-pill"), running = jobRunning();
+  const ended = job && job.status !== "running" && !ui.jobAcknowledged;
+  pill.hidden = ui.route === "build" || ui.route === "setup" || !(running || ended) || job.kind === "setup";
+  if (pill.hidden) return;
+  pill.classList.toggle("ready", !running);
+  pill.href = running || job.status === "failed" ? "#/build" : "#/bots";
+  $("job-pill-text").innerHTML = running
+    ? `<span class="long">${esc(job.stage === "STARTING" ? "STARTING" : job.stage)} · </span>${job.eta == null ? "WORKING" : about(job.eta)}`
+    : job.status === "failed" ? "SOMETHING STOPPED" : job.result && job.result.built ? "YOUR TWIN IS READY" : "UP TO DATE";
+}
+function renderSetup() {
+  const s = (home && home.setup) || { ready: true, missing: [], problem: null };
+  const job = ui.job && ui.job.kind === "setup" ? ui.job : null;
+  const running = !!job && job.status === "running", failed = !!job && job.status === "failed";
+  $("setup-head").textContent = s.problem ? "This system needs one more thing."
+    : running ? "Getting ready." : "One quick download.";
+  $("setup-sub").textContent = s.problem
+    || (running ? "Stay here or come back later. It keeps going while the app is open."
+      : "The first time, the app fetches the model that plays the way people do, and a move checker (Stockfish): about 120 MB, each checked against a fixed fingerprint and kept only on this machine.");
+  const pct = running && job.fraction != null ? Math.round(job.fraction * 100) : 0;
+  $("setup-bar").hidden = !running;
+  $("setup-fill").style.width = pct + "%";
+  $("setup-detail").textContent = running ? (job.fragments[job.fragments.length - 1] || "") : "";
+  $("setup-error").textContent = failed ? job.error : "";
+  $("setup-go").hidden = running || !!s.problem;
+  $("setup-go").textContent = failed ? "Try again" : "Download";
+}
+$("setup-go").addEventListener("click", async () => {
+  const r = await request("/api/setup", {});
+  if (r.ok) { ui.job = r.data.job; pollJob(); }
+  else $("setup-error").textContent = r.data.error;
+  renderSetup();
+});
+async function pollJob() {
+  clearTimeout(ui.jobTimer);
+  const r = await request("/api/job");
+  const job = r.ok ? r.data.job : null;
+  const wasRunning = jobRunning();
+  ui.job = job;
+  if (!job) { renderPill(); if (ui.route === "build") go(""); return; }
+  if (ui.route === "build") { renderJob(job); if (job.status !== "running") ui.jobAcknowledged = true; }
+  if (ui.route === "setup") renderSetup();
+  if (ui.route === "settings") renderSettingsJob();
+  renderPill();
+  if (job.status === "running") ui.jobTimer = setTimeout(pollJob, ui.route === "build" || ui.route === "setup" ? 800 : 2500);
+  else if (wasRunning) {
+    reflection = null; await loadHome();
+    if (ui.route === "setup" && home && home.setup.ready) go("");
+    if (ui.route === "settings") ENTER.settings();
+  }
+}
+for (const a of document.querySelectorAll("[data-nav], .brand")) a.addEventListener("click", () => { if (!jobRunning()) ui.jobAcknowledged = true; });
+/* keys, sound */
+/* ------------------------------------------------------------ keys, sound */
+function toggleHelp(force) { $("shortcuts").hidden = force === undefined ? !$("shortcuts").hidden : !force; }
+document.addEventListener("keydown", e => {
+  const typing = e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA");
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (ui.route === "game" && e.key === "/") { e.preventDefault(); $("cmd").focus(); }
+  else if (ui.route === "game" && (e.key === "f" || e.key === "F")) { ui.flipped = !ui.flipped; renderBoard(); }
+  else if ((e.key === "n" || e.key === "N") && home && home.has_twin) { e.preventDefault(); go("meet"); }
+  else if (ui.route === "game" && e.key === "ArrowLeft") { e.preventDefault(); stepBack(-1); }
+  else if (ui.route === "game" && e.key === "ArrowRight") { e.preventDefault(); stepBack(1); }
+  else if (ui.route === "review" && ui.reviewMode === "replay" && e.key === "ArrowLeft") stepReplay(ui.replayPly - 1);
+  else if (ui.route === "review" && ui.reviewMode === "replay" && e.key === "ArrowRight") stepReplay(ui.replayPly + 1);
+  else if (ui.route === "review" && ui.reviewMode === "difference" && e.key === "ArrowLeft") $("diff-prev").click();
+  else if (ui.route === "review" && ui.reviewMode === "difference" && e.key === "ArrowRight") $("diff-next").click();
+  else if (e.key === "?") toggleHelp();
+  else if (e.key === "Escape") { ui.selected = null; ui.promo = null; toggleHelp(false); if (state && state.game) { renderBoard(); renderPromo(); } }
+});
+
+let audio = null;
+// A short filtered noise burst: a wooden tap, lower for captures. Synthesized, no assets.
+function tick(capture) {
+  if (!ui.sound) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audio.currentTime, len = Math.floor(audio.sampleRate * 0.05);
+    const buf = audio.createBuffer(1, len, audio.sampleRate), data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+    const src = audio.createBufferSource(), bp = audio.createBiquadFilter(), g = audio.createGain();
+    bp.type = "bandpass"; bp.frequency.value = capture ? 900 : 1700; bp.Q.value = 1.4;
+    g.gain.value = capture ? 0.9 : 0.6;
+    src.buffer = buf; src.connect(bp).connect(g).connect(audio.destination); src.start(t);
+  } catch (e) { /* audio unavailable: silent */ }
+}
+
+(async () => {
+  await Promise.all([loadHome(), loadProgress()]);
+  if (home && home.job) { ui.job = home.job; ui.jobAcknowledged = home.job.status !== "running"; pollJob(); }
+  const r = parseRoute();
+  show(r.name, r.param);
+})();
+
+window.__pco = { clickSquare, paceFor, statusText, playMove, opponentTurn, api, ui, go, show, lessonClick,
+  reflectionCopy, differenceCopy, afterMove, parseBoard, meet, renderJob, timeLeft, about, estimateLine,
+  renderPill, pollJob, applyAppearance, chooseTheme,
+  get lesson() { return lesson; }, get progress() { return progress; },
+  get state() { return state; }, get home() { return home; }, get reflection() { return reflection; },
+  set reflection(r) { reflection = r; } };

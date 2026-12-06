@@ -36,6 +36,8 @@ from urllib.parse import parse_qs, urlsplit
 import chess
 
 from pco.evaluation.predictors import position_key
+from pco.personal.opponent import PersonalOpponent
+from pco.play import legends
 from pco.play.jobs import JobBusy, JobRunner
 from pco.play.library import Library, LibraryError, default_workers
 from pco.play.opponent import OpponentError
@@ -112,7 +114,11 @@ class PlayApp:
         return self.session
 
     def new_game(
-        self, version: str = "current", color: str = "white", temperature: float | None = None
+        self,
+        version: str = "current",
+        color: str = "white",
+        temperature: float | None = None,
+        bot: str | None = None,
     ) -> None:
         if color not in ("white", "black"):
             raise SessionError("color must be 'white' or 'black'")
@@ -124,8 +130,15 @@ class PlayApp:
         if temperature is not None and not 0 <= temperature <= 3:
             raise SessionError("temperature must be between 0 and 3")
         try:
-            opponent = self.twin.opponent(version, temperature, self.rng)
-            view = self.twin.version(version)
+            if bot:  # a legend's bot: his own profile, the same model and evaluator
+                t = self.twin
+                opponent = PersonalOpponent(
+                    legends.profile(bot), t.prior, t.evaluator, self.cache, temperature, self.rng
+                )
+                view = legends.view(bot)
+            else:
+                opponent = self.twin.opponent(version, temperature, self.rng)
+                view = self.twin.version(version)
         except (ValueError, OpponentError) as exc:
             raise SessionError(str(exc)) from exc
         human = chess.WHITE if color == "white" else chess.BLACK
@@ -148,8 +161,9 @@ class PlayApp:
                 self.cache.commit()  # never hold the cache's write lock between moves
                 ply = len(before.move_stack)
                 self.analyses[ply] = (logprobs, engine)
-                w = self.twin.whisper(before, uci, logprobs, self.version["id"], self.memory)
-                self.whisper = w and {**w, "ply": ply}
+                if self.version.get("kind") != "legend":  # whispers speak of your own games
+                    w = self.twin.whisper(before, uci, logprobs, self.version["id"], self.memory)
+                    self.whisper = w and {**w, "ply": ply}
         self._after_move()
 
     def opponent_move(self) -> None:
@@ -237,6 +251,8 @@ class PlayApp:
             "setup": self.setup_view(),
             "update": self.update,
             "game": None,
+            "legends": legends.available(),
+            "legend_facts": {s: legends.facts(s) for s in legends.available()},
         }
         if self.twin.player:
             out.update(self.twin.summary())
@@ -246,6 +262,32 @@ class PlayApp:
             if s is not None and s.over is None:
                 out["game"] = {"version": self.version["label"], "plies": len(s.board.move_stack)}
         return out
+
+    # ------------------------------------------------------------- lessons
+    # Guess-the-move progress (streak, answers per legend). The page cleans it (lesson.js);
+    # here it is only bounded and kept as JSON beside the library.
+    def _progress_path(self):
+        return self.library.settings.home / "progress.json"
+
+    def progress(self) -> dict[str, Any] | None:
+        try:
+            data = json.loads(self._progress_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def save_progress(self, progress: Any) -> dict[str, Any]:
+        if not isinstance(progress, dict):
+            raise ValueError("progress must be an object")
+        text = json.dumps(progress)
+        if len(text) > 256 * 1024:
+            raise ValueError("progress is too large")
+        path = self._progress_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(path)  # atomic: a crash never leaves half a file
+        return progress
 
     def portrait(self) -> dict[str, Any]:
         twin = self.twin
@@ -393,15 +435,30 @@ class PlayApp:
         return self.jobs.start("setup", lambda job, say: self.engines.download(say)), False
 
     def start_import(
-        self, source: str, username: str | None = None, pgn: str | None = None, build: bool = True
+        self,
+        source: str,
+        username: str | None = None,
+        pgn: str | None = None,
+        build: bool = True,
+        as_player: str | None = None,
     ):
-        """Returns (job, joined). Work already under way is joined, never duplicated."""
+        """Returns (job, joined). Work already under way is joined, never duplicated.
+
+        `as_player` names a new player for someone else's games (a Lichess player's bot),
+        so they never join yours."""
         running = self.jobs.running()
         if running is not None:
             return running, True
         if build:
             self._need_assets()
         player = self.twin.player
+        if as_player is not None:
+            as_player = as_player.strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]{2,30}", as_player):
+                raise SessionError("that is not a Lichess username")
+            if source != "lichess":
+                raise SessionError("only Lichess players can be added as someone else")
+            player = as_player
 
         def work(job, say):
             result = self.library.import_games(say, player, source, username, pgn)
@@ -569,6 +626,45 @@ def content_security_policy(page: bytes) -> str:
 _STATIC = re.compile(r"^/static/fonts/([a-z0-9-]+\.woff2)$")
 
 
+# The shared app (static/app/): named files only, matched by pattern, so no traversal.
+_APP = re.compile(
+    r"^/app/(?:([a-z0-9-]+\.(js|css))|legends/([a-z]+\.bank\.json)|fonts/([a-z0-9-]+\.woff2))$"
+)
+_APP_TYPES = {
+    "js": "text/javascript",
+    "css": "text/css",
+    "json": "application/json",
+    "woff2": "font/woff2",
+}
+APP_CSP = (
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+
+
+def _app_file(path: str) -> tuple[bytes, str] | None:
+    """(bytes, content type) for a file of the shared app, or None."""
+    if path in ("/app", "/app/"):
+        return files("pco.play").joinpath(
+            "static/app/index.html"
+        ).read_bytes(), "text/html; charset=utf-8"
+    m = _APP.match(path)
+    if m is None:
+        return None
+    code, ext, bank, font = m.groups()
+    base = files("pco.play").joinpath("static")
+    resource = (
+        base.joinpath("app").joinpath(code)
+        if code
+        else base.joinpath("app/legends").joinpath(bank)
+        if bank
+        else base.joinpath("fonts").joinpath(font)
+    )
+    kind = ext or ("json" if bank else "woff2")
+    return (resource.read_bytes(), _APP_TYPES[kind]) if resource.is_file() else None
+
+
 def _static(path: str) -> bytes | None:
     m = _STATIC.match(path)
     if m is None:
@@ -720,6 +816,14 @@ def make_handler(
                     "application/x-chess-pgn",
                     {"Content-Disposition": 'attachment; filename="pco-game.pgn"'},
                 )
+            elif self.path == "/api/progress":
+                self._respond(lambda: {"progress": app.progress()})
+            elif (shared := _app_file(self.path)) is not None:
+                body, ctype = shared
+                extra = {"X-Content-Type-Options": "nosniff"}
+                if ctype.startswith("text/html"):
+                    extra["Content-Security-Policy"] = APP_CSP
+                self._send(HTTPStatus.OK, body, ctype, extra)
             elif (font := _static(self.path)) is not None:
                 self._send(
                     HTTPStatus.OK,
@@ -760,6 +864,7 @@ def make_handler(
                     str(body.get("version", "current")),
                     str(body.get("color", "white")),
                     temperature(),
+                    str(body["bot"]) if body.get("bot") else None,
                 ),
                 "/api/move": lambda: app.human_move(str(body.get("uci", ""))),
                 "/api/opponent": app.opponent_move,
@@ -773,9 +878,11 @@ def make_handler(
                         body.get("username"),
                         body.get("pgn"),
                         bool(body.get("build", True)),
+                        body.get("as_player"),
                     )
                 ),
                 "/api/build": lambda: job_view(app.start_build()),
+                "/api/progress": lambda: {"progress": app.save_progress(body.get("progress"))},
                 "/api/setup": lambda: job_view(app.start_setup()),
                 "/api/open-update": app.open_update,
                 "/api/glimpse": lambda: app.glimpse_answer(

@@ -388,3 +388,88 @@ def test_phone_app_reads_the_exported_twin_format():
     js = (Path(__file__).parents[1] / "mobile" / "src" / "twinfile.js").read_text()
     assert f'TWIN_FORMAT = "{PHONE_TWIN_FORMAT}"' in js
     assert f"t.weights.length !== {len(BASE_FEATURES)}" in js
+
+
+# ---------------------------------------------------------------- the shared app (static/app)
+def test_shared_app_is_served_with_its_files_only(server):
+    srv, _, _ = server
+    status, page = call(srv, "GET", "/app/")
+    assert status == 200 and b'<script type="module" src="main.js">' in page
+    assert b"http://" not in page.replace(b"http://www.w3.org/2000/svg", b"")
+    for path in (
+        "/app/main.js",
+        "/app/app.css",
+        "/app/legends/morphy.bank.json",
+        "/app/fonts/newsreader.woff2",
+    ):
+        assert call(srv, "GET", path)[0] == 200, path
+    for path in (
+        "/app/../server.py",
+        "/app/legends/../main.js",
+        "/app/local.js/../index.html",
+        "/app/x.py",
+    ):
+        assert call(srv, "GET", path)[0] == 404, path
+
+
+def test_shared_app_page_allows_only_its_own_scripts(server):
+    srv, _, _ = server
+    port = srv.server_address[1]
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+    conn.request("GET", "/app/", headers={"Host": f"127.0.0.1:{port}"})
+    csp = conn.getresponse().getheader("Content-Security-Policy")
+    conn.close()
+    assert (
+        "script-src 'self'" in csp and "unsafe-eval" not in csp and "frame-ancestors 'none'" in csp
+    )
+
+
+def test_lesson_progress_round_trips_and_is_bounded(server):
+    srv, _, home = server
+    assert call(srv, "GET", "/api/progress") == (200, {"progress": None})
+    p = {
+        "version": 1,
+        "days": ["2026-12-07"],
+        "legends": {"tal": {"answers": [1, 0.5], "next": 2, "lessons": 1}},
+    }
+    assert call(srv, "POST", "/api/progress", {"progress": p}) == (200, {"progress": p})
+    assert call(srv, "GET", "/api/progress") == (200, {"progress": p})
+    assert json.loads((home / "progress.json").read_text()) == p
+    assert call(srv, "POST", "/api/progress", {"progress": [1]})[0] == 409
+    assert call(srv, "POST", "/api/progress", {"progress": {"x": "y" * 300_000}})[0] == 409
+
+
+def test_a_legend_can_be_played_without_a_twin_of_your_own(server, monkeypatch):
+    from dataclasses import replace
+
+    from pco.play import legends
+
+    srv, app, _ = server
+    real = legends.profile
+    # the real legend refuses the fake model (a profile only plays with the model it was fit on)
+    status, s = call(srv, "POST", "/api/new", {"bot": "tal", "color": "white"})
+    assert status == 409 and "retrain" in s["error"]
+    monkeypatch.setattr(
+        legends,
+        "profile",
+        lambda slug: replace(real(slug), prior_model="fake-prior@1", engine_id="fake-engine@1"),
+    )
+    status, h = call(srv, "GET", "/api/home")
+    assert set(h["legends"]) == {"morphy", "capablanca", "tal"}
+    assert h["legend_facts"]["morphy"]["games"] == 211
+    status, s = call(srv, "POST", "/api/new", {"bot": "morphy", "color": "black"})
+    assert status == 200, s
+    assert s["version"]["id"] == "bot:morphy" and s["version"]["kind"] == "legend"
+    status, s = call(srv, "POST", "/api/opponent", {})
+    assert status == 200 and len(s["moves"]) == 1
+    status, s = call(srv, "POST", "/api/move", {"uci": s["legal_moves"][0]})
+    assert status == 200 and s["whisper"] is None  # whispers speak only of your own games
+    assert call(srv, "POST", "/api/new", {"bot": "nobody", "color": "white"})[0] == 409
+
+
+def test_someone_elses_games_need_a_lichess_name(server):
+    srv, _, _ = server
+    body = {"source": "chesscom", "username": "x", "as_player": "someone"}
+    assert call(srv, "POST", "/api/import", body)[0] == 409
+    body = {"source": "lichess", "username": "x", "as_player": "../etc"}
+    assert call(srv, "POST", "/api/import", body)[0] == 409
