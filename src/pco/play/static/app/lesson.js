@@ -69,3 +69,11 @@ export function record(p, slug, credits, bankSize, today = dayOf()) {
   if (!out.days.includes(today)) out.days = [...out.days, today].slice(-400);
   return out;
 }
+
+// What "Today" opens: your Twin once you have one (or one is on its way), the landing on a
+// first open, the lesson otherwise. `lesson` is an explicit ask for the lesson.
+export function homeKind({ twin = false, building = false, days = 0, welcomed = false, lesson = false } = {}) {
+  if (lesson) return "today";
+  if (twin || building) return "home";
+  return !welcomed && !days ? "welcome" : "today";
+}

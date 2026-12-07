@@ -23,6 +23,13 @@ p = L.record(p, "tal", [0, 0, 0, 0, 0, 0, 0, 0], 12, "2026-12-07");
 assert.equal(p.legends.tal.next, 1);              // wraps around the bank
 assert.deepEqual(p.days, ["2026-12-07"]);         // one day, counted once
 
+assert.equal(L.homeKind({}), "welcome");                                   // a first open
+assert.equal(L.homeKind({ welcomed: true }), "today");
+assert.equal(L.homeKind({ days: 3 }), "today");                            // played lessons before landings existed
+assert.equal(L.homeKind({ building: true }), "home");                      // onboarding: the Twin is on its way
+assert.equal(L.homeKind({ twin: true, days: 0 }), "home");
+assert.equal(L.homeKind({ twin: true, lesson: true }), "today");           // the lesson row on Home
+
 const bank = Array.from({ length: 7 }, (_, i) => ({ i }));
 assert.deepEqual(L.nextLesson(bank, { legends: { m: { next: 5 } } }, "m").map(x => x.i), [5, 6, 0, 1, 2]);
 

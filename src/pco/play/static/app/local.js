@@ -7,6 +7,7 @@ import { Chess } from "./vendor/chess.js";
 import { Twin, UciEngine } from "./twin.js";
 import { validateTwin } from "./twinfile.js";
 import { LEGENDS, legend } from "./legends.js";
+import { portraitPhoto } from "./face.js";
 
 const MAX_TWIN_BYTES = 64 * 1024 * 1024;
 
@@ -277,6 +278,17 @@ const positionId = (fen) => {
 const ok = (data) => ({ ok: true, data });
 const fail = (error) => ({ ok: false, data: { error, state: g ? state() : { game: null } } });
 
+// The commonest first move as White in a bot's book, as the desktop's TwinService._signature.
+const START_KEY = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -";
+function signatureOf(t) {
+  const b = t && t.book && t.book[START_KEY];
+  if (!b || !Object.keys(b).length) return null;
+  const [uci, c] = Object.entries(b).reduce((a, x) => (x[1] > a[1] ? x : a));
+  const total = Object.values(b).reduce((s, x) => s + x, 0);
+  const m = new Chess().move({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+  return { move: "1." + m.san, uci, share: c / total };
+}
+
 async function home() {
   const t = await kv.get("twin");
   const saved = await loadGame();
@@ -284,12 +296,12 @@ async function home() {
   for (const l of LEGENDS) facts[l.slug] = { rating: l.rating };
   return {
     player: t ? t.player : null, has_twin: !!t, games: t ? gamesOf(t) : 0, rating: t ? t.elo : null,
-    built: t ? t.created_at : null, last_game: t ? t.last_game : null,
+    built: t ? t.created_at : null, last_game: t ? t.last_game : null, signature: signatureOf(t),
     job: null, setup: { ready: true, missing: [], problem: null }, update: null,
     game: saved && !saved.over && saved.moves.length ? { version: saved.view.label, plies: saved.moves.length } : null,
     legends: LEGENDS.map((l) => l.slug), legend_facts: facts,
     others: Object.entries((await kv.get("others")) || {}).map(([name, o]) =>
-      ({ name, rating: o.elo, games: gamesOf(o), meta: `RATING ${o.elo} · ${gamesOf(o).toLocaleString("en-US")} GAMES` })),
+      ({ name, rating: o.elo, games: gamesOf(o), meta: `RATING ${o.elo} · ${gamesOf(o).toLocaleString("en-US")} GAMES`, signature: signatureOf(o) })),
   };
 }
 
@@ -325,6 +337,20 @@ const routes = {
   "POST /api/pair/take": async (b) => take(String(b.name || ""), b.kind === "you" ? "you" : "player"),
   "GET /api/progress": async () => ({ progress: (await kv.get("progress")) || null }),
   "POST /api/progress": async (b) => { await kv.put("progress", b.progress); return { progress: b.progress }; },
+  "GET /api/faces": async () => ({ faces: (await kv.get("faces")) || {} }),
+  "POST /api/faces": async ({ faces }) => {
+    if (!faces || typeof faces !== "object" || Array.isArray(faces) || JSON.stringify(faces).length > 128 * 1024) {
+      throw new Error("Couldn't keep these faces.");
+    }
+    for (const [key, face] of Object.entries(faces)) {
+      if (face && Object.hasOwn(face, "photo") && (key !== "you" || !portraitPhoto(face.photo))) {
+        throw new Error("Only your small JPEG match photo can be kept.");
+      }
+    }
+    await kv.put("faces", faces);
+    return { faces };
+  },
+  "GET /api/avatar": async () => { throw new Error("Use a photo here. Your Chess.com picture comes in on the computer."); },
   "POST /api/new": newGame,
   "POST /api/move": async (b) => { await loadGame(); return humanMove(String(b.uci || "")); },
   "POST /api/opponent": async () => { await loadGame(); return opponentMove(); },
@@ -336,7 +362,7 @@ const routes = {
   "POST /api/forget": async (b) => {
     if (b.confirm !== "FORGET") throw new Error("type FORGET to confirm");
     await kv.del("twin");
-    if (b.what === "everything") { await kv.del("progress"); }
+    if (b.what === "everything") { await kv.del("progress"); await kv.del("faces"); }
     if (g && g.id === "current") { g = null; await kv.del("game"); }
     return home();
   },

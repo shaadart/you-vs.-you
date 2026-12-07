@@ -22,6 +22,7 @@ import secrets
 import statistics
 import threading
 import time
+import urllib.request
 from base64 import b64encode
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -30,6 +31,8 @@ from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -52,10 +55,48 @@ SESSION_COOKIE = "pco_session"
 MAX_BODY = 64 * 1024 * 1024  # a PGN of a whole career fits comfortably
 FORGET_WORD = "FORGET"
 GLIMPSE_RATING = 1500  # "people" on the home page before you have a Twin
+MATCH_PHOTO = re.compile(r"data:image/jpeg;base64,/9j/[A-Za-z0-9+/]+={0,2}")
 
 
 def preset_name(config: dict[str, Any]) -> str | None:
     return next((n for n, p in PRESETS.items() if vars(p.analysis) == config), None)
+
+
+AVATAR_HOSTS = ("images.chesscom.com",)  # where Chess.com keeps profile pictures
+AVATAR_TYPES = ("image/jpeg", "image/png", "image/gif", "image/webp")
+AVATAR_BYTES = 2 * 1024 * 1024
+
+
+def fetch_avatar(username: str, opener) -> str:
+    """A Chess.com user's picture as a data URL; only from Chess.com's image host."""
+    from pco.importers.http import USER_AGENT
+    from pco.importers.sources import CHESSCOM_API
+
+    def get(url: str, limit: int):
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        try:
+            with opener(req, timeout=20) as resp:
+                ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+                data = resp.read(limit + 1)
+        except OSError as exc:
+            raise SessionError("Chess.com did not answer. Try again in a moment.") from exc
+        if len(data) > limit:
+            raise SessionError("that picture is too large")
+        return ctype, data
+
+    name = re.sub(r"[^A-Za-z0-9_-]", "", username).lower()
+    _, body = get(f"{CHESSCOM_API}/player/{name}", 256 * 1024)
+    try:
+        url = json.loads(body.decode("utf-8")).get("avatar")
+    except (ValueError, AttributeError):
+        url = None
+    parts = urlsplit(url) if isinstance(url, str) else None
+    if not parts or parts.scheme != "https" or parts.hostname not in AVATAR_HOSTS:
+        raise SessionError("there is no picture on that Chess.com account")
+    ctype, data = get(url, AVATAR_BYTES)
+    if ctype not in AVATAR_TYPES:
+        raise SessionError("that picture is not an image this app can read")
+    return f"data:{ctype};base64,{b64encode(data).decode('ascii')}"
 
 
 class PlayApp:
@@ -86,6 +127,7 @@ class PlayApp:
         self.twin = TwinService(None, None, list, prior, evaluator, cache)
         self.pairing = Pairing(self)  # off until you start it
         self.session: GameSession | None = None
+        self.avatar_opener = urllib.request.urlopen  # tests replace it; nothing else goes out
         self.api_calls = 0  # page requests that carried the session (the window test reads it)
         self._glimpses: dict[int, chess.Board] = {}
         self._glimpse_id = 0
@@ -153,6 +195,9 @@ class PlayApp:
                         "rating": p.elo,
                         "games": games,
                         "meta": f"RATING {p.elo} · {games:,} GAMES",
+                        "signature": TwinService._signature(
+                            p.book.get(position_key(chess.Board()))
+                        ),
                     }
                 )
         return out
@@ -309,30 +354,69 @@ class PlayApp:
         return out
 
     # ------------------------------------------------------------- lessons
-    # Guess-the-move progress (streak, answers per legend). The page cleans it (lesson.js);
-    # here it is only bounded and kept as JSON beside the library.
-    def _progress_path(self):
-        return self.library.settings.home / "progress.json"
-
-    def progress(self) -> dict[str, Any] | None:
+    # Guess-the-move progress (streak, answers per legend) and the bots' faces. The page
+    # cleans both (lesson.js, face.js); here they are only bounded and kept as JSON beside
+    # the library.
+    def _read_json(self, name: str) -> dict[str, Any] | None:
         try:
-            data = json.loads(self._progress_path().read_text(encoding="utf-8"))
+            data = json.loads((self.library.settings.home / name).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return None
         return data if isinstance(data, dict) else None
 
-    def save_progress(self, progress: Any) -> dict[str, Any]:
-        if not isinstance(progress, dict):
-            raise ValueError("progress must be an object")
-        text = json.dumps(progress)
-        if len(text) > 256 * 1024:
-            raise ValueError("progress is too large")
-        path = self._progress_path()
+    def _write_json(self, name: str, value: Any, what: str, limit: int) -> dict[str, Any]:
+        if not isinstance(value, dict):
+            raise ValueError(f"{what} must be an object")
+        text = json.dumps(value)
+        if len(text) > limit:
+            raise ValueError(f"{what} is too large")
+        path = self.library.settings.home / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(text, encoding="utf-8")
-        tmp.replace(path)  # atomic: a crash never leaves half a file
-        return progress
+        tmp = None
+        try:
+            with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as f:
+                tmp = Path(f.name)
+                f.write(text)
+            tmp.replace(path)  # atomic and private even if the library directory is shared
+        finally:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
+        return value
+
+    def progress(self) -> dict[str, Any] | None:
+        return self._read_json("progress.json")
+
+    def save_progress(self, progress: Any) -> dict[str, Any]:
+        return self._write_json("progress.json", progress, "progress", 256 * 1024)
+
+    def faces(self) -> dict[str, Any]:
+        return self._read_json("faces.json") or {}
+
+    def save_faces(self, faces: Any) -> dict[str, Any]:
+        if isinstance(faces, dict):
+            for key, face in faces.items():
+                if not isinstance(face, dict) or "photo" not in face:
+                    continue
+                photo = face["photo"]
+                if (
+                    key != "you"
+                    or not isinstance(photo, str)
+                    or len(photo) > 24_000
+                    or not MATCH_PHOTO.fullmatch(photo)
+                ):
+                    raise ValueError("only your small JPEG match photo can be kept")
+        return self._write_json("faces.json", faces, "faces", 128 * 1024)
+
+    def avatar(self) -> dict[str, Any]:
+        """Your Chess.com picture, as a data URL the page can draw into a face."""
+        users = [
+            a["username"]
+            for a in self.library.accounts(self.twin.player)
+            if a["platform"] == "chesscom"
+        ]
+        if not users:
+            raise SessionError("there is no Chess.com account here")
+        return {"avatar": fetch_avatar(users[0], self.avatar_opener)}
 
     def portrait(self) -> dict[str, Any]:
         twin = self.twin
@@ -872,6 +956,10 @@ def make_handler(
                 )
             elif self.path == "/api/progress":
                 self._respond(lambda: {"progress": app.progress()})
+            elif self.path == "/api/faces":
+                self._respond(lambda: {"faces": app.faces()})
+            elif self.path == "/api/avatar":
+                self._respond(app.avatar)
             elif (shared := _app_file(self.path)) is not None:
                 body, ctype = shared
                 extra = {"X-Content-Type-Options": "nosniff"}
@@ -940,6 +1028,7 @@ def make_handler(
                     app.pairing.start() if body.get("open") else app.pairing.stop()
                 ),
                 "/api/progress": lambda: {"progress": app.save_progress(body.get("progress"))},
+                "/api/faces": lambda: {"faces": app.save_faces(body.get("faces"))},
                 "/api/setup": lambda: job_view(app.start_setup()),
                 "/api/open-update": app.open_update,
                 "/api/glimpse": lambda: app.glimpse_answer(

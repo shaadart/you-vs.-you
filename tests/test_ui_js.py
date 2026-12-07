@@ -32,3 +32,15 @@ def test_lesson_rules():
     )
     assert out.returncode == 0, out.stderr + out.stdout
     assert "lesson ok" in out.stdout
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_faces():
+    out = subprocess.run(
+        ["node", str(ROOT / "tests" / "js" / "face_check.mjs")],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert out.returncode == 0, out.stderr + out.stdout
+    assert "face_check ok" in out.stdout

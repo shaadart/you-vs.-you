@@ -557,3 +557,60 @@ def test_pairing_closes_after_ten_wrong_codes(server):
     good = app.pairing.code
     assert good is None  # the code is gone; the right one no longer helps
     app.pairing.stop()
+
+
+def test_faces_round_trip_and_are_bounded(server):
+    srv, _, home = server
+    assert call(srv, "GET", "/api/faces") == (200, {"faces": {}})
+    f = {"you": {"v": 1, "ink": "#191816", "ground": "#F3F0E9", "accent": "#E2412B", "parts": {}}}
+    assert call(srv, "POST", "/api/faces", {"faces": f}) == (200, {"faces": f})
+    assert call(srv, "GET", "/api/faces") == (200, {"faces": f})
+    assert json.loads((home / "faces.json").read_text()) == f
+    assert call(srv, "POST", "/api/faces", {"faces": "x"})[0] == 409
+    assert call(srv, "POST", "/api/faces", {"faces": {"x": "y" * 200_000}})[0] == 409
+    photo = "data:image/jpeg;base64,/9j/AA=="
+    f["you"]["photo"] = photo
+    assert call(srv, "POST", "/api/faces", {"faces": f}) == (200, {"faces": f})
+    assert call(srv, "GET", "/api/faces") == (200, {"faces": f})
+    assert (
+        call(srv, "POST", "/api/faces", {"faces": {"player:someone": {"photo": photo}}})[0] == 409
+    )
+    assert (
+        call(srv, "POST", "/api/faces", {"faces": {"you": {"photo": "https://host/p.jpg"}}})[0]
+        == 409
+    )
+    assert call(srv, "GET", "/api/faces") == (200, {"faces": f})
+
+
+def test_avatar_comes_only_from_chesscom_images():
+    import io
+
+    from pco.play.server import SessionError, fetch_avatar
+
+    class Resp(io.BytesIO):
+        def __init__(self, body, ctype):
+            super().__init__(body)
+            self.headers = {"Content-Type": ctype}
+
+    def opener_for(avatar, ctype="image/png", body=b"\x89PNG"):
+        seen = []
+
+        def opener(req, timeout):
+            seen.append(req.full_url)
+            if "api.chess.com" in req.full_url:
+                return Resp(json.dumps({"avatar": avatar}).encode(), "application/json")
+            return Resp(body, ctype)
+
+        return opener, seen
+
+    opener, seen = opener_for("https://images.chesscom.com/uploads/v1/user/1.png")
+    assert fetch_avatar("Some.One!", opener) == "data:image/png;base64,iVBORw=="
+    assert seen[0].endswith("/player/someone")
+    for bad in ("https://evil.example/x.png", "http://images.chesscom.com/x.png", None):
+        with pytest.raises(SessionError):
+            fetch_avatar("x", opener_for(bad)[0])
+    with pytest.raises(SessionError):
+        fetch_avatar("x", opener_for("https://images.chesscom.com/x", "text/html")[0])
+    big = opener_for("https://images.chesscom.com/x", "image/png", b"0" * (2 * 1024 * 1024 + 1))[0]
+    with pytest.raises(SessionError):
+        fetch_avatar("x", big)

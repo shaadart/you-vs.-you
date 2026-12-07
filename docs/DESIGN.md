@@ -267,11 +267,29 @@ tokens, rooms, boards, type and two voices. What changed is the structure.
 square. On the phone they are a bottom bar (hidden during a game and while a lesson's
 answer is up).
 
-- **Today** is a lesson: five positions from a legend's games (or, with a Twin, from your
-  own most-visited positions). Guess the move. The legend rotates by day; the picker under
-  the title changes it. Below: return to your game, play your Twin, or build one.
-- **Bots**: Legends (Morphy, Capablanca, Tal), Yours (your Twin, and players you built),
-  Discover (any public Lichess player). Shared bots arrive with accounts.
+- **Today** opens your Twin once you have one (or one is on its way); otherwise the lesson.
+  - **Home (your Twin):** the date line, the mirror (`you` in ochre serif over `YOU` in
+    pixels), one machine line (`RATING · GAMES · UP TO`), one ink action (*Play your Twin*,
+    or *Return to your game*), then one row: *Today's lesson*. On the right, the starting
+    position with your usual first move as an ochre arrow, from your Twin's own book ("As
+    White, you open 1.e4." / `1.e4 IN 65% OF YOUR GAMES AS WHITE`). On the phone: mirror,
+    facts, action, board, row.
+  - **While your Twin builds** (a job this page started for you): the pixel `YOU` is faint,
+    "Your Twin is on its way. About 25 minutes left.", *Play <legend of the day> meanwhile*,
+    and the rows *See how it's going* and *Today's lesson*.
+  - **The lesson** (`#/today/lesson`): five positions from a legend's games (or, with a
+    Twin, from your own most-visited positions). Guess the move. The legend rotates by day;
+    the picker under the title changes it.
+  - **Landing** (a first open: no Twin, no lesson played, not yet dismissed): the mirror,
+    "Play against yourself.", *Bring your games* and *Try a lesson first*, and one fact line.
+    No navigation.
+  - **Start** (`#/start`): "Where do you play?" (Chess.com or Lichess), a username, "This
+    is my account", *Find my games*. On a computer the build starts and Home shows it; on a
+    phone with no pairing it goes to + to pair first.
+- **Bots**: Yours (your Twin, and players you built), Shared with you (empty until sign-in:
+  "When someone sends you their bot, it lands here and stays up to date"), Legends. Each row
+  shows the bot's taste: `OPENS 1.e4 65%`, its commonest first move as White. Building
+  someone's bot lives in +.
 - **+** builds a bot: *Me, on Chess.com* (your own account, ticked), *Anyone on
   Lichess*, *A PGN file* (desktop). On your computer, free; in the cloud, "coming soon,
   comes with Plus". The phone pairs with the computer here.
@@ -300,3 +318,152 @@ legend ("His bot saw it too."), "their bot" for someone you built. A legend's bo
 named for him in the game ("Morphy is thinking."). After the game it is "Morphy's bot",
 because it is an imitation, not the man. Whispers speak only of your own games, so none
 appear against a bot.
+
+## Faces
+
+Every bot has a face: 32 × 32 pixels in two inks and an accent, after the 1-bit portraits
+of early personal computers. The face is the object on its own screen, as the board is in
+a game: a hairline frame, no card. Code: `static/app/face.js` (pure), `maker.js` (the
+screen), `#/face/you` and `#/face/player:<name>`.
+
+- **Colour.** Eight inks (deep), eight grounds (light), eight accents. Every ink is at
+  least 4.5:1 on every ground (`tests/js/face_check.mjs`). "Swap ink and ground" gives a
+  night portrait. A face keeps its own colours in every room.
+- **Three ways to make one, one face.** *Parts* (hair, eyes, brows, nose, mouth, beard,
+  glasses, hat, wear, cheeks, ears, head; each option drawn on your own face), *From a
+  photo*, *Draw*. A face is a base (its parts, or a photo's pixels) plus **touches**: what
+  the pen painted sits on top and survives a new photo, new parts or a new screen, so a
+  Twin's face can be corrected a little at a time.
+- **The photo path, all on the device.** Find the face (the browser's `FaceDetector` where
+  there is one; else skin after a grey-world white balance, then the subject's brightest
+  patch, then its silhouette). The maker frames the head automatically. It leaves room for
+  the crown and sides, and follows connected strands on a plain backdrop. If the browser
+  only has the colour and silhouette estimate, the maker falls back to the full source
+  unless the closer crop removes only the backdrop. A neck or shoulders are optional.
+  **Tilt** rotates the photo around the face centre. Two browser eye landmarks provide an
+  initial correction. **Fit whole photo** restores the full source even after tilt. Background
+  lift is optional. It uses edge and centre palettes. Relight the face
+  (one gamma to bring its median to the middle). Then a screen: **Portrait** (default:
+  darks solid, one checker shadow, the cut-out's edge as an outline, and the features
+  assembled: eyes, brows, nose and mouth found where they must be, by local contrast at
+  3× the grid), **Shade** (solid, checker, paper) or **Dots** (error diffusion).
+- **Legends** are made by the same path from free photographs
+  (`scripts/legend_faces.mjs`: Commons sources, licences, sha256), with `parts` beneath.
+- **Measured, not eyeballed.** `node scripts/face_bench.mjs` changes the legends' photos the
+  ways real photos differ (dim, bright, under- and overexposed, flat, warm, cool, noise,
+  soft, moved, closer, further) and reports how much of the face stays and how far the
+  features move, and how well framing finds the face on known placements.
+- Storage: `faces.json` beside the library on the desktop, IndexedDB on the phone.
+  Forgetting everything forgets faces. Your Chess.com picture comes only from Chess.com's
+  image host, at most 2 MB (`fetch_avatar`).
+- **Match portraits.** Your side shows the cropped 96 × 96 JPEG if you saved a photo.
+  The opponent uses its pixel portrait when available. Empty seats use the same pawn
+  artwork as the board, with a human or Twin accent. The full source is used in memory.
+  Only your cropped JPEG and the pixel portrait are saved locally, and the JPEG is never
+  included in bot export or pairing. **Remove my match photo** leaves the pixel portrait.
+  The legends use their existing archival portraits in matches.
+
+### Pose and editable portraits
+
+**One pixel renderer.** A new player can start with parts or a straight-on photo. Twin portraits
+and the archive portraits share the 32 × 32 composition, ink, ground and accent. The packed grid is 256 bytes
+before base64. For the legends, keep the source, checksum and crop alongside the generated
+pixels so the same renderer can reproduce each portrait. Use public-domain or CC0 archive
+sources and respect the existing restrictions on likenesses. [Morphy source](https://commons.wikimedia.org/wiki/File:Paul_Morphy_1859_photo_portrait.jpg) · [Capablanca source](https://commons.wikimedia.org/wiki/File:M._(Jos%C3%A9_Ra%C3%BAl)_Capablanca,_champion_d%27%C3%A9checs_-_btv1b53045803j.jpg) · [Tal source](https://commons.wikimedia.org/wiki/File:Mikhail_Tal_1973.jpg)
+
+**Roll, yaw and pitch.** Roll is the angle of the line joining the eyes, `atan2(Δy, Δx)`.
+Rotating around the crop's face centre levels the eyes before the existing portrait screen.
+Yaw (looking sideways) and pitch (looking up or down) change the projected geometry and
+which features are visible. A later photo-to-parts fitter could use a small set of canonical
+3D anchors and minimize weighted landmark reprojection error, giving obscured or unreliable
+features zero weight. Camera calibration matters for full perspective pose. Start with one
+front view. If a feature is still uncertain, offer an optional three-quarter view or a manual
+part choice. Combine measurements only where the feature is visible and leave ambiguous
+parts for the maker to choose. [OpenCV pose estimation](https://docs.opencv.org/4.x/d5/d1f/calib3d_solvePnP.html)
+
+**What the models can supply.** YuNet returns a box, two eye points, a nose tip and two mouth
+corners. These can frame a head and estimate roll, with limited information about the eye
+or mouth shape and occlusion. MediaPipe Face Landmarker supplies a denser face mesh and a
+pose transform to evaluate for fitting. Hair is outside the mesh. If the maker needs an
+automatic hair outline, evaluate a hair segmenter separately against the existing part picker.
+[OpenCV YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) · [MediaPipe Face Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker) · [MediaPipe Image Segmenter](https://developers.google.com/edge/mediapipe/solutions/vision/image_segmenter)
+
+**Results on the pinned portraits.** Twelve synthetic 2D rolls gave 0.813 mean pixel
+agreement with the original, rising to 0.907 with the known inverse angle. YuNet got 0.420
+mean framing IoU across 12 placements, compared with 0.185 for the current fallback. It
+found 11 of 12 faces and averaged 2.8 ms per placement in a warm, single-threaded native
+ONNX Runtime session. YuNet's roll estimate averaged 7.2° error relative to its own
+untilted estimate under the synthetic rotations. This is a development benchmark on three
+archive sources. It provides no measurement of real yaw/pitch, occlusion, or results
+across different lighting and appearances in new users. The shipped maker uses browser
+landmarks where available and a manual tilt control. The desktop browser currently lacks
+the phone bundle's ONNX runtime, whose WASM file is 14.2 MiB.
+
+Reproduce the optional detector experiment with the existing Python environment and the
+checksum-pinned `face_detection_yunet_2026may.onnx` from OpenCV Zoo:
+
+```sh
+node scripts/face_bench.mjs --yunet /path/to/face_detection_yunet_2026may.onnx
+```
+
+Before shipping a learned fitter, benchmark real front and three-quarter views with explicit
+photo consent, alongside the archive set. Track missed faces, bad crops, visible-feature
+error, time on a low-end phone, and how often users keep the first result or correct a part.
+Break down misses across lighting, skin tones, hair styles, glasses and occlusions so an
+aggregate score cannot hide a consistently poor experience for a group.
+
+### Worldwide portrait tuning
+
+`node scripts/portrait_bench.mjs` replays 35 candidate settings and the prior renderer.
+The pinned manifest records the image licence, attribution, original Commons page,
+checksum, and whether an image belongs to the tuning set or the holdout. It contains 198
+portrait photographs drawn from categories associated with 36 countries across six
+regions. These are photographs used as profile-picture inputs. Geographic tags describe
+the source categories. The photos stay in the ignored development cache. [Wikimedia Commons portrait categories](https://commons.wikimedia.org/wiki/Category:Portrait_photographs_by_country) · [Commons reuse guidance](https://commons.wikimedia.org/wiki/Commons:Reuse)
+
+The holdout comprised 39 images, selected by a stable hash within each region before any
+rendering scores. Each candidate was scored on the other 159 portraits. Each clean image
+had the same five simulated changes: dim light, bright exposure, warm light, side lighting
+and sensor noise. A score combines 65% same-portrait foreground overlap and 35% agreement
+with local dark strokes near the eyes, nose and mouth, with a penalty for very sparse or
+very dark output. Each region contributes equally. Foreground overlap uses the Dice score,
+which gives no credit for blank background matching. The source crop and landmark windows
+come from the same fixed development-only YuNet pass for every candidate. [YuNet model](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)
+
+The experiment measures the effect of sharpening, fine-mark threshold, shadow coverage and
+how much detail is cleared before the simplified features are drawn. It measures rendering
+after framing. The score cannot establish whether someone recognizes themself, and the
+landmark filter leaves out many heavily obscured or difficult faces. Real expression and
+pose coverage require separate labelled data or opt-in comparisons with users. [WFLW landmark study](https://openaccess.thecvf.com/content_cvpr_2018/html/Wu_Look_at_Boundary_CVPR_2018_paper.html)
+
+Iteration 15 had the highest tuning score (0.7486 against 0.7272). It reduces sharpening
+and facial clearing, admits fainter strokes, and gives shadows slightly more room. On
+the untouched holdout its score rose from 0.7201 to 0.7433. Mean ink coverage was 27.8%
+before and 31.8% after. There were no unusually sparse or dark outputs by the benchmark's
+threshold. [All iteration scores](avatar-tuning.csv) · [Source manifest](../scripts/portrait_corpus.json)
+
+| Holdout region | Images | Foreground stability, before → after | Facial detail, before → after |
+|---|---:|---:|---:|
+| Africa | 7 | 0.864 → 0.875 | 0.525 → 0.581 |
+| Asia | 9 | 0.866 → 0.880 | 0.582 → 0.618 |
+| Europe | 9 | 0.800 → 0.813 | 0.509 → 0.549 |
+| North America | 4 | 0.861 → 0.878 | 0.364 → 0.379 |
+| Oceania | 4 | 0.810 → 0.825 | 0.507 → 0.539 |
+| South America | 6 | 0.816 → 0.835 | 0.540 → 0.594 |
+| Equal-region mean | 39 | 0.836 → 0.851 | 0.505 → 0.543 |
+
+Visual review of two held-out examples per region showed denser hair and clothing in several
+portraits. Side profiles can still show a spurious second eye, and busy backgrounds can
+survive lifting. On the separate three-legend perturbation benchmark, mean exact pixel
+agreement decreased from 0.874 to 0.867. The most affected case was added noise on Morphy's
+portrait (0.657 to 0.615). The bundled legends use the tuned renderer on the clean archival
+sources. The changes use the same browser rendering passes, with no new runtime dependency.
+
+The follow-up hair framing check estimated a head window from each detected face, adding
+space above the brow and beside both temples. The crop contained the full window on
+198 of 198 source photos, up from 147. Both crops contained all five detected landmarks
+on all images. In a synthetic headshot with dark outer hair, lift kept 2,580 of 2,580 known
+hair pixels, up from 2,022. This measures framing and one controlled mask. Similar-looking
+hair and backgrounds can still blend, especially when the source itself cuts across the hair.
+The three-legend stress test held at 0.867 mean pixel agreement overall. Its corrected-roll
+cases decreased from 0.905 to 0.886 with the hair-preserving lift.

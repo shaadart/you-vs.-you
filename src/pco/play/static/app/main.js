@@ -1,11 +1,13 @@
 // You vs. You: one app for the desktop (`pco play`, talking to the local server) and the
 // phone (Capacitor, where api.js answers the same requests on the device). Design spec:
-// docs/DESIGN.md. Places: Today (a lesson), Bots, + (build one), You.
+// docs/DESIGN.md. Places: Today (your Twin, or a lesson), Bots, + (build one), You.
 import { FILES, START, reducedMotion, el, parseBoard, isWhite, pieceId, afterMove, makeBoard } from "./board.js";
 import { n, plural, dmy, fmt2, esc, SPEEDS, whisperCopy, reflectionCopy, bare, times, differenceCopy,
   signature, timeLeft, about, clock, estimateLine, pct, glimpseCopy } from "./words.js";
 import * as L from "./lesson.js";
 import { LEGENDS, legend } from "./legends.js";
+import * as F from "./face.js";
+import { openMaker, setAvatar } from "./maker.js";
 import { request, platform, readBank, readProgress, writeProgress, openBotFile } from "./api.js";
 
 const $ = id => document.getElementById(id);
@@ -81,9 +83,9 @@ const sleep = ms => new Promise(res => setTimeout(res, ms));
 const paceFor = c => Math.min(1000, 250 + 750 * (1 - c.probability));
 
 /* ------------------------------------------------------------ router */
-const SCREENS = ["today", "bots", "meet", "game", "reflection", "review", "you", "settings", "new", "build", "setup"];
-const NAV = { today: "today", bots: "bots", meet: "bots", game: "", reflection: "", review: "",
-  you: "you", settings: "you", new: "new", build: "new", setup: "" };
+const SCREENS = ["welcome", "start", "home", "today", "bots", "meet", "game", "reflection", "review", "you", "settings", "new", "build", "setup", "face"];
+const NAV = { welcome: "", start: "", home: "today", today: "today", bots: "bots", meet: "bots", game: "", reflection: "", review: "",
+  you: "you", settings: "you", new: "new", build: "new", setup: "", face: "" };
 const ALIASES = { "": "today", home: "today", style: "you", twin: "you", import: "new" };
 function parseRoute() {
   const h = (window.location && window.location.hash) || "";
@@ -122,6 +124,43 @@ function renderStreak() {
   box.title = s.today ? "Today's lesson is done." : "One lesson today keeps it going.";
 }
 async function loadProgress() { progress = L.normalize(await readProgress()); renderStreak(); }
+
+/* ------------------------------------------------------------ faces */
+// Every bot has a face (face.js): the legends' ship with them, yours and the ones you build
+// are kept beside the library, and until you make one a face is drawn from the name.
+let faces = {};
+async function loadFaces() { const r = await request("/api/faces"); faces = r.ok && r.data.faces && typeof r.data.faces === "object" ? r.data.faces : {}; }
+const youName = () => (home && home.player) || "you";
+function faceFor(key) {
+  const l = key.startsWith("bot:") ? legend(key.slice(4)) : null;
+  if (l) return F.normalize(l.face, l.slug);
+  const seed = key === "you" ? youName() : key.slice(7);
+  return faces[key] ? F.normalize(faces[key], seed) : F.seeded(seed);
+}
+function faceEl(key, title = "") {
+  const s = document.createElement("span"); s.className = "face"; s.innerHTML = F.svg(faceFor(key), { title }); return s;
+}
+
+let matchFaces;
+function renderMatchFaces(version) {
+  const key = botOf(version) ? version.id : "you";
+  const you = faces.you, opponent = key.startsWith("bot:") ? legend(key.slice(4))?.face : faces[key];
+  const side = state.human_color;
+  if (matchFaces?.you === you && matchFaces?.opponent === opponent && matchFaces?.key === key && matchFaces?.side === side) return;
+  matchFaces = { you, opponent, key, side };
+  const pawn = piece => {
+    const svg = el("svg", { viewBox: "0 0 45 45" });
+    svg.append(el("use", { href: pieceId(piece), width: 45, height: 45 }));
+    return svg;
+  };
+  const photo = F.portraitPhoto(you?.photo), yourPawn = pawn(side === "black" ? "p" : "P");
+  if (photo) {
+    const img = document.createElement("img"); img.alt = ""; img.src = photo;
+    img.addEventListener("error", () => img.replaceWith(yourPawn), { once: true });
+    $("you-mark").replaceChildren(img);
+  } else $("you-mark").replaceChildren(yourPawn);
+  $("opp-mark").replaceChildren(opponent ? faceEl(key) : pawn(side === "black" ? "P" : "p"));
+}
 
 /* ------------------------------------------------------------ today: think like a legend */
 const lessonBoard = makeBoard($("lesson-board"));
@@ -355,54 +394,51 @@ $("today-resume").addEventListener("click", () => { state = null; go("game"); })
 $("today-twin").addEventListener("click", () => go("meet"));
 
 /* ------------------------------------------------------------ bots */
-function face(mono, kind) {
-  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 64 64"); svg.setAttribute("aria-hidden", "true");
-  svg.innerHTML = `<rect width="32" height="32" fill="var(--sq-light)"/><rect x="32" width="32" height="32" fill="var(--sq-dark)"/>`
-    + `<rect y="32" width="32" height="32" fill="var(--sq-dark)"/><rect x="32" y="32" width="32" height="32" fill="var(--sq-light)"/>`
-    + `<text x="32" y="45" text-anchor="middle" style="font:500 38px var(--pixel);letter-spacing:-.04em" fill="${kind === "you" ? "var(--human)" : "var(--ink)"}">${esc(mono)}</text>`;
-  const s = document.createElement("span"); s.className = "face"; s.append(svg); return s;
-}
-function botRow({ mono, kind, name, meta, side, onOpen }) {
+function botRow({ faceKey, name, meta, side, onOpen }) {
   const li = document.createElement("li"), b = document.createElement("button");
   b.className = "bot";
-  b.append(face(mono, kind));
+  b.append(faceEl(faceKey));
   const nm = document.createElement("span"); nm.className = "bot-name"; nm.textContent = name;
-  const mt = document.createElement("span"); mt.className = "bot-meta"; mt.textContent = meta;
+  const mt = document.createElement("span"); mt.className = "bot-meta"; mt.innerHTML = meta;  // callers escape
   const sd = document.createElement("span"); sd.className = "bot-side"; sd.innerHTML = side;
   b.append(nm, sd, mt);
   b.addEventListener("click", onOpen);
   li.append(b);
   return li;
 }
+// A bot's taste: its commonest first move as White, from its own book.
+const taste = s => (s ? ` · <span class="nw">OPENS <span class="san">${esc(s.move)}</span> ${Math.round(s.share * 100)}%</span>` : "");
+// machine fragments joined by " · ", each kept whole when the line wraps
+const segs = parts => parts.filter(Boolean).map(p => `<span class="nw">${esc(p)}</span>`).join(" · ");
 function renderBots() {
   const playable = new Set((home && home.legends) || []);
   $("bots-legends").replaceChildren(...LEGENDS.map(l => {
     const m = L.match(progress, l.slug);
     return botRow({
-      mono: l.monogram, kind: "legend", name: l.name,
-      meta: `${l.place} · ${l.life}`,
-      side: m == null ? `<span class="bot-go">${playable.has(l.slug) ? "Play" : "Lessons"}</span>`
-        : `<span class="bot-match">${Math.round(m * 100)}%</span><span class="bot-match-l">You think alike</span>`,
-      onOpen: () => (playable.has(l.slug) ? go("meet", "bot:" + l.slug) : (ui.lessonSlug = l.slug, store.set("lesson", l.slug), go("today"))),
+      faceKey: "bot:" + l.slug, name: l.name,
+      meta: segs([l.place, l.life]) + taste(l.opens) + (m == null ? "" : ` · <span class="nw">YOU THINK ALIKE ${Math.round(m * 100)}%</span>`),
+      side: `<span class="bot-go">${playable.has(l.slug) ? "Play" : "Lessons"}</span>`,
+      onOpen: () => (playable.has(l.slug) ? go("meet", "bot:" + l.slug) : (ui.lessonSlug = l.slug, store.set("lesson", l.slug), go("today", "lesson"))),
     });
   }));
   const yours = [];
   if (home && home.has_twin) yours.push(botRow({
-    mono: "Y", kind: "you", name: PHONE && home.player ? home.player : "Your Twin",
-    meta: [home.rating ? `RATING ${home.rating}` : "", home.games ? plural(home.games, "game").toUpperCase() : ""].filter(Boolean).join(" · "),
+    faceKey: "you", name: PHONE && home.player ? home.player : "Your Twin",
+    meta: segs([home.rating ? `RATING ${home.rating}` : "", home.games ? plural(home.games, "game").toUpperCase() : ""]) + taste(home.signature),
     side: `<span class="bot-go">Play</span>`, onOpen: () => go("meet"),
   }));
   for (const p of (home && home.others) || []) yours.push(botRow({
-    mono: p.name.slice(0, 1).toUpperCase(), kind: "legend", name: p.name, meta: (p.meta || "").toUpperCase(),
+    faceKey: "player:" + p.name, name: p.name, meta: segs((p.meta || "").toUpperCase().split(" · ")) + taste(p.signature),
     side: `<span class="bot-go">Play</span>`, onOpen: () => go("meet", "player:" + p.name),
   }));
   if (!yours.length) {
     const li = document.createElement("li");
-    li.innerHTML = `<a class="row-link" href="#/new"><span class="plus-mark" aria-hidden="true">+</span><span class="rl-main">Build a bot from your games</span><span class="rl-meta">CHESS.COM · LICHESS · PGN</span></a>`;
+    li.innerHTML = `<a class="row-link" href="#/start"><span class="plus-mark" aria-hidden="true">+</span><span class="rl-main">Bring your games</span><span class="rl-meta">CHESS.COM · LICHESS</span></a>`;
     yours.push(li);
   }
   $("bots-yours").replaceChildren(...yours);
+  $("bots-shared").replaceChildren();  // shared bots need sign-in (docs/ACCOUNTS_AND_MARKET.md)
+  $("shared-empty").hidden = false;
   $("bots-open-label").hidden = !PHONE;
 }
 $("bots-open").addEventListener("change", async e => {
@@ -412,12 +448,71 @@ $("bots-open").addEventListener("change", async e => {
   try { await openBotFile(file); $("bots-notice").hidden = true; await loadHome(); renderBots(); }
   catch (err) { $("bots-notice").hidden = false; $("bots-notice").textContent = err.message; }
 });
-$("discover").addEventListener("submit", e => {
+
+/* ------------------------------------------------------------ home: your Twin */
+const homeBoard = makeBoard($("home-board"));
+// A job this page started for your own Twin (the server names whose bot only at the end).
+const buildingMine = () => jobRunning() && ui.job.kind !== "setup" && store.get("twin-job", "") === String(ui.job.id);
+function renderHome() {
+  const twin = !!(home && home.has_twin), playing = hasActiveGame(), building = !twin && buildingMine();
+  const st = L.streak(progress.days), slug = L.legendOfDay(LEGENDS.map(l => l.slug)), lg = legend(slug);
+  $("s-home").classList.toggle("forming", !twin);
+  $("home-facts").hidden = !twin;
+  if (twin) $("home-facts").textContent = [home.rating ? `RATING ${home.rating}` : "", home.games ? plural(home.games, "game").toUpperCase() : "",
+    home.last_game ? "UP TO " + dmy(home.last_game) : ""].filter(Boolean).join(" · ");
+  $("home-wait").hidden = twin;
+  $("home-wait").textContent = building ? `Your Twin is on its way. ${timeLeft(ui.job.eta)}`.trim()
+    : "Your Twin isn't here yet.";
+  $("home-build").hidden = !building;
+  // one main action: your game if one is open, else your Twin, else a legend while you wait
+  $("home-play").textContent = playing ? "Return to your game" : twin ? "Play your Twin" : `Play ${lg.short} meanwhile`;
+  $("home-play").onclick = () => (playing ? (state = null, go("game")) : twin ? go("meet") : go("meet", "bot:" + slug));
+  const done = st.today, m = L.match(progress, slug);
+  $("home-lesson-meta").innerHTML = segs(done ? ["DONE", m == null ? "" : `${lg.short.toUpperCase()} ${Math.round(m * 100)}%`]
+    : [`THINK LIKE ${lg.short.toUpperCase()}`, `${L.LESSON_SIZE} POSITIONS`]);
+  // your usual first move as White, from your Twin's own book
+  const sig = twin && home.signature;
+  $("home-figure").hidden = !sig;
+  $("s-home").classList.toggle("with-board", !!sig);
+  if (sig) {
+    $("home-prompt").textContent = `As White, you open ${sig.move}.`;
+    $("home-sig").innerHTML = `<span class="san">${esc(sig.move)}</span> IN ${Math.round(sig.share * 100)}% OF YOUR GAMES AS WHITE`;
+    $("home-board").setAttribute("aria-label", `The starting position. Your usual first move, ${sig.move}, is drawn as an arrow.`);
+    homeBoard.render({ pieces: parseBoard(START), orientation: "white", arrows: [{ uci: sig.uci, who: "you" }] });
+  }
+}
+$("home-lesson").addEventListener("click", () => { ui.lessonSlug = null; go("today", "lesson"); });
+
+/* ------------------------------------------------------------ welcome and start */
+$("welcome-go").addEventListener("click", () => { store.set("welcomed", "1"); go("start"); });
+$("welcome-try").addEventListener("click", () => { store.set("welcomed", "1"); go("today", "lesson"); });
+function renderStart() {
+  store.set("welcomed", "1");  // reaching here by any route counts as past the landing
+  const site = ui.site || "chesscom";
+  for (const b of $("start-site").children) b.setAttribute("aria-pressed", String(b.dataset.site === site));
+  $("start-note").textContent = PHONE ? "YOUR TWIN IS BUILT ON YOUR COMPUTER · YOU PAIR THIS PHONE NEXT"
+    : "ONLY PUBLIC GAMES ARE READ · THEY STAY ON THIS COMPUTER · ABOUT AN HOUR FOR 2,000 GAMES";
+  $("start-notice").hidden = true;
+}
+for (const b of $("start-site").children) b.addEventListener("click", () => { ui.site = b.dataset.site; renderStart(); $("start-user").focus(); });
+$("start-form").addEventListener("submit", async e => {
   e.preventDefault();
-  const u = $("discover-user").value.trim();
-  if (!u) return;
-  ui.source = "lichess"; ui.prefill = u;
-  go("new");
+  const notice = t => { $("start-notice").hidden = !t; $("start-notice").textContent = t || ""; };
+  const username = $("start-user").value.trim(), source = ui.site || "chesscom";
+  if (!username) return notice("Which username?");
+  if (!$("start-mine").checked) return notice("Your Twin is built from your own games. Tick “This is my account”.");
+  if (PHONE && !((await request("/api/pair")).data || {}).paired) {  // the phone builds on the computer: pair first
+    ui.source = source; ui.prefill = username; ui.selfTick = true;
+    go("new");
+    return;
+  }
+  const r = await request("/api/import", { source, username, build: true });
+  if (!r.ok) return notice(r.data.error);
+  ui.job = r.data.job; ui.jobAcknowledged = false;
+  if (ui.job) store.set("twin-job", String(ui.job.id));
+  pollJob();
+  ui.faceOnboard = true;  // the games take a while: make the Twin's face meanwhile
+  go("face", "you");
 });
 
 /* ------------------------------------------------------------ the game */
@@ -497,6 +592,7 @@ function renderGame() {
 }
 function renderAside() {
   const v = state.version || {};
+  renderMatchFaces(v);
   $("opp-name").textContent = opponentName();
   $("twin-meta").textContent = v.label ? (botOf(v) ? `BOT · ${v.rating}` : `${versionName(v)} · ${v.rating}`) : "";
   $("twin-live").classList.toggle("busy", ui.busy);
@@ -705,8 +801,15 @@ async function loadHome() {
   return r.ok;
 }
 const ENTER = {
-  async today() {
+  async today(param) {
     await loadHome();
+    const kind = L.homeKind({ twin: !!(home && home.has_twin), building: buildingMine(), days: progress.days.length,
+      welcomed: store.get("welcomed", "") === "1", lesson: param === "lesson" });
+    if (kind !== "today") {  // replace, not push: Back never lands on "#/" only to bounce again
+      if (window.history && history.replaceState) history.replaceState(null, "", "#/" + kind);
+      show(kind);
+      return;
+    }
     renderUpdate();
     const slugs = [...LEGENDS.map(l => l.slug), ...(canGuessYourself() ? ["you"] : [])];
     const slug = ui.lessonSlug && slugs.includes(ui.lessonSlug) ? ui.lessonSlug : L.legendOfDay(LEGENDS.map(l => l.slug));
@@ -714,6 +817,9 @@ const ENTER = {
     else renderLesson();
   },
   async bots() { await loadHome(); renderBots(); },
+  async home() { await loadHome(); renderHome(); },
+  welcome() {},
+  start() { renderStart(); },
   async meet(param) {
     $("ritual").classList.remove("converge");
     $("meet-notice").hidden = true;
@@ -725,6 +831,9 @@ const ENTER = {
     $("meet-two").textContent = l ? l.short.toUpperCase() : "YOU";
     $("meet-one").classList.toggle("legend", !!l);
     $("meet-two").classList.toggle("legend", !!l);
+    const fk = someone ? ui.bot : l ? "bot:" + l.slug : null;
+    $("meet-face").hidden = !fk;
+    if (fk) $("meet-face").replaceChildren(faceEl(fk, `${l.short}'s face`));
     $("meet-bio").hidden = !l;
     if (l) {
       $("meet-bio").textContent = l.bio;
@@ -767,6 +876,7 @@ const ENTER = {
   },
   async you() {
     await loadHome();
+    $("you-face").replaceChildren(faceEl("you"), Object.assign(document.createElement("span"), { className: "you-face-l", textContent: "Change your face" }));
     const r = await request("/api/twin");
     $("twin-body").hidden = !r.ok; $("twin-none").hidden = r.ok;
     if (r.ok) renderPortrait(r.data);
@@ -779,6 +889,33 @@ const ENTER = {
     const a = home && home.games ? await request("/api/archive") : { ok: false };
     ui.years = a.ok ? a.data.years : [];
     renderYears(ui.years);
+  },
+  face(param) {
+    const key = param && (param === "you" || param.startsWith("player:")) ? param : "you";
+    const who = key === "you" ? null : key.slice(7);
+    const back = () => (ui.faceOnboard ? go("home") : key === "you" ? go("you") : go("meet", key));
+    openMaker({
+      face: faceFor(key), phone: PHONE, owner: key === "you",
+      title: who ? `${who}'s face.` : "Your face.",
+      lede: ui.faceOnboard ? "Your games are on their way. Meanwhile, give your Twin a face."
+        : who ? "Their bot wears it across the board." : "Your Twin wears it across the board.",
+      fact: `32 × 32 · TWO INKS AND AN ACCENT · KEPT ON THIS ${PHONE ? "PHONE" : "COMPUTER"}`,
+      avatar: null,
+      onSave: async f => {
+        const next = { ...faces, [key]: f };
+        const r = await request("/api/faces", { faces: next });
+        if (!r.ok) return false;
+        faces = next; back(); ui.faceOnboard = false;
+        return true;
+      },
+      onLeave: () => { back(); ui.faceOnboard = false; },
+    });
+    // your Chess.com picture, when you have a Chess.com account here (the desktop fetches it)
+    if (!PHONE && key === "you") request("/api/settings").then(r => {
+      if (!r.ok || ui.route !== "face" || !(r.data.accounts || []).some(a => a.platform === "chesscom")) return;
+      $("face-avatar").hidden = false;
+      setAvatar(async () => { const a = await request("/api/avatar"); if (!a.ok) throw new Error(a.data.error); return a.data.avatar; });
+    });
   },
   async settings() {
     await loadHome();
@@ -1114,6 +1251,7 @@ function renderImport() {
   $("import-self").lastElementChild.textContent = cc ? "This is my account" : "This is me";
   $("import-user").placeholder = pgn ? "Whose games? (their name in the file)" : li ? "A Lichess username" : "Your Chess.com username";
   if (ui.prefill) { $("import-user").value = ui.prefill; ui.prefill = null; }
+  if (ui.selfTick) { $("import-self-box").checked = true; ui.selfTick = false; }
   $("import-note").textContent = pgn ? "THE FILE IS READ HERE AND NEVER LEAVES YOUR DEVICE"
     : li ? "ANY PUBLIC LICHESS PLAYER · ONLY PUBLIC GAMES ARE READ"
     : cc ? "YOUR OWN ACCOUNT ONLY · ONLY PUBLIC GAMES ARE READ" : "";
@@ -1136,7 +1274,7 @@ async function renderPairing() {
       const b = await request("/api/pair/bots");
       $("pair-bots").replaceChildren(...(b.ok ? b.data.bots : []).map(bot => botRow({
         mono: bot.name.slice(0, 1).toUpperCase(), kind: bot.kind === "you" ? "you" : "legend",
-        name: bot.kind === "you" ? `${bot.name} (you)` : bot.name, meta: `RATING ${bot.rating} · ${n(bot.games)} GAMES`,
+        name: bot.kind === "you" ? `${bot.name} (you)` : bot.name, meta: esc(`RATING ${bot.rating} · ${n(bot.games)} GAMES`),
         side: `<span class="bot-go">Take it</span>`,
         onOpen: async () => {
           const t = await request("/api/pair/take", { name: bot.name, kind: bot.kind });
@@ -1197,7 +1335,7 @@ $("import-form").addEventListener("submit", async e => {
   // Someone else's games make their own bot; they never join yours.
   if (ui.source === "lichess" && !$("import-self-box").checked) body.as_player = body.username;
   notice(null);
-  await startJob("/api/import", body, "import-notice");
+  if (await startJob("/api/import", body, "import-notice") && !body.as_player && ui.job) store.set("twin-job", String(ui.job.id));
 });
 
 /* build, the pill, setup */
@@ -1255,6 +1393,7 @@ function renderJob(job) {
   }));
   $("build-leave").hidden = !running;
   $("build-done").hidden = !(job.status === "done" && (job.kind !== "import" || job.result.built));
+  $("build-meet").textContent = job.result && job.result.someone ? `Meet ${job.result.someone}'s bot` : "Meet your Twin";
   $("build-failed").hidden = job.status !== "failed";
   $("build-error").textContent = job.error || "";
 }
@@ -1262,7 +1401,7 @@ function renderJob(job) {
 function renderPill() {
   const job = ui.job, pill = $("job-pill"), running = jobRunning();
   const ended = job && job.status !== "running" && !ui.jobAcknowledged;
-  pill.hidden = ui.route === "build" || ui.route === "setup" || !(running || ended) || job.kind === "setup";
+  pill.hidden = ["build", "setup", "home"].includes(ui.route) || !(running || ended) || job.kind === "setup";  // Home says it itself
   if (pill.hidden) return;
   pill.classList.toggle("ready", !running);
   pill.href = running || job.status === "failed" ? "#/build" : "#/bots";
@@ -1303,12 +1442,14 @@ async function pollJob() {
   if (ui.route === "build") { renderJob(job); if (job.status !== "running") ui.jobAcknowledged = true; }
   if (ui.route === "setup") renderSetup();
   if (ui.route === "settings") renderSettingsJob();
+  if (ui.route === "home") renderHome();
   renderPill();
   if (job.status === "running") ui.jobTimer = setTimeout(pollJob, ui.route === "build" || ui.route === "setup" ? 800 : 2500);
   else if (wasRunning) {
     reflection = null; await loadHome();
     if (ui.route === "setup" && home && home.setup.ready) go("");
     if (ui.route === "settings") ENTER.settings();
+    if (ui.route === "home") renderHome();
   }
 }
 for (const a of document.querySelectorAll("[data-nav], .brand")) a.addEventListener("click", () => { if (!jobRunning()) ui.jobAcknowledged = true; });
@@ -1348,7 +1489,7 @@ function tick(capture) {
 }
 
 (async () => {
-  await Promise.all([loadHome(), loadProgress()]);
+  await Promise.all([loadHome(), loadProgress(), loadFaces()]);
   if (home && home.job) { ui.job = home.job; ui.jobAcknowledged = home.job.status !== "running"; pollJob(); }
   const r = parseRoute();
   show(r.name, r.param);

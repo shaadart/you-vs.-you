@@ -39,6 +39,50 @@
 </header>
 
 <main>
+  <!-- WELCOME: a first open. One line, the mirror, two ways in. -->
+  <section id="s-welcome" class="screen welcome" hidden>
+    <p class="mirror" aria-hidden="true"><span class="you-human">you</span><span class="you-pixel">YOU</span></p>
+    <h1 class="headline">Play against yourself.</h1>
+    <p class="lede">Bring your games. Your Twin learns the moves you make, then plays them back at you.</p>
+    <div class="actions"><button id="welcome-go" class="cta">Bring your games</button><button id="welcome-try" class="quiet">Try a lesson first</button></div>
+    <p class="machine welcome-fact">CHESS.COM OR LICHESS · NO SIGN-UP · ONLY PUBLIC GAMES ARE READ</p>
+  </section>
+
+  <!-- START: where you play. The Twin builds while you play someone else. -->
+  <section id="s-start" class="screen column start" hidden>
+    <h1 class="headline">Where do you play?</h1>
+    <div id="start-site" class="sources" role="group" aria-label="Where you play">
+      <button data-site="chesscom" aria-pressed="true">Chess.com</button><button data-site="lichess" aria-pressed="false">Lichess</button>
+    </div>
+    <form id="start-form" class="field">
+      <input id="start-user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Your username" aria-label="Your username">
+      <button class="cta" type="submit">Find my games</button>
+    </form>
+    <label class="check start-mine"><input id="start-mine" type="checkbox"> <span>This is my account</span></label>
+    <p id="start-note" class="machine start-note"></p>
+    <p id="start-notice" class="notice" hidden></p>
+    <p class="start-skip"><a class="quiet" href="#/today/lesson">Not now</a></p>
+  </section>
+
+  <!-- HOME: your Twin. Everything else is one row. -->
+  <section id="s-home" class="screen home-twin" hidden>
+    <div class="home-text">
+      <h1 class="mirror" aria-label="You and your Twin"><span class="you-human" aria-hidden="true">you</span><span class="you-pixel" id="home-pixel" aria-hidden="true">YOU</span></h1>
+      <p id="home-facts" class="machine home-facts"></p>
+      <p id="home-wait" class="status-line" aria-live="polite" hidden></p>
+      <div class="actions"><button id="home-play" class="cta">Play your Twin</button></div>
+      <div class="home-rows">
+        <a id="home-build" class="row-link" href="#/build" hidden><span class="pulse" aria-hidden="true"></span><span class="rl-main">See how it's going</span></a>
+        <button id="home-lesson" class="row-link"><span class="mark you" aria-hidden="true"></span><span class="rl-main">Today's lesson</span><span id="home-lesson-meta" class="rl-meta"></span></button>
+      </div>
+    </div>
+    <figure id="home-figure" class="lesson-board home-board" hidden>
+      <figcaption id="home-prompt" class="prompt"></figcaption>
+      <div class="board-wrap"><svg id="home-board" class="board" viewBox="0 0 800 800" role="img"></svg></div>
+      <p id="home-sig" class="machine lesson-game"></p>
+    </figure>
+  </section>
+
   <!-- TODAY: guess the legend's move -->
   <section id="s-today" class="screen today" hidden>
     <div class="today-text">
@@ -68,7 +112,7 @@
       <div id="today-more" class="today-more">
         <button id="today-resume" class="row-link" hidden><span class="mark you" aria-hidden="true"></span><span class="rl-main">Return to your game</span><span id="today-resume-meta" class="rl-meta"></span></button>
         <button id="today-twin" class="row-link" hidden><span class="mark twin" aria-hidden="true"></span><span class="rl-main">Play your Twin</span><span id="today-twin-meta" class="rl-meta"></span></button>
-        <a id="today-build" class="row-link" href="#/new" hidden><span class="plus-mark" aria-hidden="true">+</span><span class="rl-main">Build a bot from your games</span><span class="rl-meta">CHESS.COM · LICHESS · PGN</span></a>
+        <a id="today-build" class="row-link" href="#/start" hidden><span class="plus-mark" aria-hidden="true">+</span><span class="rl-main">Bring your games</span><span class="rl-meta">CHESS.COM · LICHESS</span></a>
       </div>
       <p id="home-update" class="status-line" hidden></p>
     </div>
@@ -82,22 +126,21 @@
     </figure>
   </section>
 
-  <!-- BOTS: legends, yours, discover -->
+  <!-- BOTS: yours, shared with you, legends -->
   <section id="s-bots" class="screen column wide" hidden>
     <h1 class="headline">Who do you want to play?</h1>
-    <p class="label section-label">Legends</p>
-    <ul id="bots-legends" class="bot-list"></ul>
     <p class="label section-label">Yours</p>
     <ul id="bots-yours" class="bot-list"></ul>
-    <p class="label section-label">Discover</p>
-    <form id="discover" class="field discover">
-      <input id="discover-user" type="text" autocomplete="off" spellcheck="false" placeholder="A Lichess username" aria-label="A Lichess username">
-      <button class="cta" type="submit">Build their bot</button>
-    </form>
-    <p id="discover-note" class="machine discover-note">ANY PUBLIC LICHESS PLAYER · BUILT FROM THEIR PUBLIC GAMES</p>
+    <p class="label section-label">Shared with you</p>
+    <ul id="bots-shared" class="bot-list"></ul>
+    <div id="shared-empty" class="shared-empty">
+      <p class="where-note">When someone sends you their bot, it lands here and stays up to date as they rebuild it.</p>
+      <p class="machine">SHARING ARRIVES WITH SIGN-IN</p>
+    </div>
     <label class="row-link file-link" id="bots-open-label"><span class="plus-mark" aria-hidden="true">↥</span><span class="rl-main">Open a bot file</span><span class="rl-meta">.JSON FROM YOU VS. YOU</span><input id="bots-open" type="file" accept=".json,application/json"></label>
     <p id="bots-notice" class="notice" hidden></p>
-    <p class="machine market-note">SHARED BOTS ARRIVE WITH ACCOUNTS</p>
+    <p class="label section-label">Legends</p>
+    <ul id="bots-legends" class="bot-list"></ul>
   </section>
 
   <!-- MEET: one bot, before a game -->
@@ -105,6 +148,7 @@
     <div id="ritual" class="ritual">
       <div id="meet-one" class="you">YOU</div>
       <div class="down" aria-hidden="true">↓</div>
+      <span id="meet-face" class="meet-face" hidden></span>
       <div id="meet-two" class="you second">YOU</div>
       <p id="meet-bio" class="bio" hidden></p>
       <div class="down" aria-hidden="true">↓</div>
@@ -123,7 +167,7 @@
     <div class="board-col">
       <div class="strip">
         <button id="game-back" class="back" aria-label="Leave the board"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.5 3.5 6 8 10.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
-        <span id="opp-mark" class="mark twin" aria-hidden="true"></span>
+        <span id="opp-mark" class="seat-avatar twin" aria-hidden="true"></span>
         <div class="who"><span class="name" id="opp-name">Your Twin</span><span class="meta" id="twin-meta"></span></div>
         <span class="live" id="twin-live"></span>
       </div>
@@ -132,7 +176,7 @@
         <div id="promo" class="promo" hidden></div>
       </div>
       <div class="strip">
-        <span class="mark you" aria-hidden="true"></span>
+        <span id="you-mark" class="seat-avatar you" aria-hidden="true"></span>
         <div class="who"><span class="name">You</span></div>
         <label class="cmd"><span class="prompt" aria-hidden="true">›</span>
           <input id="cmd" placeholder="type a move" autocomplete="off" spellcheck="false" aria-label="Type a move, Enter to play">
@@ -212,6 +256,7 @@
 
   <!-- YOU: a portrait, your years, the way to settings -->
   <section id="s-you" class="screen column portrait" hidden>
+    <a id="you-face" class="you-face" href="#/face/you" aria-label="Change your face"></a>
     <div id="twin-body">
       <h1 class="you-year"><span class="you-human">you</span><span class="you-pixel">YOU <span class="year" id="twin-year"></span></span></h1>
       <p id="twin-counts" class="machine counts"></p>
@@ -229,12 +274,78 @@
     </div>
     <div id="twin-none" hidden>
       <h1 class="headline">Your Twin isn't here yet.</h1>
-      <p class="lede">Bring your games. A bot that plays like you comes back.</p>
-      <div class="actions" style="margin-top:36px"><button class="cta" data-go="new">Show me your chess</button></div>
+      <p class="lede">Bring your games. Your Twin learns your moves and plays them back.</p>
+      <div class="actions" style="margin-top:36px"><button class="cta" data-go="start">Bring your games</button></div>
     </div>
     <ul class="you-links">
       <li><a class="row-link" href="#/settings"><span class="rl-main">Settings</span><span class="rl-meta">SOURCES · APPEARANCE · DATA</span></a></li>
     </ul>
+  </section>
+
+  <!-- FACE: a bot's 32 × 32 face, from parts, a photo or a pen -->
+  <section id="s-face" class="screen face-maker" hidden>
+    <div class="fm-head">
+      <h1 id="face-title" class="headline"></h1>
+      <p id="face-lede" class="lede"></p>
+    </div>
+    <div class="fm-stage">
+      <div id="face-big" class="fm-face" role="img"></div>
+      <p id="face-codes" class="machine fm-codes"></p>
+      <div class="actions fm-actions">
+        <button id="face-save" class="cta" type="button">Keep this face</button>
+        <button id="face-shuffle" class="quiet" type="button">Shuffle</button>
+        <button id="face-leave" class="quiet" type="button">Not now</button>
+      </div>
+      <p id="face-notice" class="notice" hidden></p>
+    </div>
+    <div class="fm-tools">
+      <div id="face-modes" class="sources fm-modes" role="group" aria-label="How to make it">
+        <button type="button" data-mode="parts" aria-pressed="true">Parts</button><button type="button" data-mode="photo" aria-pressed="false">From a photo</button><button type="button" data-mode="draw" aria-pressed="false">Draw</button>
+      </div>
+
+      <div data-face-panel="parts">
+        <div id="face-cats" class="fm-cats" role="group" aria-label="Part"></div>
+        <p id="face-drawn" class="where-note" hidden>This face is from a photo. Pick a part to build it from parts instead; your touches stay.</p>
+        <div id="face-options" class="fm-options"></div>
+      </div>
+
+      <div data-face-panel="photo" hidden>
+        <p id="face-photo-copy" class="where-note"></p>
+        <div class="fm-pick">
+          <label class="fm-file"><input id="face-file" type="file" accept="image/*"><span>Choose a picture</span></label>
+          <label id="face-take" class="fm-file"><input id="face-camera" type="file" accept="image/*" capture="user"><span>Take a selfie</span></label>
+          <button id="face-avatar" class="fm-file" type="button">My Chess.com picture</button>
+          <button id="face-remove-photo" class="quiet" type="button" hidden>Remove my match photo</button>
+        </div>
+        <div id="face-photo-tools" class="fm-photo" hidden>
+          <canvas id="face-source" class="fm-source" width="96" height="96" role="img" aria-label="Automatically framed photo"></canvas>
+          <div class="fm-sliders">
+            <label class="fm-slider"><span class="label">Zoom</span><input id="face-zoom" type="range" min="0.5" max="8" step="any"></label>
+            <button id="face-fit" class="quiet" type="button">Fit whole photo</button>
+            <label class="fm-slider"><span class="label">Tilt</span><input id="face-tilt" type="range" min="-45" max="45" step="1" value="0"></label>
+            <label class="fm-slider"><span class="label">Light</span><input id="face-light" type="range" min="-60" max="60" step="1"></label>
+            <label class="fm-slider"><span class="label">Contrast</span><input id="face-contrast" type="range" min="40" max="220" step="1"></label>
+            <label class="check fm-lift"><input id="face-lift" type="checkbox"> <span>Lift off the background</span></label>
+            <div id="face-style" class="fm-seg" role="group" aria-label="Screen">
+              <button type="button" data-style="portrait">Portrait</button><button type="button" data-style="shade">Shade</button><button type="button" data-style="dots">Dots</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div data-face-panel="draw" hidden>
+        <p class="where-note">Touch it up. Your touches stay on top when you change the photo, the screen or the parts. Keys: arrows move, space paints.</p>
+        <div class="fm-pens"><div id="face-pens" class="fm-seg" role="group" aria-label="Pen"></div><button id="face-undo" class="quiet" type="button">Undo</button><button id="face-clear" class="quiet" type="button">Clear touches</button></div>
+      </div>
+
+      <div class="fm-colours">
+        <div class="fm-row"><p class="label">Ink</p><div id="face-ink" class="fm-swatches" role="group" aria-label="Ink"></div></div>
+        <div class="fm-row"><p class="label">Ground</p><div id="face-ground" class="fm-swatches" role="group" aria-label="Ground"></div></div>
+        <div class="fm-row"><p class="label">Accent</p><div id="face-accent" class="fm-swatches" role="group" aria-label="Accent"></div></div>
+        <button id="face-swap" class="quiet fm-swap" type="button">Swap ink and ground</button>
+      </div>
+      <p id="face-fact" class="machine fm-fact"></p>
+    </div>
   </section>
 
   <!-- SETTINGS -->
@@ -390,7 +501,7 @@
     <ol id="stages" class="stages"></ol>
     <div id="fragments" class="fragments"></div>
     <p id="build-leave" class="leave" hidden>You can leave this page. It keeps going, and it will be here when you come back.</p>
-    <div id="build-done" class="actions" style="margin-top:36px" hidden><button class="cta" id="build-meet">Meet the bot</button></div>
+    <div id="build-done" class="actions" style="margin-top:36px" hidden><button class="cta" id="build-meet">Meet your Twin</button></div>
     <div id="build-failed" hidden><p id="build-error" class="machine" style="color:var(--check)"></p>
       <div class="actions" style="margin-top:20px"><button class="quiet" data-go="">Back</button></div></div>
   </section>

@@ -64,7 +64,7 @@ def test_versions_use_their_own_openings_and_strength(twin):
     assert basis == "OPENINGS + STRENGTH · BLITZ · PAST YEAR · STYLE · 2026"
     assert versions["current"]["label"] == "Current You" and versions["current"]["period"] == "2026"
     assert versions["year-2025"]["rating"] == 1300 and versions["tempo-blitz"]["rating"] == 1500
-    assert versions["year-2025"]["signature"] == {"move": "1.e4", "share": 1.0}
+    assert versions["year-2025"]["signature"] == {"move": "1.e4", "uci": "e2e4", "share": 1.0}
     assert "STYLE · 2026" in versions["year-2025"]["basis"]
     opp = twin.opponent("year-2025", None, random.Random(1))
     assert opp.profile.elo == 1300 and opp.profile.weights == twin.profile.weights
