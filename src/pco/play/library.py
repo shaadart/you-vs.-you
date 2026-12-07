@@ -529,7 +529,7 @@ class Library:
 
     def forget(self, what: str, player: str | None, cache) -> None:
         """'twin': delete the player's Twins (games stay). 'everything': games, Twins,
-        analysis, played games, reports and preferences (downloaded models stay)."""
+        analysis, played games, reports, preferences and faces (downloaded models stay)."""
         s = self.settings
         if what == "twin":
             if player:
@@ -540,6 +540,7 @@ class Library:
             for directory in (s.profiles_dir, s.played_dir, s.reports_dir):
                 shutil.rmtree(directory, ignore_errors=True)
             self._prefs_path.unlink(missing_ok=True)
+            (s.home / "faces.json").unlink(missing_ok=True)  # a face may come from a photo
             cache.clear()
         else:
             raise LibraryError(f"cannot forget {what!r}")

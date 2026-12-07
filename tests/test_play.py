@@ -200,7 +200,8 @@ def wait_job(srv):
 
 def test_server_serves_offline_page(server):
     srv, _, _ = server
-    status, page = call(srv, "GET", "/")
+    assert call(srv, "GET", "/")[0] == 302  # to the shared app, /app/
+    status, page = call(srv, "GET", "/classic")
     assert status == 200 and b"<svg" in page
     assert b"http://" not in page.replace(
         b"http://www.w3.org/2000/svg", b""
@@ -362,11 +363,17 @@ def test_server_serves_only_bundled_fonts(server):
 
 def test_page_uses_no_remote_resources(server):
     srv, _, _ = server
-    _, page = call(srv, "GET", "/")
+    _, page = call(srv, "GET", "/classic")
     text = page.decode()
     assert "/static/fonts/" in text
-    for remote in ("https://", "fonts.googleapis", "cdn."):
-        assert remote not in text
+    app = Path(__file__).parents[1] / "src/pco/play/static/app"
+    shared = [
+        p.read_text(encoding="utf-8") for p in app.iterdir() if p.suffix in (".html", ".js", ".css")
+    ]
+    assert any('url("fonts/' in t for t in shared)
+    for t in (text, *shared):
+        for remote in ("https://", "fonts.googleapis", "cdn."):
+            assert remote not in t
 
 
 def test_page_never_calls_the_twin_a_machine():
@@ -388,3 +395,222 @@ def test_phone_app_reads_the_exported_twin_format():
     js = (Path(__file__).parents[1] / "mobile" / "src" / "twinfile.js").read_text()
     assert f'TWIN_FORMAT = "{PHONE_TWIN_FORMAT}"' in js
     assert f"t.weights.length !== {len(BASE_FEATURES)}" in js
+
+
+# ---------------------------------------------------------------- the shared app (static/app)
+def test_shared_app_is_served_with_its_files_only(server):
+    srv, _, _ = server
+    status, page = call(srv, "GET", "/app/")
+    assert status == 200 and b'<script type="module" src="main.js">' in page
+    assert b"http://" not in page.replace(b"http://www.w3.org/2000/svg", b"")
+    for path in (
+        "/app/main.js",
+        "/app/app.css",
+        "/app/legends/morphy.bank.json",
+        "/app/fonts/newsreader.woff2",
+    ):
+        assert call(srv, "GET", path)[0] == 200, path
+    for path in (
+        "/app/../server.py",
+        "/app/legends/../main.js",
+        "/app/local.js/../index.html",
+        "/app/x.py",
+    ):
+        assert call(srv, "GET", path)[0] == 404, path
+
+
+def test_shared_app_page_allows_only_its_own_scripts(server):
+    srv, _, _ = server
+    port = srv.server_address[1]
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+    conn.request("GET", "/app/", headers={"Host": f"127.0.0.1:{port}"})
+    csp = conn.getresponse().getheader("Content-Security-Policy")
+    conn.close()
+    assert (
+        "script-src 'self'" in csp and "unsafe-eval" not in csp and "frame-ancestors 'none'" in csp
+    )
+
+
+def test_lesson_progress_round_trips_and_is_bounded(server):
+    srv, _, home = server
+    assert call(srv, "GET", "/api/progress") == (200, {"progress": None})
+    p = {
+        "version": 1,
+        "days": ["2026-12-07"],
+        "legends": {"tal": {"answers": [1, 0.5], "next": 2, "lessons": 1}},
+    }
+    assert call(srv, "POST", "/api/progress", {"progress": p}) == (200, {"progress": p})
+    assert call(srv, "GET", "/api/progress") == (200, {"progress": p})
+    assert json.loads((home / "progress.json").read_text()) == p
+    assert call(srv, "POST", "/api/progress", {"progress": [1]})[0] == 409
+    assert call(srv, "POST", "/api/progress", {"progress": {"x": "y" * 300_000}})[0] == 409
+
+
+def test_a_legend_can_be_played_without_a_twin_of_your_own(server, monkeypatch):
+    from dataclasses import replace
+
+    from pco.play import legends
+
+    srv, app, _ = server
+    real = legends.profile
+    # the real legend refuses the fake model (a profile only plays with the model it was fit on)
+    status, s = call(srv, "POST", "/api/new", {"bot": "tal", "color": "white"})
+    assert status == 409 and "retrain" in s["error"]
+    monkeypatch.setattr(
+        legends,
+        "profile",
+        lambda slug: replace(real(slug), prior_model="fake-prior@1", engine_id="fake-engine@1"),
+    )
+    status, h = call(srv, "GET", "/api/home")
+    assert set(h["legends"]) == {"morphy", "capablanca", "tal"}
+    assert h["legend_facts"]["morphy"]["games"] == 211
+    status, s = call(srv, "POST", "/api/new", {"bot": "morphy", "color": "black"})
+    assert status == 200, s
+    assert s["version"]["id"] == "bot:morphy" and s["version"]["kind"] == "legend"
+    status, s = call(srv, "POST", "/api/opponent", {})
+    assert status == 200 and len(s["moves"]) == 1
+    status, s = call(srv, "POST", "/api/move", {"uci": s["legal_moves"][0]})
+    assert status == 200 and s["whisper"] is None  # whispers speak only of your own games
+    assert call(srv, "POST", "/api/new", {"bot": "nobody", "color": "white"})[0] == 409
+
+
+def test_someone_elses_games_need_a_lichess_name(server):
+    srv, _, _ = server
+    body = {"source": "chesscom", "username": "x", "as_player": "someone"}
+    assert call(srv, "POST", "/api/import", body)[0] == 409
+    body = {"source": "lichess", "username": "x", "as_player": "../etc"}
+    assert call(srv, "POST", "/api/import", body)[0] == 409
+
+
+def test_someone_elses_bot_is_listed_and_played_but_never_becomes_you(server):
+    srv, app, _ = server
+    call(srv, "POST", "/api/import", {"source": "pgn", "pgn": synthetic_pgn_text()})
+    assert wait_job(srv)["status"] == "done"
+    # a friend's games, as their own player (the app does this for a Lichess name)
+    friend = synthetic_pgn_text(seed=11).replace('"Me"', '"Friend"')
+    app.library.import_games(lambda *a: None, "friend", "pgn", "Friend", friend)
+    app.library.build(lambda *a: None, "friend", app.cache)
+    _, h = call(srv, "GET", "/api/home")
+    assert h["player"] == "Me" and [o["name"] for o in h["others"]] == ["friend"]
+    status, s = call(srv, "POST", "/api/new", {"bot": "player:friend", "color": "white"})
+    assert status == 200, s
+    assert s["version"]["kind"] == "player" and s["version"]["label"] == "friend"
+    status, s = call(srv, "POST", "/api/move", {"uci": "e2e4"})
+    assert status == 200 and s["whisper"] is None
+    assert call(srv, "POST", "/api/new", {"bot": "player:Me", "color": "white"})[0] == 409
+    assert call(srv, "POST", "/api/new", {"bot": "player:nobody", "color": "white"})[0] == 409
+    _, h = call(srv, "GET", "/api/home")
+    assert h["player"] == "Me"
+
+
+def test_pairing_is_off_until_started_and_exposes_only_bots(server):
+    import http.client as hc
+
+    srv, app, _ = server
+    call(srv, "POST", "/api/import", {"source": "pgn", "pgn": synthetic_pgn_text()})
+    assert wait_job(srv)["status"] == "done"
+    assert call(srv, "GET", "/api/pairing")[1]["open"] is False
+    view = call(srv, "POST", "/api/pairing", {"open": True})[1]
+    assert view["open"] and len(view["code"]) == 6
+    port = app.pairing.server.server_address[1]
+
+    def lan(method, path, body=None, token=None):
+        conn = hc.HTTPConnection("127.0.0.1", port, timeout=10)
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        conn.request(method, path, None if body is None else json.dumps(body), headers)
+        r = conn.getresponse()
+        out = (r.status, json.loads(r.read()))
+        conn.close()
+        return out
+
+    assert lan("GET", "/pair/bots")[0] == 401  # nothing without the token
+    assert lan("POST", "/pair", {"code": "WRONG1"})[0] == 403
+    status, body = lan("POST", "/pair", {"code": view["code"].lower()})
+    assert status == 200
+    token = body["token"]
+    assert lan("POST", "/pair", {"code": view["code"]})[0] == 403  # a code works once
+    status, body = lan("GET", "/pair/bots", token=token)
+    assert status == 200 and body["bots"][0] == {
+        "name": "Me",
+        "kind": "you",
+        "rating": body["bots"][0]["rating"],
+        "games": 60,
+    }
+    status, twin = lan("GET", "/pair/bot/Me", token=token)
+    assert status == 200 and twin["format"] == "you-vs-you-twin/1"
+    for path in ("/api/home", "/api/settings", "/pair/bot/..%2Fx", "/api/twin.json"):
+        assert lan("GET", path, token=token)[0] == 404, path
+    assert lan("POST", "/api/forget", {"what": "everything", "confirm": "FORGET"}, token)[0] == 404
+    assert (
+        lan("POST", "/pair/build", {"source": "chesscom", "username": "someone"}, token)[0] == 409
+    )
+    call(srv, "POST", "/api/pairing", {"open": False})
+    assert app.pairing.server is None
+
+
+def test_pairing_closes_after_ten_wrong_codes(server):
+    _, app, _ = server
+    app.pairing.start(port=0)
+    for _ in range(10):
+        with pytest.raises(PermissionError):
+            app.pairing.redeem("AAAAAA")
+    good = app.pairing.code
+    assert good is None  # the code is gone; the right one no longer helps
+    app.pairing.stop()
+
+
+def test_faces_round_trip_and_are_bounded(server):
+    srv, _, home = server
+    assert call(srv, "GET", "/api/faces") == (200, {"faces": {}})
+    f = {"you": {"v": 1, "ink": "#191816", "ground": "#F3F0E9", "accent": "#E2412B", "parts": {}}}
+    assert call(srv, "POST", "/api/faces", {"faces": f}) == (200, {"faces": f})
+    assert call(srv, "GET", "/api/faces") == (200, {"faces": f})
+    assert json.loads((home / "faces.json").read_text()) == f
+    assert call(srv, "POST", "/api/faces", {"faces": "x"})[0] == 409
+    assert call(srv, "POST", "/api/faces", {"faces": {"x": "y" * 200_000}})[0] == 409
+    photo = "data:image/jpeg;base64,/9j/AA=="
+    f["you"]["photo"] = photo
+    assert call(srv, "POST", "/api/faces", {"faces": f}) == (200, {"faces": f})
+    assert call(srv, "GET", "/api/faces") == (200, {"faces": f})
+    assert (
+        call(srv, "POST", "/api/faces", {"faces": {"player:someone": {"photo": photo}}})[0] == 409
+    )
+    assert (
+        call(srv, "POST", "/api/faces", {"faces": {"you": {"photo": "https://host/p.jpg"}}})[0]
+        == 409
+    )
+    assert call(srv, "GET", "/api/faces") == (200, {"faces": f})
+
+
+def test_avatar_comes_only_from_chesscom_images():
+    import io
+
+    from pco.play.server import SessionError, fetch_avatar
+
+    class Resp(io.BytesIO):
+        def __init__(self, body, ctype):
+            super().__init__(body)
+            self.headers = {"Content-Type": ctype}
+
+    def opener_for(avatar, ctype="image/png", body=b"\x89PNG"):
+        seen = []
+
+        def opener(req, timeout):
+            seen.append(req.full_url)
+            if "api.chess.com" in req.full_url:
+                return Resp(json.dumps({"avatar": avatar}).encode(), "application/json")
+            return Resp(body, ctype)
+
+        return opener, seen
+
+    opener, seen = opener_for("https://images.chesscom.com/uploads/v1/user/1.png")
+    assert fetch_avatar("Some.One!", opener) == "data:image/png;base64,iVBORw=="
+    assert seen[0].endswith("/player/someone")
+    for bad in ("https://evil.example/x.png", "http://images.chesscom.com/x.png", None):
+        with pytest.raises(SessionError):
+            fetch_avatar("x", opener_for(bad)[0])
+    with pytest.raises(SessionError):
+        fetch_avatar("x", opener_for("https://images.chesscom.com/x", "text/html")[0])
+    big = opener_for("https://images.chesscom.com/x", "image/png", b"0" * (2 * 1024 * 1024 + 1))[0]
+    with pytest.raises(SessionError):
+        fetch_avatar("x", big)

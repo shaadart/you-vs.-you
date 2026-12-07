@@ -22,6 +22,7 @@ import secrets
 import statistics
 import threading
 import time
+import urllib.request
 from base64 import b64encode
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -30,15 +31,20 @@ from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import chess
 
 from pco.evaluation.predictors import position_key
+from pco.personal.opponent import PersonalOpponent
+from pco.play import legends
 from pco.play.jobs import JobBusy, JobRunner
 from pco.play.library import Library, LibraryError, default_workers
 from pco.play.opponent import OpponentError
+from pco.play.pairing import Pairing
 from pco.play.session import GameSession, SessionError
 from pco.play.twin import TwinService, numbered, position_id
 from pco.presets import PRESETS
@@ -49,10 +55,48 @@ SESSION_COOKIE = "pco_session"
 MAX_BODY = 64 * 1024 * 1024  # a PGN of a whole career fits comfortably
 FORGET_WORD = "FORGET"
 GLIMPSE_RATING = 1500  # "people" on the home page before you have a Twin
+MATCH_PHOTO = re.compile(r"data:image/jpeg;base64,/9j/[A-Za-z0-9+/]+={0,2}")
 
 
 def preset_name(config: dict[str, Any]) -> str | None:
     return next((n for n, p in PRESETS.items() if vars(p.analysis) == config), None)
+
+
+AVATAR_HOSTS = ("images.chesscom.com",)  # where Chess.com keeps profile pictures
+AVATAR_TYPES = ("image/jpeg", "image/png", "image/gif", "image/webp")
+AVATAR_BYTES = 2 * 1024 * 1024
+
+
+def fetch_avatar(username: str, opener) -> str:
+    """A Chess.com user's picture as a data URL; only from Chess.com's image host."""
+    from pco.importers.http import USER_AGENT
+    from pco.importers.sources import CHESSCOM_API
+
+    def get(url: str, limit: int):
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        try:
+            with opener(req, timeout=20) as resp:
+                ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+                data = resp.read(limit + 1)
+        except OSError as exc:
+            raise SessionError("Chess.com did not answer. Try again in a moment.") from exc
+        if len(data) > limit:
+            raise SessionError("that picture is too large")
+        return ctype, data
+
+    name = re.sub(r"[^A-Za-z0-9_-]", "", username).lower()
+    _, body = get(f"{CHESSCOM_API}/player/{name}", 256 * 1024)
+    try:
+        url = json.loads(body.decode("utf-8")).get("avatar")
+    except (ValueError, AttributeError):
+        url = None
+    parts = urlsplit(url) if isinstance(url, str) else None
+    if not parts or parts.scheme != "https" or parts.hostname not in AVATAR_HOSTS:
+        raise SessionError("there is no picture on that Chess.com account")
+    ctype, data = get(url, AVATAR_BYTES)
+    if ctype not in AVATAR_TYPES:
+        raise SessionError("that picture is not an image this app can read")
+    return f"data:{ctype};base64,{b64encode(data).decode('ascii')}"
 
 
 class PlayApp:
@@ -81,7 +125,9 @@ class PlayApp:
         self.inference = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pco-inference")
         self.jobs = JobRunner()
         self.twin = TwinService(None, None, list, prior, evaluator, cache)
+        self.pairing = Pairing(self)  # off until you start it
         self.session: GameSession | None = None
+        self.avatar_opener = urllib.request.urlopen  # tests replace it; nothing else goes out
         self.api_calls = 0  # page requests that carried the session (the window test reads it)
         self._glimpses: dict[int, chess.Board] = {}
         self._glimpse_id = 0
@@ -111,8 +157,57 @@ class PlayApp:
             raise SessionError("there is no game; start one")
         return self.session
 
+    def _other(self, bot: str) -> tuple[Any, dict[str, Any]]:
+        """(profile, version view) for "player:<name>" (someone you built) or a legend."""
+        if not bot.startswith("player:"):
+            return legends.profile(bot), legends.view(bot)
+        name = bot[len("player:") :]
+        if name == self.twin.player or name not in self.library.players():
+            raise ValueError(f"there is no one else named {name!r}")
+        profile = self.library.latest_profile(name)
+        if profile is None:
+            raise ValueError(f"{name} has no bot yet")
+        games = sum((profile.data.get("games") or {}).values()) or None
+        view = {
+            "id": bot,
+            "kind": "player",
+            "label": name,
+            "rating": profile.elo,
+            "games": games,
+            "basis": f"{name.upper()}'S BOT",
+            "period": None,
+            "signature": None,
+        }
+        return profile, view
+
+    def others(self) -> list[dict[str, Any]]:
+        """Everyone with a bot who is not you (Lichess players you built)."""
+        out = []
+        for name in self.library.players():
+            if name == self.twin.player:
+                continue
+            p = self.library.latest_profile(name)
+            if p is not None:
+                games = sum((p.data.get("games") or {}).values())
+                out.append(
+                    {
+                        "name": name,
+                        "rating": p.elo,
+                        "games": games,
+                        "meta": f"RATING {p.elo} · {games:,} GAMES",
+                        "signature": TwinService._signature(
+                            p.book.get(position_key(chess.Board()))
+                        ),
+                    }
+                )
+        return out
+
     def new_game(
-        self, version: str = "current", color: str = "white", temperature: float | None = None
+        self,
+        version: str = "current",
+        color: str = "white",
+        temperature: float | None = None,
+        bot: str | None = None,
     ) -> None:
         if color not in ("white", "black"):
             raise SessionError("color must be 'white' or 'black'")
@@ -124,8 +219,15 @@ class PlayApp:
         if temperature is not None and not 0 <= temperature <= 3:
             raise SessionError("temperature must be between 0 and 3")
         try:
-            opponent = self.twin.opponent(version, temperature, self.rng)
-            view = self.twin.version(version)
+            if bot:  # a legend's bot, or someone else's: their profile, the same model
+                profile, view = self._other(bot)
+                t = self.twin
+                opponent = PersonalOpponent(
+                    profile, t.prior, t.evaluator, self.cache, temperature, self.rng
+                )
+            else:
+                opponent = self.twin.opponent(version, temperature, self.rng)
+                view = self.twin.version(version)
         except (ValueError, OpponentError) as exc:
             raise SessionError(str(exc)) from exc
         human = chess.WHITE if color == "white" else chess.BLACK
@@ -148,8 +250,9 @@ class PlayApp:
                 self.cache.commit()  # never hold the cache's write lock between moves
                 ply = len(before.move_stack)
                 self.analyses[ply] = (logprobs, engine)
-                w = self.twin.whisper(before, uci, logprobs, self.version["id"], self.memory)
-                self.whisper = w and {**w, "ply": ply}
+                if self.version.get("kind") not in ("legend", "player"):  # yours only
+                    w = self.twin.whisper(before, uci, logprobs, self.version["id"], self.memory)
+                    self.whisper = w and {**w, "ply": ply}
         self._after_move()
 
     def opponent_move(self) -> None:
@@ -237,6 +340,9 @@ class PlayApp:
             "setup": self.setup_view(),
             "update": self.update,
             "game": None,
+            "legends": legends.available(),
+            "others": self.others(),
+            "legend_facts": {s: legends.facts(s) for s in legends.available()},
         }
         if self.twin.player:
             out.update(self.twin.summary())
@@ -246,6 +352,71 @@ class PlayApp:
             if s is not None and s.over is None:
                 out["game"] = {"version": self.version["label"], "plies": len(s.board.move_stack)}
         return out
+
+    # ------------------------------------------------------------- lessons
+    # Guess-the-move progress (streak, answers per legend) and the bots' faces. The page
+    # cleans both (lesson.js, face.js); here they are only bounded and kept as JSON beside
+    # the library.
+    def _read_json(self, name: str) -> dict[str, Any] | None:
+        try:
+            data = json.loads((self.library.settings.home / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def _write_json(self, name: str, value: Any, what: str, limit: int) -> dict[str, Any]:
+        if not isinstance(value, dict):
+            raise ValueError(f"{what} must be an object")
+        text = json.dumps(value)
+        if len(text) > limit:
+            raise ValueError(f"{what} is too large")
+        path = self.library.settings.home / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = None
+        try:
+            with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as f:
+                tmp = Path(f.name)
+                f.write(text)
+            tmp.replace(path)  # atomic and private even if the library directory is shared
+        finally:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
+        return value
+
+    def progress(self) -> dict[str, Any] | None:
+        return self._read_json("progress.json")
+
+    def save_progress(self, progress: Any) -> dict[str, Any]:
+        return self._write_json("progress.json", progress, "progress", 256 * 1024)
+
+    def faces(self) -> dict[str, Any]:
+        return self._read_json("faces.json") or {}
+
+    def save_faces(self, faces: Any) -> dict[str, Any]:
+        if isinstance(faces, dict):
+            for key, face in faces.items():
+                if not isinstance(face, dict) or "photo" not in face:
+                    continue
+                photo = face["photo"]
+                if (
+                    key != "you"
+                    or not isinstance(photo, str)
+                    or len(photo) > 24_000
+                    or not MATCH_PHOTO.fullmatch(photo)
+                ):
+                    raise ValueError("only your small JPEG match photo can be kept")
+        return self._write_json("faces.json", faces, "faces", 128 * 1024)
+
+    def avatar(self) -> dict[str, Any]:
+        """Your Chess.com picture, as a data URL the page can draw into a face."""
+        users = [
+            a["username"]
+            for a in self.library.accounts(self.twin.player)
+            if a["platform"] == "chesscom"
+        ]
+        if not users:
+            raise SessionError("there is no Chess.com account here")
+        return {"avatar": fetch_avatar(users[0], self.avatar_opener)}
 
     def portrait(self) -> dict[str, Any]:
         twin = self.twin
@@ -393,19 +564,39 @@ class PlayApp:
         return self.jobs.start("setup", lambda job, say: self.engines.download(say)), False
 
     def start_import(
-        self, source: str, username: str | None = None, pgn: str | None = None, build: bool = True
+        self,
+        source: str,
+        username: str | None = None,
+        pgn: str | None = None,
+        build: bool = True,
+        as_player: str | None = None,
     ):
-        """Returns (job, joined). Work already under way is joined, never duplicated."""
+        """Returns (job, joined). Work already under way is joined, never duplicated.
+
+        `as_player` names a new player for someone else's games (a Lichess player's bot),
+        so they never join yours."""
         running = self.jobs.running()
         if running is not None:
             return running, True
         if build:
             self._need_assets()
         player = self.twin.player
+        if as_player is not None:
+            as_player = as_player.strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]{2,30}", as_player):
+                raise SessionError("that is not a Lichess username")
+            if source != "lichess":
+                raise SessionError("only Lichess players can be added as someone else")
+            player = as_player
 
         def work(job, say):
             result = self.library.import_games(say, player, source, username, pgn)
             job.result.update(result)  # "4,862 games found." while the build runs
+            if as_player is not None:  # their bot is built; you stay you
+                result["someone"] = as_player
+                if build and (result["new"] > 0 or self.library.latest_profile(as_player) is None):
+                    result["built"] = self._build(job, say, as_player).created_at
+                return result
             self.select(result["player"])
             if build and (result["new"] > 0 or not self.twin.has_twin):
                 profile = self._build(job, say, result["player"])
@@ -525,6 +716,7 @@ class PlayApp:
         self.select(self.library.pick_player(name))
 
     def close(self) -> None:
+        self.pairing.stop()
         self.inference.shutdown()
         if self.engines is not None:
             self.engines.close()
@@ -567,6 +759,45 @@ def content_security_policy(page: bytes) -> str:
 
 # Only bundled font files are served; the pattern rules out traversal by construction.
 _STATIC = re.compile(r"^/static/fonts/([a-z0-9-]+\.woff2)$")
+
+
+# The shared app (static/app/): named files only, matched by pattern, so no traversal.
+_APP = re.compile(
+    r"^/app/(?:([a-z0-9-]+\.(js|css))|legends/([a-z]+\.bank\.json)|fonts/([a-z0-9-]+\.woff2))$"
+)
+_APP_TYPES = {
+    "js": "text/javascript",
+    "css": "text/css",
+    "json": "application/json",
+    "woff2": "font/woff2",
+}
+APP_CSP = (
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+
+
+def _app_file(path: str) -> tuple[bytes, str] | None:
+    """(bytes, content type) for a file of the shared app, or None."""
+    if path in ("/app", "/app/"):
+        return files("pco.play").joinpath(
+            "static/app/index.html"
+        ).read_bytes(), "text/html; charset=utf-8"
+    m = _APP.match(path)
+    if m is None:
+        return None
+    code, ext, bank, font = m.groups()
+    base = files("pco.play").joinpath("static")
+    resource = (
+        base.joinpath("app").joinpath(code)
+        if code
+        else base.joinpath("app/legends").joinpath(bank)
+        if bank
+        else base.joinpath("fonts").joinpath(font)
+    )
+    kind = ext or ("json" if bank else "woff2")
+    return (resource.read_bytes(), _APP_TYPES[kind]) if resource.is_file() else None
 
 
 def _static(path: str) -> bytes | None:
@@ -615,7 +846,7 @@ def make_handler(
                 return False
             if session is not None and not self._has_session():
                 log.info("refused %s %s: no session", self.command, self.path.split("?")[0])
-                if self.command == "GET" and self.path.split("?")[0] == "/":
+                if self.command == "GET" and self.path.split("?")[0] in ("/", "/app", "/app/"):
                     self._send(HTTPStatus.FORBIDDEN, _LOCKED_PAGE, "text/html; charset=utf-8")
                 else:
                     self._json(HTTPStatus.FORBIDDEN, {"error": "open the app from its window"})
@@ -684,9 +915,12 @@ def make_handler(
                 "/api/settings": app.settings_view,
                 "/api/job": lambda: {"job": app.jobs.view()},
                 "/api/glimpse": app.glimpse,
+                "/api/pairing": app.pairing.view,
                 "/api/setup": app.setup_view,
             }
-            if self.path == "/":
+            if self.path == "/":  # the shared app (static/app); the old page stays at /classic
+                self._send(HTTPStatus.FOUND, b"", "text/plain", {"Location": "/app/"})
+            elif self.path == "/classic":
                 self._send(
                     HTTPStatus.OK,
                     _page(),
@@ -720,6 +954,18 @@ def make_handler(
                     "application/x-chess-pgn",
                     {"Content-Disposition": 'attachment; filename="pco-game.pgn"'},
                 )
+            elif self.path == "/api/progress":
+                self._respond(lambda: {"progress": app.progress()})
+            elif self.path == "/api/faces":
+                self._respond(lambda: {"faces": app.faces()})
+            elif self.path == "/api/avatar":
+                self._respond(app.avatar)
+            elif (shared := _app_file(self.path)) is not None:
+                body, ctype = shared
+                extra = {"X-Content-Type-Options": "nosniff"}
+                if ctype.startswith("text/html"):
+                    extra["Content-Security-Policy"] = APP_CSP
+                self._send(HTTPStatus.OK, body, ctype, extra)
             elif (font := _static(self.path)) is not None:
                 self._send(
                     HTTPStatus.OK,
@@ -760,6 +1006,7 @@ def make_handler(
                     str(body.get("version", "current")),
                     str(body.get("color", "white")),
                     temperature(),
+                    str(body["bot"]) if body.get("bot") else None,
                 ),
                 "/api/move": lambda: app.human_move(str(body.get("uci", ""))),
                 "/api/opponent": app.opponent_move,
@@ -773,9 +1020,15 @@ def make_handler(
                         body.get("username"),
                         body.get("pgn"),
                         bool(body.get("build", True)),
+                        body.get("as_player"),
                     )
                 ),
                 "/api/build": lambda: job_view(app.start_build()),
+                "/api/pairing": lambda: (
+                    app.pairing.start() if body.get("open") else app.pairing.stop()
+                ),
+                "/api/progress": lambda: {"progress": app.save_progress(body.get("progress"))},
+                "/api/faces": lambda: {"faces": app.save_faces(body.get("faces"))},
                 "/api/setup": lambda: job_view(app.start_setup()),
                 "/api/open-update": app.open_update,
                 "/api/glimpse": lambda: app.glimpse_answer(

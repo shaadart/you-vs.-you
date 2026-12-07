@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>You vs. You</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cstyle%3E.p%7Bfill:%23191917%7D.r%7Bfill:%232d55d4%7D@media(prefers-color-scheme:dark)%7B.p%7Bfill:%23ecebe4%7D.r%7Bfill:%238da6ff%7D%7D%3C/style%3E%3Cpath class='p' d='M60 12C54.2 12 50.5 16.2 50.5 21.5C50.5 25.8 53.2 29.6 55.5 31.4L55 33L40 33L39 34.2L40.2 36.2C45.5 37.8 49.5 39 51 40.5C50.2 56 45.5 73 37 87L34 87L34 96L30 96L30 108L90 108L90 96L86 96L86 87L81 87L81 78L78 78L78 69L75 69L75 60L72 60L72 48L69 48L69 39L81 39L81 33L66 33L66 30L69 30L69 27L72 27L72 18L69 18L69 15L66 15L66 12Z'/%3E%3Cpath class='r' d='M66 15h3v3h-3zM69 18h3v9h-3zM66 27h3v3h-3zM78 33h3v6h-3zM69 39h12v3H69zM69 48h3v12h-3zM72 60h3v9h-3zM75 69h3v9h-3zM78 78h3v9h-3zM83 87h3v9h-3zM87 96h3v12h-3z'/%3E%3C/svg%3E">
+<script src="boot.js"></script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="p-wK" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path stroke-linejoin="miter" d="M22.5 11.63V6M20 8h5"/><path fill="#fff" stroke-linecap="butt" stroke-linejoin="miter" d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path fill="#fff" d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10z"/><path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0"/></g></symbol>
+<symbol id="p-wQ" viewBox="0 0 45 45"><g fill="#fff" fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M8 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0m16.5-4.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M41 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M16 8.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M33 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/><path stroke-linecap="butt" d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14z"/><path stroke-linecap="butt" d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path fill="none" d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0"/></g></symbol>
+<symbol id="p-wR" viewBox="0 0 45 45"><g fill="#fff" fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path stroke-linecap="butt" d="M9 39h27v-3H9zm3-3v-4h21v4zm-1-22V9h4v2h5V9h5v2h5V9h4v5"/><path d="m34 14-3 3H14l-3-3"/><path stroke-linecap="butt" stroke-linejoin="miter" d="M31 17v12.5H14V17"/><path d="m31 29.5 1.5 2.5h-20l1.5-2.5"/><path fill="none" stroke-linejoin="miter" d="M11 14h23"/></g></symbol>
+<symbol id="p-wB" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><g fill="#fff" stroke-linecap="butt"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.94 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><path d="M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z"/></g><path stroke-linejoin="miter" d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5"/></g></symbol>
+<symbol id="p-wN" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path fill="#fff" d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/><path fill="#fff" d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3"/><path fill="#000" d="M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0m5.433-9.75a.5 1.5 30 1 1-.866-.5.5 1.5 30 1 1 .866.5"/></g></symbol>
+<symbol id="p-wP" viewBox="0 0 45 45"><path fill="#fff" stroke="#000" stroke-linecap="round" stroke-width="1.5" d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z"/></symbol>
+<symbol id="p-bK" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path stroke-linejoin="miter" d="M22.5 11.6V6"/><path fill="#000" stroke-linecap="butt" stroke-linejoin="miter" d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path fill="#000" d="M11.5 37a22.3 22.3 0 0 0 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10z"/><path stroke-linejoin="miter" d="M20 8h5"/><path stroke="#ececec" d="M32 29.5s8.5-4 6-9.7C34.1 14 25 18 22.5 24.6v2.1-2.1C20 18 9.9 14 7 19.9c-2.5 5.6 4.8 9 4.8 9"/><path stroke="#ececec" d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0"/></g></symbol>
+<symbol id="p-bQ" viewBox="0 0 45 45"><g fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><g stroke="none"><circle cx="6" cy="12" r="2.75"/><circle cx="14" cy="9" r="2.75"/><circle cx="22.5" cy="8" r="2.75"/><circle cx="31" cy="9" r="2.75"/><circle cx="39" cy="12" r="2.75"/></g><path stroke-linecap="butt" d="M9 26c8.5-1.5 21-1.5 27 0l2.5-12.5L31 25l-.3-14.1-5.2 13.6-3-14.5-3 14.5-5.2-13.6L14 25 6.5 13.5z"/><path stroke-linecap="butt" d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path fill="none" stroke-linecap="butt" d="M11 38.5a35 35 1 0 0 23 0"/><path fill="none" stroke="#ececec" d="M11 29a35 35 1 0 1 23 0m-21.5 2.5h20m-21 3a35 35 1 0 0 22 0m-23 3a35 35 1 0 0 24 0"/></g></symbol>
+<symbol id="p-bR" viewBox="0 0 45 45"><g fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path stroke-linecap="butt" d="M9 39h27v-3H9zm3.5-7 1.5-2.5h17l1.5 2.5zm-.5 4v-4h21v4z"/><path stroke-linecap="butt" stroke-linejoin="miter" d="M14 29.5v-13h17v13z"/><path stroke-linecap="butt" d="M14 16.5 11 14h23l-3 2.5zM11 14V9h4v2h5V9h5v2h5V9h4v5z"/><path fill="none" stroke="#ececec" stroke-linejoin="miter" stroke-width="1" d="M12 35.5h21m-20-4h19m-18-2h17m-17-13h17M11 14h23"/></g></symbol>
+<symbol id="p-bB" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><g fill="#000" stroke-linecap="butt"><path d="M9 36c3.4-1 10.1.4 13.5-2 3.4 2.4 10.1 1 13.5 2 0 0 1.6.5 3 2-.7 1-1.6 1-3 .5-3.4-1-10.1.5-13.5-1-3.4 1.5-10.1 0-13.5 1-1.4.5-2.3.5-3-.5 1.4-2 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><path d="M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z"/></g><path stroke="#ececec" stroke-linejoin="miter" d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5"/></g></symbol>
+<symbol id="p-bN" viewBox="0 0 45 45"><g fill="none" fill-rule="evenodd" stroke="#000" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path fill="#000" d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/><path fill="#000" d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.04-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-1-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-2 2.5-3c1 0 1 3 1 3"/><path fill="#ececec" stroke="#ececec" d="M9.5 25.5a.5.5 0 1 1-1 0 .5.5 0 1 1 1 0m5.43-9.75a.5 1.5 30 1 1-.86-.5.5 1.5 30 1 1 .86.5"/><path fill="#ececec" stroke="none" d="m24.55 10.4-.45 1.45.5.15c3.15 1 5.65 2.49 7.9 6.75S35.75 29.06 35.25 39l-.05.5h2.25l.05-.5c.5-10.06-.88-16.85-3.25-21.34s-5.79-6.64-9.19-7.16z"/></g></symbol>
+<symbol id="p-bP" viewBox="0 0 45 45"><path stroke="#000" stroke-linecap="round" stroke-width="1.5" d="M22.5 9a4 4 0 0 0-3.22 6.38 6.48 6.48 0 0 0-.87 10.65c-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47a6.46 6.46 0 0 0-.87-10.65A4.01 4.01 0 0 0 22.5 9z"/></symbol>
+<radialGradient id="check-glow"><stop offset="0" stop-color="#E5533B" stop-opacity=".85"/><stop offset=".55" stop-color="#E5533B" stop-opacity=".35"/><stop offset="1" stop-color="#E5533B" stop-opacity="0"/></radialGradient>
+</defs></svg>
+
+<header class="top">
+  <a class="brand" href="#/" aria-label="You vs. You, today"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><path class="pawn" d="M60 12C54.2 12 50.5 16.2 50.5 21.5C50.5 25.8 53.2 29.6 55.5 31.4L55 33L40 33L39 34.2L40.2 36.2C45.5 37.8 49.5 39 51 40.5C50.2 56 45.5 73 37 87L34 87L34 96L30 96L30 108L90 108L90 96L86 96L86 87L81 87L81 78L78 78L78 69L75 69L75 60L72 60L72 48L69 48L69 39L81 39L81 33L66 33L66 30L69 30L69 27L72 27L72 18L69 18L69 15L66 15L66 12Z"/><path class="relief" d="M66 15h3v3h-3zM69 18h3v9h-3zM66 27h3v3h-3zM78 33h3v6h-3zM69 39h12v3H69zM69 48h3v12h-3zM72 60h3v9h-3zM75 69h3v9h-3zM78 78h3v9h-3zM83 87h3v9h-3zM87 96h3v12h-3z"/></svg><span class="word">you vs. <span class="twin-you">you</span></span></a>
+  <a id="job-pill" class="pill" href="#/build" hidden><span class="pulse" aria-hidden="true"></span><span id="job-pill-text"></span></a>
+  <p id="streak" class="streak" hidden><i aria-hidden="true"></i><span id="streak-text"></span></p>
+  <nav class="nav" aria-label="Destinations">
+    <a href="#/" data-nav="today">Today</a>
+    <a href="#/bots" data-nav="bots">Bots</a>
+    <a href="#/new" data-nav="new" class="plus" aria-label="Build a bot"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 1h2v4h4v2H7v4H5V7H1V5h4z"/></svg></a>
+    <a href="#/you" data-nav="you">You</a>
+  </nav>
+</header>
+
+<main>
+  <!-- WELCOME: a first open. One line, the mirror, two ways in. -->
+  <section id="s-welcome" class="screen welcome" hidden>
+    <p class="mirror" aria-hidden="true"><span class="you-human">you</span><span class="you-pixel">YOU</span></p>
+    <h1 class="headline">Play against yourself.</h1>
+    <p class="lede">Bring your games. Your Twin learns the moves you make, then plays them back at you.</p>
+    <div class="actions"><button id="welcome-go" class="cta">Bring your games</button><button id="welcome-try" class="quiet">Try a lesson first</button></div>
+    <p class="machine welcome-fact">CHESS.COM OR LICHESS · NO SIGN-UP · ONLY PUBLIC GAMES ARE READ</p>
+  </section>
+
+  <!-- START: where you play. The Twin builds while you play someone else. -->
+  <section id="s-start" class="screen column start" hidden>
+    <h1 class="headline">Where do you play?</h1>
+    <div id="start-site" class="sources" role="group" aria-label="Where you play">
+      <button data-site="chesscom" aria-pressed="true">Chess.com</button><button data-site="lichess" aria-pressed="false">Lichess</button>
+    </div>
+    <form id="start-form" class="field">
+      <input id="start-user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Your username" aria-label="Your username">
+      <button class="cta" type="submit">Find my games</button>
+    </form>
+    <label class="check start-mine"><input id="start-mine" type="checkbox"> <span>This is my account</span></label>
+    <p id="start-note" class="machine start-note"></p>
+    <p id="start-notice" class="notice" hidden></p>
+    <p class="start-skip"><a class="quiet" href="#/today/lesson">Not now</a></p>
+  </section>
+
+  <!-- HOME: your Twin. Everything else is one row. -->
+  <section id="s-home" class="screen home-twin" hidden>
+    <div class="home-text">
+      <h1 class="mirror" aria-label="You and your Twin"><span class="you-human" aria-hidden="true">you</span><span class="you-pixel" id="home-pixel" aria-hidden="true">YOU</span></h1>
+      <p id="home-facts" class="machine home-facts"></p>
+      <p id="home-wait" class="status-line" aria-live="polite" hidden></p>
+      <div class="actions"><button id="home-play" class="cta">Play your Twin</button></div>
+      <div class="home-rows">
+        <a id="home-build" class="row-link" href="#/build" hidden><span class="pulse" aria-hidden="true"></span><span class="rl-main">See how it's going</span></a>
+        <button id="home-lesson" class="row-link"><span class="mark you" aria-hidden="true"></span><span class="rl-main">Today's lesson</span><span id="home-lesson-meta" class="rl-meta"></span></button>
+      </div>
+    </div>
+    <figure id="home-figure" class="lesson-board home-board" hidden>
+      <figcaption id="home-prompt" class="prompt"></figcaption>
+      <div class="board-wrap"><svg id="home-board" class="board" viewBox="0 0 800 800" role="img"></svg></div>
+      <p id="home-sig" class="machine lesson-game"></p>
+    </figure>
+  </section>
+
+  <!-- TODAY: guess the legend's move -->
+  <section id="s-today" class="screen today" hidden>
+    <div class="today-text">
+      <p id="today-date" class="label"></p>
+      <h1 id="today-head" class="headline"></h1>
+      <p id="today-lede" class="lede"></p>
+      <div id="lesson-who" class="who-pick" role="group" aria-label="Whose moves"></div>
+      <ol id="lesson-dots" class="lesson-dots" aria-label="This lesson"></ol>
+      <div id="lesson-done" class="lesson-done" hidden>
+        <p id="done-score" class="score"></p>
+        <p id="done-like" class="display-s"></p>
+        <p id="done-machine" class="machine"></p>
+      </div>
+      <div id="lesson-sheet" class="sheet">
+      <div id="lesson-answer" class="answer" aria-live="polite">
+        <p id="answer-human" class="answer-human"></p>
+        <p id="answer-sub" class="answer-sub"></p>
+        <p id="answer-machine" class="machine"></p>
+      </div>
+      <div class="actions" id="today-actions">
+        <button id="lesson-next" class="cta" hidden>Next</button>
+        <button id="lesson-play" class="cta" hidden></button>
+        <button id="lesson-again" class="quiet" hidden>Another lesson</button>
+        <button id="lesson-see" class="quiet" hidden>See what happened</button>
+      </div>
+      </div>
+      <div id="today-more" class="today-more">
+        <button id="today-resume" class="row-link" hidden><span class="mark you" aria-hidden="true"></span><span class="rl-main">Return to your game</span><span id="today-resume-meta" class="rl-meta"></span></button>
+        <button id="today-twin" class="row-link" hidden><span class="mark twin" aria-hidden="true"></span><span class="rl-main">Play your Twin</span><span id="today-twin-meta" class="rl-meta"></span></button>
+        <a id="today-build" class="row-link" href="#/start" hidden><span class="plus-mark" aria-hidden="true">+</span><span class="rl-main">Bring your games</span><span class="rl-meta">CHESS.COM · LICHESS</span></a>
+      </div>
+      <p id="home-update" class="status-line" hidden></p>
+    </div>
+    <figure class="lesson-board">
+      <figcaption id="lesson-prompt" class="prompt"></figcaption>
+      <div class="board-wrap"><svg id="lesson-board" class="board" viewBox="0 0 800 800" role="img" aria-label="A position to answer"></svg><div id="lesson-promo" class="promo" hidden></div></div>
+      <p id="lesson-game" class="machine lesson-game"></p>
+      <label class="cmd lesson-cmd"><span class="prompt" aria-hidden="true">›</span>
+        <input id="lesson-cmd" placeholder="type a move" autocomplete="off" spellcheck="false" aria-label="Type your answer, Enter to play">
+        <span id="lesson-cmd-hint" class="hint" aria-live="polite"></span></label>
+    </figure>
+  </section>
+
+  <!-- BOTS: yours, shared with you, legends -->
+  <section id="s-bots" class="screen column wide" hidden>
+    <h1 class="headline">Who do you want to play?</h1>
+    <p class="label section-label">Yours</p>
+    <ul id="bots-yours" class="bot-list"></ul>
+    <p class="label section-label">Shared with you</p>
+    <ul id="bots-shared" class="bot-list"></ul>
+    <div id="shared-empty" class="shared-empty">
+      <p class="where-note">When someone sends you their bot, it lands here and stays up to date as they rebuild it.</p>
+      <p class="machine">SHARING ARRIVES WITH SIGN-IN</p>
+    </div>
+    <label class="row-link file-link" id="bots-open-label"><span class="plus-mark" aria-hidden="true">↥</span><span class="rl-main">Open a bot file</span><span class="rl-meta">.JSON FROM YOU VS. YOU</span><input id="bots-open" type="file" accept=".json,application/json"></label>
+    <p id="bots-notice" class="notice" hidden></p>
+    <p class="label section-label">Legends</p>
+    <ul id="bots-legends" class="bot-list"></ul>
+  </section>
+
+  <!-- MEET: one bot, before a game -->
+  <section id="s-meet" class="screen column" hidden>
+    <div id="ritual" class="ritual">
+      <div id="meet-one" class="you">YOU</div>
+      <div class="down" aria-hidden="true">↓</div>
+      <span id="meet-face" class="meet-face" hidden></span>
+      <div id="meet-two" class="you second">YOU</div>
+      <p id="meet-bio" class="bio" hidden></p>
+      <div class="down" aria-hidden="true">↓</div>
+      <button id="meet-play" class="cta">Play</button>
+      <div id="versions" class="versions" role="group" aria-label="Which version"></div>
+      <p id="meet-basis" class="machine basis"></p>
+      <div id="sides" class="sides" role="group" aria-label="Your side">
+        <button data-side="white">White</button><button data-side="black">Black</button><button data-side="either">Either</button>
+      </div>
+      <p id="meet-notice" class="notice" hidden></p>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section id="s-game" class="screen game" hidden>
+    <div class="board-col">
+      <div class="strip">
+        <button id="game-back" class="back" aria-label="Leave the board"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.5 3.5 6 8 10.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+        <span id="opp-mark" class="seat-avatar twin" aria-hidden="true"></span>
+        <div class="who"><span class="name" id="opp-name">Your Twin</span><span class="meta" id="twin-meta"></span></div>
+        <span class="live" id="twin-live"></span>
+      </div>
+      <div class="board-wrap">
+        <svg id="board" class="board" viewBox="0 0 800 800" role="img" aria-label="Chess board"></svg>
+        <div id="promo" class="promo" hidden></div>
+      </div>
+      <div class="strip">
+        <span id="you-mark" class="seat-avatar you" aria-hidden="true"></span>
+        <div class="who"><span class="name">You</span></div>
+        <label class="cmd"><span class="prompt" aria-hidden="true">›</span>
+          <input id="cmd" placeholder="type a move" autocomplete="off" spellcheck="false" aria-label="Type a move, Enter to play">
+          <span id="cmd-hint" class="hint" aria-live="polite"></span></label>
+      </div>
+    </div>
+    <aside class="aside" aria-label="The game">
+      <p id="status" class="status" aria-live="polite"></p>
+      <p id="clock" class="clock"></p>
+      <p id="notice" class="notice" role="alert" hidden></p>
+      <button id="retry" class="quiet" hidden>Try again</button>
+      <div id="whisper" class="whisper off" aria-live="polite"><p id="whisper-text" class="human"></p><p id="whisper-machine" class="machine"></p></div>
+      <div class="tools">
+        <ol id="moves" class="moves" hidden></ol>
+        <div class="actions">
+          <button id="toggle-moves" class="quiet" aria-expanded="false">Moves</button>
+          <button id="move-prev" class="quiet" aria-label="Previous move">←</button>
+          <button id="move-next" class="quiet" aria-label="Next move">→</button>
+          <button id="resign" class="quiet">Resign</button>
+          <button id="flip" class="quiet" title="Flip the board (F)">Flip</button>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- THE REFLECTION -->
+  <section id="s-reflection" class="screen column" hidden>
+    <p id="ref-wait" class="human dots">Looking back</p>
+    <div id="ref-body" hidden>
+      <h1 id="ref-title" class="headline big reveal"></h1>
+      <p id="ref-sub" class="lede reveal"></p>
+      <div class="stack" style="margin-top:56px">
+        <div id="ref-match-block" class="reveal"><p id="ref-match" class="display-s"></p><p id="ref-match-machine" class="machine" style="margin-top:8px"></p></div>
+        <div id="ref-parted-block" class="reveal"><p id="ref-parted" class="human"></p><p id="ref-parted-machine" class="machine" style="margin-top:6px"></p></div>
+        <div class="actions reveal" id="ref-actions">
+          <button id="ref-difference" class="cta">See the difference</button>
+          <button id="ref-replay" class="quiet">Replay</button>
+          <button id="ref-another" class="quiet">Play again</button>
+          <button id="ref-done" class="quiet">Done</button>
+        </div>
+      </div>
+    </div>
+    <p id="ref-notice" class="notice" hidden></p>
+  </section>
+
+  <!-- SEE THE DIFFERENCE / REPLAY -->
+  <section id="s-review" class="screen review" hidden>
+    <div class="board-col">
+      <div class="board-wrap"><svg id="review-board" class="board" viewBox="0 0 800 800" role="img" aria-label="A position from your game"></svg></div>
+    </div>
+    <div id="diff" class="diff" hidden>
+      <p class="you-line"><span class="mark you" aria-hidden="true"></span><span id="diff-you"></span></p>
+      <p class="twin-line"><span class="mark twin" aria-hidden="true"></span><span id="diff-twin"></span></p>
+      <p id="diff-verdict" class="human verdict"></p>
+      <p id="diff-history" class="history"></p>
+      <p id="diff-machine" class="machine"></p>
+      <div class="pager">
+        <button id="diff-prev" class="quiet">← Previous</button>
+        <span id="diff-count" class="count"></span>
+        <button id="diff-next" class="quiet">Next →</button>
+      </div>
+      <div class="actions" style="margin-top:28px"><button class="quiet" data-back>Back</button></div>
+    </div>
+    <div id="replay" class="replay-side" hidden>
+      <p id="replay-status" class="status"></p>
+      <ol id="replay-moves" class="moves replay-moves"></ol>
+      <div class="pager">
+        <button id="replay-first" class="quiet" aria-label="First position">|←</button>
+        <button id="replay-prev" class="quiet" aria-label="Previous move">←</button>
+        <span id="replay-count" class="count"></span>
+        <button id="replay-next" class="quiet" aria-label="Next move">→</button>
+        <button id="replay-last" class="quiet" aria-label="Last position">→|</button>
+      </div>
+      <div class="actions" style="margin-top:28px"><button class="quiet" data-back>Back</button></div>
+    </div>
+  </section>
+
+  <!-- YOU: a portrait, your years, the way to settings -->
+  <section id="s-you" class="screen column portrait" hidden>
+    <a id="you-face" class="you-face" href="#/face/you" aria-label="Change your face"></a>
+    <div id="twin-body">
+      <h1 class="you-year"><span class="you-human">you</span><span class="you-pixel">YOU <span class="year" id="twin-year"></span></span></h1>
+      <p id="twin-counts" class="machine counts"></p>
+      <div id="home-years" class="years" hidden>
+        <p class="label">You, by year</p>
+        <div id="years" class="year-row" role="list"></div>
+      </div>
+      <ul id="observations" class="observations"></ul>
+      <p id="twin-thin" class="human" hidden>Rebuild your Twin to see more of yourself here.</p>
+      <div class="footnote">
+        <p id="twin-machine" class="machine"></p>
+        <p class="human" style="font-size:15px">A reconstruction from your moves. It imitates what you did, not who you are.</p>
+      </div>
+      <div class="actions" style="margin-top:36px"><button class="cta" id="you-play">Play yourself</button></div>
+    </div>
+    <div id="twin-none" hidden>
+      <h1 class="headline">Your Twin isn't here yet.</h1>
+      <p class="lede">Bring your games. Your Twin learns your moves and plays them back.</p>
+      <div class="actions" style="margin-top:36px"><button class="cta" data-go="start">Bring your games</button></div>
+    </div>
+    <ul class="you-links">
+      <li><a class="row-link" href="#/settings"><span class="rl-main">Settings</span><span class="rl-meta">SOURCES · APPEARANCE · DATA</span></a></li>
+    </ul>
+  </section>
+
+  <!-- FACE: a bot's 32 × 32 face, from parts, a photo or a pen -->
+  <section id="s-face" class="screen face-maker" hidden>
+    <div class="fm-head">
+      <h1 id="face-title" class="headline"></h1>
+      <p id="face-lede" class="lede"></p>
+    </div>
+    <div class="fm-stage">
+      <div id="face-big" class="fm-face" role="img"></div>
+      <p id="face-codes" class="machine fm-codes"></p>
+      <div class="actions fm-actions">
+        <button id="face-save" class="cta" type="button">Keep this face</button>
+        <button id="face-shuffle" class="quiet" type="button">Shuffle</button>
+        <button id="face-leave" class="quiet" type="button">Not now</button>
+      </div>
+      <p id="face-notice" class="notice" hidden></p>
+    </div>
+    <div class="fm-tools">
+      <div id="face-modes" class="sources fm-modes" role="group" aria-label="How to make it">
+        <button type="button" data-mode="parts" aria-pressed="true">Parts</button><button type="button" data-mode="photo" aria-pressed="false">From a photo</button><button type="button" data-mode="draw" aria-pressed="false">Draw</button>
+      </div>
+
+      <div data-face-panel="parts">
+        <div id="face-cats" class="fm-cats" role="group" aria-label="Part"></div>
+        <p id="face-drawn" class="where-note" hidden>This face is from a photo. Pick a part to build it from parts instead; your touches stay.</p>
+        <div id="face-options" class="fm-options"></div>
+      </div>
+
+      <div data-face-panel="photo" hidden>
+        <p id="face-photo-copy" class="where-note"></p>
+        <div class="fm-pick">
+          <label class="fm-file"><input id="face-file" type="file" accept="image/*"><span>Choose a picture</span></label>
+          <label id="face-take" class="fm-file"><input id="face-camera" type="file" accept="image/*" capture="user"><span>Take a selfie</span></label>
+          <button id="face-avatar" class="fm-file" type="button">My Chess.com picture</button>
+          <button id="face-remove-photo" class="quiet" type="button" hidden>Remove my match photo</button>
+        </div>
+        <div id="face-photo-tools" class="fm-photo" hidden>
+          <canvas id="face-source" class="fm-source" width="96" height="96" role="img" aria-label="Automatically framed photo"></canvas>
+          <div class="fm-sliders">
+            <label class="fm-slider"><span class="label">Zoom</span><input id="face-zoom" type="range" min="0.5" max="8" step="any"></label>
+            <button id="face-fit" class="quiet" type="button">Fit whole photo</button>
+            <label class="fm-slider"><span class="label">Tilt</span><input id="face-tilt" type="range" min="-45" max="45" step="1" value="0"></label>
+            <label class="fm-slider"><span class="label">Light</span><input id="face-light" type="range" min="-60" max="60" step="1"></label>
+            <label class="fm-slider"><span class="label">Contrast</span><input id="face-contrast" type="range" min="40" max="220" step="1"></label>
+            <label class="check fm-lift"><input id="face-lift" type="checkbox"> <span>Lift off the background</span></label>
+            <div id="face-style" class="fm-seg" role="group" aria-label="Screen">
+              <button type="button" data-style="portrait">Portrait</button><button type="button" data-style="shade">Shade</button><button type="button" data-style="dots">Dots</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div data-face-panel="draw" hidden>
+        <p class="where-note">Touch it up. Your touches stay on top when you change the photo, the screen or the parts. Keys: arrows move, space paints.</p>
+        <div class="fm-pens"><div id="face-pens" class="fm-seg" role="group" aria-label="Pen"></div><button id="face-undo" class="quiet" type="button">Undo</button><button id="face-clear" class="quiet" type="button">Clear touches</button></div>
+      </div>
+
+      <div class="fm-colours">
+        <div class="fm-row"><p class="label">Ink</p><div id="face-ink" class="fm-swatches" role="group" aria-label="Ink"></div></div>
+        <div class="fm-row"><p class="label">Ground</p><div id="face-ground" class="fm-swatches" role="group" aria-label="Ground"></div></div>
+        <div class="fm-row"><p class="label">Accent</p><div id="face-accent" class="fm-swatches" role="group" aria-label="Accent"></div></div>
+        <button id="face-swap" class="quiet fm-swap" type="button">Swap ink and ground</button>
+      </div>
+      <p id="face-fact" class="machine fm-fact"></p>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="s-settings" class="screen column settings" hidden>
+    <p class="label">Settings</p>
+    <section data-desktop>
+      <p class="label">Sources</p>
+      <div id="set-accounts"></div>
+      <div class="actions" style="margin-top:16px">
+        <button id="set-refresh" class="quiet">Look for new games</button>
+        <button class="quiet" data-go="new">Add a source</button>
+      </div>
+    </section>
+    <section data-desktop>
+      <p class="label">Your Twin</p>
+      <p id="set-twin" class="body"></p>
+      <p id="set-twin-machine" class="machine" style="margin-top:6px"></p>
+      <div class="actions" style="margin-top:12px"><button id="set-rebuild" class="quiet">Rebuild your Twin</button></div>
+      <p id="set-estimate" class="machine" style="margin-top:4px"></p>
+      <p id="set-job" class="body" hidden></p>
+    </section>
+    <section data-desktop>
+      <p class="label">Analysis depth</p>
+      <div class="seg" id="set-depth" role="group" aria-label="Analysis depth">
+        <button data-speed="auto">Auto</button><button data-speed="lite">Quick</button><button data-speed="standard">Balanced</button><button data-speed="deep">Thorough</button>
+      </div>
+      <p id="set-depth-machine" class="machine" style="margin-top:10px"></p>
+      <p class="note">Auto chooses a depth based on how many dated games you have. A different depth reads your training games again on the next build.</p>
+    </section>
+    <section data-desktop>
+      <p class="label">Hardware</p>
+      <div class="seg" id="set-workers" role="group" aria-label="Parallel analysis"></div>
+      <p id="set-workers-machine" class="machine" style="margin-top:10px"></p>
+    </section>
+    <section>
+      <p class="label">Appearance</p>
+      <div class="row"><span class="body">Theme</span><div class="seg" id="set-theme"><button data-v="system">System</button><button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="blue">Blue</button><button data-v="pink">Pink</button></div></div>
+      <div class="row"><span class="body">Board</span></div>
+      <div class="ribbon" id="set-board" role="radiogroup" aria-label="Board">
+        <button role="radio" data-board="paper" data-name="Paper" aria-label="Paper" title="Paper" style="--l:#E6E0D2;--d:#B3A994;--ln:#8C8576;--dn:#5F594E"></button>
+        <button role="radio" data-board="walnut" data-name="Walnut" aria-label="Walnut" title="Walnut" style="--l:#E9D5B5;--d:#B08A62;--ln:#9C8467;--dn:#6E5640"></button>
+        <button role="radio" data-board="wine" data-name="Wine" aria-label="Wine" title="Wine" style="--l:#CFCBC2;--d:#A33A44;--ln:#8C8881;--dn:#8E464C"></button>
+        <button role="radio" data-board="blush" data-name="Blush" aria-label="Blush" title="Blush" style="--l:#F6E4EC;--d:#E3A3C0;--ln:#9B8890;--dn:#7A5466"></button>
+        <button role="radio" data-board="terminal" data-name="Terminal" aria-label="Terminal" title="Terminal" style="--l:#DDE4F3;--d:#546AA6;--ln:#7F8AA6;--dn:#45589A"></button>
+        <button role="radio" data-board="slate" data-name="Slate" aria-label="Slate" title="Slate" style="--l:#DDE2E3;--d:#8E9DA3;--ln:#7E888B;--dn:#535D61"></button>
+        <button role="radio" data-board="moss" data-name="Moss" aria-label="Moss" title="Moss" style="--l:#E4E6D1;--d:#8E9A6E;--ln:#7F8669;--dn:#565E44"></button>
+        <button role="radio" data-board="ink" data-name="Ink" aria-label="Ink" title="Ink" style="--l:#ECEAE4;--d:#7A7770;--ln:#8E8B85;--dn:#5C5A55"></button>
+      </div>
+      <p id="set-board-name" class="machine board-name"></p>
+    </section>
+    <section>
+      <p class="label">During games</p>
+      <div class="row"><span class="body">Whispers</span><div class="seg" id="set-whispers"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+      <div class="row"><span class="body">Sound</span><div class="seg" id="set-sound"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+    </section>
+    <section>
+      <p class="label">Privacy</p>
+      <p class="body" id="set-privacy">Everything stays on your device. Chess.com and Lichess are contacted only when you add a source or look for new games, and only to read public games. The model and a move checker (Stockfish) come with the app; a source install fetches them once, from GitHub. The app can also ask GitHub whether a newer version exists; that sends nothing about you.</p>
+      <div class="row" data-desktop><span class="body">Check for new versions</span><div class="seg" id="set-updates"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+      <p id="set-home" class="machine" style="margin-top:10px"></p>
+    </section>
+    <section>
+      <p class="label">Data</p>
+      <dl class="facts" id="set-storage"></dl>
+      <div class="actions" style="margin-top:18px">
+        <button class="quiet danger" data-forget="twin">Forget your Twin</button>
+        <button class="quiet danger" data-forget="everything">Forget everything</button>
+      </div>
+      <div id="forget-confirm" class="confirm" hidden>
+        <span id="forget-what" class="body"></span>
+        <input id="forget-word" autocomplete="off" spellcheck="false" aria-label="Type FORGET to confirm">
+        <button id="forget-go" class="quiet danger" disabled>Forget</button>
+        <button id="forget-cancel" class="quiet">Keep</button>
+      </div>
+      <p id="set-notice" class="notice" hidden></p>
+    </section>
+    <section data-desktop>
+      <details>
+        <summary class="label">Advanced</summary>
+        <div class="row"><span class="body">Temperature</span><span id="set-temp-out" class="mono"></span></div>
+        <input id="set-temp" type="range" min="0.3" max="1.3" step="0.05" aria-label="Temperature">
+        <div class="actions"><button id="set-temp-reset" class="quiet">Use the fitted value</button></div>
+        <p class="note">Lower plays your likeliest moves; higher lets rarer ones through. The fitted value matched the quality of your own moves.</p>
+        <div id="set-players" class="row" style="margin-top:18px" hidden><span class="body">Player</span><div class="seg" id="set-player"></div></div>
+        <dl class="facts" id="set-model" style="margin-top:18px"></dl>
+        <div class="actions" style="margin-top:12px"><a class="quiet" href="/api/pgn">Last game as PGN</a> <a class="quiet" href="/api/twin.json">Your Twin, for the phone</a></div>
+      </details>
+    </section>
+  </section>
+
+  <!-- NEW: build a bot -->
+  <section id="s-new" class="screen column" hidden>
+    <h1 class="headline big" id="new-head">BRING A PLAYER.</h1>
+    <div id="sources" class="sources" role="group" aria-label="Whose games">
+      <button data-source="chesscom">Me, on Chess.com</button><button data-source="lichess">Anyone on Lichess</button><button data-source="pgn" data-desktop>A PGN file</button>
+    </div>
+    <form id="import-form" class="field" hidden>
+      <input id="import-user" type="text" autocomplete="off" spellcheck="false" aria-label="Username">
+      <label id="import-file-label" class="file" hidden>Choose a PGN file<input id="import-file" type="file" accept=".pgn,text/plain"></label>
+      <label id="import-self" class="check" hidden><input id="import-self-box" type="checkbox"> <span>This is my account</span></label>
+      <button id="import-go" class="cta" type="submit">Build</button>
+    </form>
+    <p id="import-note" class="machine" style="margin-top:14px"></p>
+    <p id="import-expect" class="first-note" hidden>You will see how long it takes as soon as the games are counted.</p>
+    <p id="import-notice" class="notice" hidden></p>
+    <section id="pair-phone" class="pair" data-phone>
+      <div id="pair-form">
+        <p class="where-name">Pair with your computer</p>
+        <p class="where-note">Bots are built on your computer and come to this phone. On the computer: You vs. You, then +, then Pair a phone. Both on the same Wi-Fi.</p>
+        <div class="pair-fields">
+          <input id="pair-address" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.0.5:8766" aria-label="The computer's address">
+          <input id="pair-code-in" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="6" placeholder="CODE" aria-label="The code on the computer">
+          <button id="pair-go" class="cta" type="button">Pair</button>
+        </div>
+      </div>
+      <div id="pair-done" hidden>
+        <p class="where-name">Paired <span id="pair-with" class="machine"></span></p>
+        <p class="where-note">Build a bot above, or take one the computer already has.</p>
+        <ul id="pair-bots" class="bot-list"></ul>
+        <button id="pair-forget" class="quiet" type="button">Unpair</button>
+      </div>
+      <p id="pair-notice" class="notice" hidden></p>
+    </section>
+    <div class="where">
+      <div class="where-row">
+        <p class="where-name">On your computer</p>
+        <p class="where-note">Free. About an hour for 2,000 games. Your games never leave it.</p>
+      </div>
+      <div class="where-row" data-desktop id="pair-desk">
+        <p class="where-name">Your phone</p>
+        <p class="where-note">Build bots here, play them on your phone, offline. Both on the same Wi-Fi.</p>
+        <div id="pair-open" hidden>
+          <p id="pair-code" class="pair-code" aria-live="polite"></p>
+          <p id="pair-addr" class="machine"></p>
+        </div>
+        <button id="pair-start" class="quiet" type="button">Pair a phone</button>
+      </div>
+      <div class="where-row soon">
+        <p class="where-name">In the cloud <span class="soon-tag">Coming soon</span></p>
+        <p class="where-note">Built in minutes, on our machines. Comes with Plus · <span id="plus-price">$5.99</span> a month.</p>
+        <button id="notify" class="quiet" aria-pressed="false">Tell me when it's ready</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- BUILD: no progress bar -->
+  <section id="s-build" class="screen column" hidden>
+    <h1 id="build-head" class="headline"></h1>
+    <p id="build-sub" class="lede"></p>
+    <p id="build-eta" class="eta" aria-live="polite"></p>
+    <p id="build-eta-machine" class="machine"></p>
+    <p id="build-first" class="first-note" hidden></p>
+    <ol id="stages" class="stages"></ol>
+    <div id="fragments" class="fragments"></div>
+    <p id="build-leave" class="leave" hidden>You can leave this page. It keeps going, and it will be here when you come back.</p>
+    <div id="build-done" class="actions" style="margin-top:36px" hidden><button class="cta" id="build-meet">Meet your Twin</button></div>
+    <div id="build-failed" hidden><p id="build-error" class="machine" style="color:var(--check)"></p>
+      <div class="actions" style="margin-top:20px"><button class="quiet" data-go="">Back</button></div></div>
+  </section>
+
+  <!-- SETUP: the first run fetches the model and the engine -->
+  <section id="s-setup" class="screen column" hidden>
+    <h1 id="setup-head" class="headline"></h1>
+    <p id="setup-sub" class="lede"></p>
+    <div id="setup-bar" class="setup-bar" hidden><i id="setup-fill"></i></div>
+    <p id="setup-detail" class="machine" aria-live="polite"></p>
+    <p id="setup-error" class="machine" style="color:var(--check)"></p>
+    <div class="actions" style="margin-top:32px"><button id="setup-go" class="cta"></button></div>
+  </section>
+</main>
+
+<nav class="tabbar" aria-label="Destinations">
+  <a href="#/" data-nav="today"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v11H2zm2 2v7h8V5z"/><path d="M5 1h2v3H5zm4 0h2v3H9z"/></svg><span>Today</span></a>
+  <a href="#/bots" data-nav="bots"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1h4v2H6zm-1 2h6v4H5zm-1 4h8v2H4zm1 2h6v3H5zm-2 3h10v3H3z"/></svg><span>Bots</span></a>
+  <a href="#/new" data-nav="new" class="plus" aria-label="Build a bot"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M5 1h2v4h4v2H7v4H5V7H1V5h4z"/></svg></a>
+  <a href="#/you" data-nav="you"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 1h4v2h1v4h-1v1H6V7H5V3h1zm-3 9h10v1h1v4H2v-4h1z"/></svg><span>You</span></a>
+</nav>
+
+<div id="shortcuts" class="shortcuts" hidden>
+  <p class="label">Keyboard</p>
+  <dl><dt>/</dt><dd>type a move</dd><dt>N</dt><dd>play again</dd><dt>F</dt><dd>flip the board</dd>
+      <dt>← →</dt><dd>earlier moves · replay</dd><dt>Esc</dt><dd>clear · close</dd><dt>?</dt><dd>this panel</dd></dl>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

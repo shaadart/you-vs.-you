@@ -1,0 +1,398 @@
+// The phone's answer to the app's requests (api.js): the same JSON the desktop server
+// sends, computed here. Bots play with the measured browser Twin (twin.js, equal to the
+// desktop Twin, EXPERIMENTS E11.3); the Twin you imported, the game in progress and your
+// lesson progress live in IndexedDB (localStorage loses a killed app's last writes on
+// Android WebView, measured on the Pixel 9a). Only loaded on the phone.
+import { Chess } from "./vendor/chess.js";
+import { Twin, UciEngine } from "./twin.js";
+import { validateTwin } from "./twinfile.js";
+import { LEGENDS, legend } from "./legends.js";
+import { portraitPhoto } from "./face.js";
+
+const MAX_TWIN_BYTES = 64 * 1024 * 1024;
+
+/* ------------------------------------------------------------------ storage */
+function idb(mode, fn) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("you-vs-you", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("kv");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("kv", mode);
+      const req = fn(tx.objectStore("kv"));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+const kv = {
+  get: (k) => idb("readonly", (s) => s.get(k)),
+  put: (k, v) => idb("readwrite", (s) => s.put(v, k)),
+  del: (k) => idb("readwrite", (s) => s.delete(k)),
+};
+
+/* ------------------------------------------------------------------ model and engine, on first use */
+let readyPromise = null;
+const started = performance.now();
+function ready() {
+  return (readyPromise ||= (async () => {
+    const ort = await import("./vendor/ort.wasm.min.mjs");
+    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.wasmPaths = new URL("./vendor/", location.href).href;
+    const worker = new Worker("vendor/stockfish-19-single.js");
+    const engine = new UciEngine((cmd) => worker.postMessage(cmd));
+    worker.onmessage = (e) => engine.feed(String(e.data));
+    const [session] = await Promise.all([
+      fetch("maia3-5m.onnx").then((r) => r.arrayBuffer()).then((b) => ort.InferenceSession.create(b)),
+      engine.start(),
+    ]);
+    const runPrior = async (tokens, selfElo, oppoElo) => {
+      const out = await session.run({
+        tokens: new ort.Tensor("float32", tokens, [1, 64, tokens.length / 64]),
+        self_elo: new ort.Tensor("int64", BigInt64Array.from([BigInt(selfElo)]), [1]),
+        oppo_elo: new ort.Tensor("int64", BigInt64Array.from([BigInt(oppoElo)]), [1]),
+      });
+      return out.logits.data;
+    };
+    console.log(`pco-ready ${((performance.now() - started) / 1000).toFixed(1)}s`);  // CI waits for this line (.github/workflows/mobile.yml)
+    return { engine, runPrior };
+  })());
+}
+
+/* ------------------------------------------------------------------ the paired computer */
+// Plain HTTP on the LAN, through the native HTTP layer (a WebView fetch from the app's
+// https origin to http://192.168… is blocked as mixed content).
+async function remote(method, path, body) {
+  const pair = await kv.get("pair");
+  if (!pair) throw new Error("pair with your computer first");
+  const url = `http://${pair.address}${path}`;
+  const headers = { "Content-Type": "application/json", ...(pair.token ? { Authorization: `Bearer ${pair.token}` } : {}) };
+  let status, data;
+  try {
+    const native = globalThis.Capacitor && globalThis.Capacitor.Plugins && globalThis.Capacitor.Plugins.CapacitorHttp;
+    if (native) {
+      const r = await native.request({ url, method, headers, data: body, connectTimeout: 8000, readTimeout: 20000 });
+      status = r.status; data = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+    } else {
+      const r = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      status = r.status; data = await r.json();
+    }
+  } catch (e) {
+    throw new Error("The computer did not answer. Same Wi-Fi? Is pairing still open there?");
+  }
+  if (status === 401) throw new Error("The computer forgot this phone. Pair again.");
+  if (status >= 400) throw new Error((data && data.error) || "The computer said no.");
+  return data;
+}
+async function pair(b) {
+  const address = String(b.address || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  if (!/^[0-9a-zA-Z.-]+(:\d{1,5})?$/.test(address)) throw new Error("Type the address shown on the computer.");
+  const withPort = /:\d+$/.test(address) ? address : `${address}:8766`;
+  await kv.put("pair", { address: withPort, token: null });
+  try {
+    const r = await remote("POST", "/pair", { code: String(b.code || "") });
+    await kv.put("pair", { address: withPort, token: r.token });
+  } catch (e) { await kv.del("pair"); throw e; }
+  return { paired: true, address: withPort };
+}
+async function take(name, kind) {
+  const t = await remote("GET", `/pair/bot/${encodeURIComponent(name)}`);
+  const problem = validateTwin(t);
+  if (problem) throw new Error(problem);
+  if (kind === "you") await kv.put("twin", t);
+  else await kv.put("others", { ...((await kv.get("others")) || {}), [name]: t });
+  return { taken: name };
+}
+
+/* ------------------------------------------------------------------ bots */
+const legendTwins = {};
+async function botProfile(id) {
+  if (id.startsWith("bot:")) {
+    const slug = id.slice(4);
+    if (!legend(slug)) throw new Error("there is no such legend");
+    return (legendTwins[slug] ||= await fetch(`legends/${slug}.twin.json`).then((r) => {
+      if (!r.ok) throw new Error("this legend is not on this phone");
+      return r.json();
+    }));
+  }
+  if (id.startsWith("player:")) {
+    const t = ((await kv.get("others")) || {})[id.slice(7)];
+    if (!t) throw new Error("that bot is not on this phone");
+    return t;
+  }
+  const t = await kv.get("twin");
+  if (!t) throw new Error("there is no Twin on this phone yet");
+  return t;
+}
+const gamesOf = (t) => Object.values(t.games || {}).reduce((a, b) => a + b, 0);
+function viewOf(id, t) {
+  const l = id.startsWith("bot:") ? legend(id.slice(4)) : null;
+  if (id.startsWith("player:")) return { id, kind: "player", label: id.slice(7), rating: t.elo, games: gamesOf(t), basis: `${id.slice(7).toUpperCase()}'S BOT`, signature: null };
+  return l
+    ? { id, kind: "legend", label: l.short, rating: t.elo, games: gamesOf(t), basis: `${l.short.toUpperCase()}'S BOT`, signature: null }
+    : { id: "current", kind: "current", label: "Current You", rating: t.elo, games: gamesOf(t), basis: "YOUR GAMES UP TO " + (t.last_game || "").slice(0, 10), signature: null };
+}
+
+/* ------------------------------------------------------------------ the game */
+// g: { id, color: "white"|"black", moves: [uci], over: null|{result, reason}, started, elapsed,
+//      decisions: [{ply, human, twin, p_human, p_twin, fen, human_san, twin_san}] }
+let g = null, chess = null, player = null, lastChoice = null, error = null;
+const uciOf = (m) => m.from + m.to + (m.promotion || "");
+const toMove = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+const numbered = (c, san) => { const k = c.moveNumber(); return c.turn() === "w" ? `${k}.${san}` : `${k}...${san}`; };
+
+function replay(moves) {
+  const c = new Chess();
+  for (const u of moves) c.move(toMove(u));
+  return c;
+}
+function overOf(c) {
+  if (!c.isGameOver()) return null;
+  if (c.isCheckmate()) return { result: c.turn() === "w" ? "0-1" : "1-0", reason: "checkmate" };
+  if (c.isStalemate()) return { result: "1/2-1/2", reason: "stalemate" };
+  if (c.isInsufficientMaterial()) return { result: "1/2-1/2", reason: "insufficient_material" };
+  if (c.isThreefoldRepetition()) return { result: "1/2-1/2", reason: "threefold_repetition" };
+  return { result: "1/2-1/2", reason: "fifty_moves" };
+}
+const save = () => kv.put("game", g);
+async function loadGame() {
+  if (g) return g;
+  const saved = await kv.get("game");
+  if (!saved) return null;
+  if (!saved.view || !["white", "black"].includes(saved.color)) { await kv.del("game"); return null; }  // the old phone page's format
+  try { chess = replay(saved.moves); g = saved; } catch { await kv.del("game"); }
+  return g;
+}
+async function bind() {  // the Twin of the current game, once the engine is up
+  if (player && player.gid === g.started) return player;
+  const [{ engine, runPrior }, t] = await Promise.all([ready(), botProfile(g.id)]);
+  player = new Twin(t, runPrior, engine, Chess);
+  player.gid = g.started;
+  player.profileView = viewOf(g.id, t);
+  return player;
+}
+function state() {
+  if (!g) return { game: null };
+  const hist = chess.history({ verbose: true }), human = g.color[0];
+  const positions = [new Chess().fen(), ...hist.map((m) => m.after)];
+  const over = g.over;
+  return {
+    game: true,
+    fen: chess.fen(),
+    turn: chess.turn() === "w" ? "white" : "black",
+    human_color: g.color,
+    check: chess.inCheck(),
+    over,
+    human_to_move: !over && chess.turn() === human,
+    opponent_to_move: !over && chess.turn() !== human,
+    legal_moves: over ? [] : chess.moves({ verbose: true }).map(uciOf),
+    legal: over ? [] : chess.moves({ verbose: true }).map((m) => ({ uci: uciOf(m), san: m.san })),
+    moves: hist.map(uciOf),
+    san_moves: hist.map((m) => m.san),
+    positions,
+    last_move: hist.length ? uciOf(hist[hist.length - 1]) : null,
+    last_choice: lastChoice,
+    elapsed: (g.elapsed || 0) + (over ? 0 : (Date.now() - (g.resumed || Date.now())) / 1000),
+    version: g.view,
+    error,
+    whisper: null,
+  };
+}
+async function newGame(body) {
+  const id = !body.bot ? "current" : String(body.bot).startsWith("player:") ? String(body.bot) : `bot:${body.bot}`;
+  const t = await botProfile(id);
+  g = { id, color: body.color === "black" ? "black" : "white", moves: [], over: null, started: Date.now(), resumed: Date.now(),
+    elapsed: 0, decisions: [], view: viewOf(id, t) };
+  chess = new Chess(); lastChoice = null; error = null; player = null;
+  await save();
+  return state();
+}
+async function humanMove(uci) {
+  if (!g || g.over || chess.turn() !== g.color[0]) throw new Error("it is not your move");
+  const before = new Chess(chess.fen());
+  const san = numbered(before, before.move(toMove(uci)).san);
+  // the move itself, at once; the Twin's view of the position you faced is for the reflection
+  const fen = chess.fen();
+  chess.move(toMove(uci));
+  g.moves.push(uci);
+  g.over = overOf(chess);
+  lastChoice = null; error = null;
+  await save();
+  if (before.moves().length > 1) {
+    try {
+      const p = await bind();
+      const pos = new Chess(); for (const u of g.moves.slice(0, -1)) pos.move(toMove(u));
+      const r = await p.analyze(pos);
+      const top = Object.keys(r.final).reduce((a, b) => (r.final[b] > r.final[a] ? b : a));
+      const twinSan = numbered(new Chess(fen), new Chess(fen).move(toMove(top)).san);
+      g.decisions.push({ ply: g.moves.length - 1, fen, human: uci, twin: top, human_san: san, twin_san: twinSan,
+        p_human: Math.exp(r.final[uci] ?? -30), p_twin: Math.exp(r.final[top]) });
+      await save();
+    } catch { /* no reflection for this move; the game goes on */ }
+  }
+  return state();
+}
+async function opponentMove() {
+  if (!g || g.over || chess.turn() === g.color[0]) return state();
+  try {
+    const p = await bind();
+    const r = await p.analyze(chess);
+    const uci = p.sample(r.final);
+    chess.move(toMove(uci));
+    g.moves.push(uci);
+    g.over = overOf(chess);
+    lastChoice = { uci, probability: Math.exp(r.final[uci]) };
+    error = null;
+    await save();
+  } catch (e) {
+    console.error(e);
+    error = "No answer came for this position.";
+  }
+  return state();
+}
+function reflection() {
+  if (!g || !g.over) throw new Error("the game is not over");
+  const won = g.over.reason !== "resignation" && g.over.result !== "1/2-1/2" && (g.over.result === "1-0") === (g.color === "white");
+  const outcome = g.over.reason === "resignation" ? "resigned" : g.over.result === "1/2-1/2" ? "draw" : won ? "won" : "lost";
+  const ds = g.decisions, same = ds.filter((d) => d.human === d.twin).length;
+  const c = replay(g.moves), hist = c.history({ verbose: true });
+  return {
+    outcome, decisions: ds.length, differed: ds.length - same, match: ds.length ? same / ds.length : null,
+    usual_match: null, lowest_eval: null, highest_eval: null,
+    divergences: ds.filter((d) => d.human !== d.twin).sort((a, b) => (b.p_twin - b.p_human) - (a.p_twin - a.p_human))
+      .map((d) => ({ ...d, position: positionId(d.fen), verdict: null,
+        kind_twin: [], kind_twin_count: null, here_human: 0, here_twin: 0, here_total: 0 })),
+    moves: g.moves, positions: [new Chess().fen(), ...hist.map((m) => m.after)], san: hist.map((m) => m.san),
+    human_color: g.color, version: g.view,
+  };
+}
+
+// A short stable number for a position (the desktop shows a 6-digit id too).
+const positionId = (fen) => {
+  let h = 2166136261;
+  for (const ch of fen.split(" ").slice(0, 4).join(" ")) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return String((h >>> 0) % 1000000).padStart(6, "0");
+};
+
+/* ------------------------------------------------------------------ the requests */
+const ok = (data) => ({ ok: true, data });
+const fail = (error) => ({ ok: false, data: { error, state: g ? state() : { game: null } } });
+
+// The commonest first move as White in a bot's book, as the desktop's TwinService._signature.
+const START_KEY = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -";
+function signatureOf(t) {
+  const b = t && t.book && t.book[START_KEY];
+  if (!b || !Object.keys(b).length) return null;
+  const [uci, c] = Object.entries(b).reduce((a, x) => (x[1] > a[1] ? x : a));
+  const total = Object.values(b).reduce((s, x) => s + x, 0);
+  const m = new Chess().move({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+  return { move: "1." + m.san, uci, share: c / total };
+}
+
+async function home() {
+  const t = await kv.get("twin");
+  const saved = await loadGame();
+  const facts = {};
+  for (const l of LEGENDS) facts[l.slug] = { rating: l.rating };
+  return {
+    player: t ? t.player : null, has_twin: !!t, games: t ? gamesOf(t) : 0, rating: t ? t.elo : null,
+    built: t ? t.created_at : null, last_game: t ? t.last_game : null, signature: signatureOf(t),
+    job: null, setup: { ready: true, missing: [], problem: null }, update: null,
+    game: saved && !saved.over && saved.moves.length ? { version: saved.view.label, plies: saved.moves.length } : null,
+    legends: LEGENDS.map((l) => l.slug), legend_facts: facts,
+    others: Object.entries((await kv.get("others")) || {}).map(([name, o]) =>
+      ({ name, rating: o.elo, games: gamesOf(o), meta: `RATING ${o.elo} · ${gamesOf(o).toLocaleString("en-US")} GAMES`, signature: signatureOf(o) })),
+  };
+}
+
+const routes = {
+  "GET /api/home": home,
+  "GET /api/state": async () => { await loadGame(); return state(); },
+  "GET /api/reflection": async () => { await loadGame(); return reflection(); },
+  "GET /api/versions": async () => { const t = await kv.get("twin"); return { versions: t ? [viewOf("current", t)] : [] }; },
+  "GET /api/twin": async () => {
+    const t = await kv.get("twin");
+    if (!t) throw new Error("there is no Twin yet");
+    return { games: gamesOf(t), decisions: 0, years: [], versions: [viewOf("current", t)], observations: [],
+      built: t.created_at, last_game: t.last_game, built_games: gamesOf(t),
+      model: { rating: t.elo, temperature: t.play_temperature, has_covariance: true, decisions: 0, depth: null } };
+  },
+  "GET /api/archive": async () => ({ years: [] }),
+  // Paired, the computer's build is this phone's build: the same job, followed here, and
+  // its bot taken home the moment it is ready.
+  "GET /api/job": async () => {
+    if (!(await kv.get("pair"))) return { job: null };
+    const { job } = await remote("GET", "/pair/job");
+    if (job && job.status === "done" && job.result && job.result.built && (await kv.get("taken-job")) !== job.id) {
+      const who = job.result.someone || job.result.player;
+      await take(who, job.result.someone ? "player" : "you");
+      await kv.put("taken-job", job.id);
+    }
+    return { job };
+  },
+  "GET /api/pair": async () => { const p = await kv.get("pair"); return { paired: !!(p && p.token), address: p ? p.address : null }; },
+  "POST /api/pair": pair,
+  "POST /api/unpair": async () => { await kv.del("pair"); return { paired: false }; },
+  "GET /api/pair/bots": async () => remote("GET", "/pair/bots"),
+  "POST /api/pair/take": async (b) => take(String(b.name || ""), b.kind === "you" ? "you" : "player"),
+  "GET /api/progress": async () => ({ progress: (await kv.get("progress")) || null }),
+  "POST /api/progress": async (b) => { await kv.put("progress", b.progress); return { progress: b.progress }; },
+  "GET /api/faces": async () => ({ faces: (await kv.get("faces")) || {} }),
+  "POST /api/faces": async ({ faces }) => {
+    if (!faces || typeof faces !== "object" || Array.isArray(faces) || JSON.stringify(faces).length > 128 * 1024) {
+      throw new Error("Couldn't keep these faces.");
+    }
+    for (const [key, face] of Object.entries(faces)) {
+      if (face && Object.hasOwn(face, "photo") && (key !== "you" || !portraitPhoto(face.photo))) {
+        throw new Error("Only your small JPEG match photo can be kept.");
+      }
+    }
+    await kv.put("faces", faces);
+    return { faces };
+  },
+  "GET /api/avatar": async () => { throw new Error("Use a photo here. Your Chess.com picture comes in on the computer."); },
+  "POST /api/new": newGame,
+  "POST /api/move": async (b) => { await loadGame(); return humanMove(String(b.uci || "")); },
+  "POST /api/opponent": async () => { await loadGame(); return opponentMove(); },
+  "POST /api/resign": async () => {
+    await loadGame();
+    if (g && !g.over) { g.over = { result: g.color === "white" ? "0-1" : "1-0", reason: "resignation" }; await save(); }
+    return state();
+  },
+  "POST /api/forget": async (b) => {
+    if (b.confirm !== "FORGET") throw new Error("type FORGET to confirm");
+    await kv.del("twin");
+    if (b.what === "everything") { await kv.del("progress"); await kv.del("faces"); }
+    if (g && g.id === "current") { g = null; await kv.del("game"); }
+    return home();
+  },
+  "POST /api/import": async (b) => {
+    if (!(await kv.get("pair"))) throw new Error("On the phone, bots are built on your computer. Pair with it below.");
+    if (b.source === "pgn") throw new Error("Open PGN files on the computer.");
+    return remote("POST", "/pair/build", { source: b.source, username: b.username, mine: !b.as_player });
+  },
+  "POST /api/build": async () => { throw new Error("On the phone, bots are built on your computer."); },
+};
+
+// A bot file from the computer (desktop: Settings → Your Twin, for the phone).
+export async function openTwinFile(file) {
+  if (file.size > MAX_TWIN_BYTES) throw new Error("This file is too large to be a Twin.");
+  let t;
+  try { t = JSON.parse(await file.text()); } catch { throw new Error("This is not a Twin file."); }
+  const problem = validateTwin(t);
+  if (problem) throw new Error(problem);
+  await kv.put("twin", t);
+  return t;
+}
+
+export function open() {
+  ready();  // warm the model and the engine in the background: the first game starts sooner
+  return {
+    async request(path, body) {
+      const fn = routes[`${body === undefined ? "GET" : "POST"} ${path}`];
+      if (!fn) return fail("not on the phone");
+      try { return ok(await fn(body || {})); } catch (e) { return fail(e.message || String(e)); }
+    },
+    openTwinFile,
+  };
+}

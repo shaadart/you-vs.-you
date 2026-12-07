@@ -192,6 +192,7 @@ class TwinService:
             "last_game": max((g.played_at for g in games if g.played_at), default=None),
             "rating": p.elo if p else None,
             "versions": len(self.versions()),
+            "signature": self._signature(p.book.get(position_key(chess.Board()))) if p else None,
         }
 
     # ------------------------------------------------------------- versions
@@ -300,12 +301,12 @@ class TwinService:
 
     @staticmethod
     def _signature(first_moves) -> dict[str, Any] | None:
-        """The most common first move as White, e.g. {"move": "1.e4", "share": 0.87}."""
+        """The most common first move as White: {"move": "1.e4", "uci": "e2e4", "share": 0.87}."""
         if not first_moves:
             return None
         uci, n = max(first_moves.items(), key=lambda kv: kv[1])
         san = chess.Board().san(chess.Move.from_uci(uci))
-        return {"move": f"1.{san}", "share": n / sum(first_moves.values())}
+        return {"move": f"1.{san}", "uci": uci, "share": n / sum(first_moves.values())}
 
     def opponent(self, version: str, temperature: float | None, rng) -> PersonalOpponent:
         if not self.has_twin:

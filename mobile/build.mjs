@@ -3,7 +3,7 @@
 // The model must be the exact file whose SHA-256 is pinned in src/pco/assets.py: Twins
 // exported by the desktop app name it, and app.js refuses Twins built on another model.
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,14 +37,13 @@ mkdirSync(join(www, "fonts"), { recursive: true });
 const copy = (from, to) => copyFileSync(from, join(www, to));
 const nm = (p) => join(here, "node_modules", p);
 
-// The piece set comes from the desktop page, so both apps draw the same board.
-const desktop = readFileSync(join(repo, "src/pco/play/static/index.html"), "utf8");
-const pieces = desktop.match(/<svg width="0" height="0"[^>]*>[\s\S]*?<\/svg>/)?.[0];
-if (!pieces || !pieces.includes('id="p-wK"')) throw new Error("piece symbols not found");
-const page = readFileSync(join(here, "src/index.html"), "utf8");
-writeFileSync(join(www, "index.html"), page.replace("<!-- PIECES -->", pieces));
-
-copy(join(here, "src/app.js"), "app.js");
+// The page is the shared app (src/pco/play/static/app), the same one `pco play` serves;
+// api.js sees Capacitor and answers requests on the device (local.js).
+const app = join(repo, "src/pco/play/static/app");
+mkdirSync(join(www, "legends"), { recursive: true });
+for (const f of readdirSync(app)) if (/\.(html|js|css)$/.test(f)) copy(join(app, f), f);
+for (const f of readdirSync(join(app, "legends"))) copy(join(app, "legends", f), `legends/${f}`);
+for (const f of readdirSync(join(here, "legends"))) copy(join(here, "legends", f), `legends/${f}`);
 copy(join(here, "src/twinfile.js"), "twinfile.js");
 copy(join(repo, "web/spike/twin.js"), "twin.js");
 copy(model, "maia3-5m.onnx");
