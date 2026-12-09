@@ -307,6 +307,8 @@ async function home() {
 
 const routes = {
   "GET /api/home": home,
+  // your Twin's file itself, for publishing it (cloud.js); only ever leaves with you signed in
+  "GET /api/twinfile": async () => { const t = await kv.get("twin"); if (!t) throw new Error("there is no Twin on this phone yet"); return t; },
   "GET /api/state": async () => { await loadGame(); return state(); },
   "GET /api/reflection": async () => { await loadGame(); return reflection(); },
   "GET /api/versions": async () => { const t = await kv.get("twin"); return { versions: t ? [viewOf("current", t)] : [] }; },

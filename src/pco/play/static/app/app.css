@@ -836,3 +836,8 @@ body[data-route="start"] .tabbar { display: none; }
   .swatch { width: 42px; height: 42px; }  /* eight to a row on a 390 phone */
 }
 @media (prefers-reduced-motion: reduce) { .opt svg, .swatch::before, .fm-file { transition: none; } }
+/* the account (phone, once Firebase is wired) */
+.account { margin-top: 48px; padding-top: 22px; border-top: 1px solid var(--rule); }
+.acct-line { margin: 0; font: 400 19px/26px var(--serif); }
+.account .actions { margin-top: 14px; }
+.account .machine { margin-top: 8px; }

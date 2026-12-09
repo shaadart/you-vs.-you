@@ -368,8 +368,13 @@ def test_page_uses_no_remote_resources(server):
     assert "/static/fonts/" in text
     app = Path(__file__).parents[1] / "src/pco/play/static/app"
     shared = [
-        p.read_text(encoding="utf-8") for p in app.iterdir() if p.suffix in (".html", ".js", ".css")
+        p.read_text(encoding="utf-8")
+        for p in app.iterdir()
+        # cloud.js calls Firestore only on the phone, signed in, when you publish: no resource
+        if p.suffix in (".html", ".js", ".css") and p.name != "cloud.js"
     ]
+    cloud = (app / "cloud.js").read_text(encoding="utf-8")
+    assert set(re.findall(r"https://[\w.-]+", cloud)) == {"https://firestore.googleapis.com"}
     assert any('url("fonts/' in t for t in shared)
     for t in (text, *shared):
         for remote in ("https://", "fonts.googleapis", "cdn."):

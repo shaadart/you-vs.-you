@@ -2,5 +2,16 @@
   "appId": "io.github.shaadart.youvsyou",
   "appName": "You vs. You",
   "webDir": "www",
-  "backgroundColor": "#F3F0E9"
+  "backgroundColor": "#F3F0E9",
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": false,
+      "providers": [
+        "google.com"
+      ]
+    }
+  },
+  "ios": {
+    "includePlugins": []
+  }
 }

@@ -3,7 +3,7 @@
 // The model must be the exact file whose SHA-256 is pinned in src/pco/assets.py: Twins
 // exported by the desktop app name it, and app.js refuses Twins built on another model.
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,6 +45,13 @@ for (const f of readdirSync(app)) if (/\.(html|js|css)$/.test(f)) copy(join(app,
 for (const f of readdirSync(join(app, "legends"))) copy(join(app, "legends", f), `legends/${f}`);
 for (const f of readdirSync(join(here, "legends"))) copy(join(here, "legends", f), `legends/${f}`);
 copy(join(here, "src/twinfile.js"), "twinfile.js");
+// The page needs only the Firebase project id (sign-in itself is native): read it from the
+// Android config file so it is never copied by hand. No file, no cloud.json: cloud stays off.
+const services = join(here, "android/app/google-services.json");
+if (existsSync(services)) {
+  const projectId = JSON.parse(readFileSync(services, "utf8")).project_info.project_id;
+  writeFileSync(join(www, "cloud.json"), JSON.stringify({ projectId }));
+}
 copy(join(repo, "web/spike/twin.js"), "twin.js");
 copy(model, "maia3-5m.onnx");
 copy(nm("chess.js/dist/esm/chess.js"), "vendor/chess.js");

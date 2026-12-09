@@ -68,6 +68,35 @@ each one was resolved. The owner's four answers are recorded at the end.
 4. Counsel on Chess.com terms §4.D before any Chess.com bot is shared beyond its owner
    (already open from phase 0).
 
+## Firebase setup
+
+Sign-in is wired for Android (iteration 2). iOS waits for an Apple Developer account. The
+project's app configs stay out of git (owner's choice, 2026-12-10).
+
+1. `npx firebase-tools login --reauth` (needs a browser).
+2. Create the project and its database (Spark, the free plan):
+   `firebase projects:create PROJECT --display-name "You vs. You"`, then
+   `firebase firestore:databases:create "(default)" --location asia-south1 --project PROJECT`.
+3. **Console, once:** Authentication → Get started → Sign-in method → Google → Enable. This
+   creates the web OAuth client that Android sign-in needs.
+4. Register the Android app and its signing keys, then fetch its config:
+   `firebase apps:create android "You vs. You" --package-name io.github.shaadart.youvsyou --project PROJECT`,
+   `firebase apps:android:sha:create APP_ID SHA1 --project PROJECT` (and the SHA-256), then
+   `firebase apps:sdkconfig android APP_ID --project PROJECT --out mobile/android/app/google-services.json`.
+   The debug key is `~/.android/debug.keystore`. A release key adds its own SHA-1 later.
+5. Rules: `firebase deploy --only firestore:rules --project PROJECT`. They are tested by
+   `tests/js/cloud_check.mjs` in the emulator:
+   `firebase emulators:exec --only firestore --project demo-youvsyou 'node tests/js/cloud_check.mjs'`
+   (Java 21 or later).
+6. CI: `gh secret set GOOGLE_SERVICES_JSON < mobile/android/app/google-services.json`.
+7. Restrict the API key in Google Cloud (Credentials) to Android apps with this package name
+   and SHA-1.
+
+Without `google-services.json` the Android build stops with a message. The plugin would
+otherwise crash the app at launch. `mobile/build.mjs` reads the project id from that file
+into `www/cloud.json`, and the page shows the Account block on You only when that file and
+the native plugin are both present.
+
 ## Iterations
 
 1. **Screens (now):** landing, onboarding, Home with your Twin, Bots (Yours / Shared with

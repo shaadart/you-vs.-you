@@ -9,6 +9,7 @@ import { LEGENDS, legend } from "./legends.js";
 import * as F from "./face.js";
 import { openMaker, setAvatar } from "./maker.js";
 import { request, platform, readBank, readProgress, writeProgress, openBotFile } from "./api.js";
+import * as Cloud from "./cloud.js";
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -876,6 +877,7 @@ const ENTER = {
   },
   async you() {
     await loadHome();
+    renderAccount();
     $("you-face").replaceChildren(faceEl("you"), Object.assign(document.createElement("span"), { className: "you-face-l", textContent: "Change your face" }));
     const r = await request("/api/twin");
     $("twin-body").hidden = !r.ok; $("twin-none").hidden = r.ok;
@@ -974,6 +976,35 @@ async function meet() {
 }
 $("meet-play").addEventListener("click", meet);
 $("you-play").addEventListener("click", () => go("meet"));
+
+/* the account: phone only, and only once Firebase is wired (cloud.js) */
+let me = null;
+const acctNotice = t => { $("acct-notice").hidden = !t; $("acct-notice").textContent = t || ""; };
+async function renderAccount() {
+  if (!(await Cloud.available())) { $("account").hidden = true; return; }
+  $("account").hidden = false;
+  try { me = await Cloud.currentUser(); } catch { me = null; }
+  $("acct-out").hidden = !!me; $("acct-on").hidden = !me;
+  if (!me) return;
+  $("acct-name").textContent = `Signed in as ${me.name || "you"}.`;
+  $("acct-mail").textContent = me.email.toUpperCase();
+  $("acct-publish").hidden = !(home && home.has_twin);
+  $("acct-pub").textContent = store.get("published", "");
+}
+async function acctDo(btn, fn) {
+  btn.disabled = true; acctNotice(null);
+  try { await fn(); } catch (e) { acctNotice(e.message || String(e)); }
+  btn.disabled = false;
+  renderAccount();
+}
+$("acct-in").addEventListener("click", () => acctDo($("acct-in"), () => Cloud.signIn()));
+$("acct-off").addEventListener("click", () => acctDo($("acct-off"), () => Cloud.signOut()));
+$("acct-publish").addEventListener("click", () => acctDo($("acct-publish"), async () => {
+  const t = await request("/api/twinfile");
+  if (!t.ok) throw new Error(t.data.error);
+  const r = await Cloud.publishTwin(me, t.data);
+  store.set("published", `PUBLISHED · VERSION ${r.version} · ${r.parts} PART${r.parts > 1 ? "S" : ""} · ${Math.round(r.bytes / 1024)} KB · UNLISTED`);
+}));
 $("game-back").addEventListener("click", () => go(""));
 
 /* the reflection, the difference, replay */

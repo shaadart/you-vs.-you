@@ -45,11 +45,11 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+// Sign-in (@capacitor-firebase/authentication) creates its Firebase instance as the app
+// starts; without the project's file the app would crash at launch, so the build refuses.
+// The file is kept out of git: download it from the Firebase console (docs/ACCOUNTS_AND_MARKET.md).
+def servicesJSON = file('google-services.json')
+if (!servicesJSON.exists() || !servicesJSON.text.trim()) {
+    throw new GradleException("mobile/android/app/google-services.json is missing: see docs/ACCOUNTS_AND_MARKET.md, 'Firebase setup'")
 }
+apply plugin: 'com.google.gms.google-services'
