@@ -158,10 +158,18 @@
   <!-- BOTS: yours, shared with you, legends -->
   <section id="s-bots" class="screen column wide" hidden>
     <h1 class="headline">Who do you want to play?</h1>
+    <p class="lede bots-lede">The people you love and the masters of the game, still sitting across the board.</p>
     <div class="find" role="search">
       <label class="sr-only" for="find">Find a bot, open a link, or name a Lichess player</label>
       <input id="find" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
         placeholder="A name, a Lichess player, or a link">
+    </div>
+    <div id="bots-filters" class="board-filters" role="tablist" aria-label="Filter bots">
+      <button type="button" role="tab" data-filter="all" aria-selected="true">All</button>
+      <button type="button" role="tab" data-filter="yours" aria-selected="false">Yours</button>
+      <button type="button" role="tab" data-filter="shared" aria-selected="false">Saved</button>
+      <button type="button" role="tab" data-filter="legends" aria-selected="false">Legends</button>
+      <button type="button" role="tab" data-filter="loved" aria-selected="false" hidden>Loved</button>
     </div>
     <ul id="find-actions" class="bot-list find-actions" aria-live="polite" hidden></ul>
     <p class="label section-label" data-group="bots-yours">Yours</p>
@@ -175,6 +183,7 @@
     <p id="bots-notice" class="notice" hidden></p>
     <p class="label section-label" data-group="bots-legends">Legends · they still play</p>
     <ul id="bots-legends" class="bot-list"></ul>
+    <p id="bots-loved-empty" class="where-note" hidden>Mark anyone as a favourite before a game, and they stay close here.</p>
   </section>
 
   <!-- LINK: a bot someone shared, before you follow it -->
@@ -184,7 +193,7 @@
       <div id="link-name" class="you second legend"></div>
       <p id="link-bio" class="bio" aria-live="polite"></p>
       <a id="link-back" class="quiet" href="#/bots" hidden>Back to Bots</a>
-      <button id="link-follow" class="cta" hidden>Download and play</button>
+      <div id="link-actions" class="actions link-actions thumb" hidden><button id="link-follow" class="cta" hidden>Download and play</button></div>
       <p id="link-facts" class="machine basis"></p>
       <p id="link-notice" class="notice" role="alert" hidden></p>
     </div>
@@ -199,7 +208,7 @@
       <div id="meet-two" class="you second">YOU</div>
       <p id="meet-bio" class="bio" hidden></p>
       <div class="down" aria-hidden="true">↓</div>
-      <button id="meet-play" class="cta">Play</button>
+      <div class="actions meet-actions thumb"><button id="meet-play" class="cta">Play</button></div>
       <div id="versions" class="versions" role="group" aria-label="Which version"></div>
       <p id="meet-basis" class="machine basis"></p>
       <div id="sides" class="sides" role="group" aria-label="Your side">
@@ -326,7 +335,7 @@
     </div>
     <!-- what you are, in three or four words you chose -->
     <ul id="pf-pins" class="pf-pins" aria-label="Your styles"></ul>
-    <button id="pf-unwrap" class="pf-unwrap" type="button" hidden><span class="pf-unwrap-k">Your chess,</span><span class="pf-unwrap-t">unwrapped</span></button>
+    <button id="pf-unwrap" class="pf-unwrap" type="button" hidden><span class="pf-unwrap-k">Your chess,</span><span class="pf-unwrap-t">unwrapped</span><span id="pf-unwrap-meta" class="pf-unwrap-m"></span></button>
     <div class="actions pf-actions thumb"><button class="cta" id="you-play">Play yourself</button><button id="pf-share" class="quiet" type="button" hidden>Share your profile</button><span id="pf-state" class="pf-state"></span></div>
     <p id="pf-notice" class="notice" hidden></p>
     <div id="twin-none" hidden>

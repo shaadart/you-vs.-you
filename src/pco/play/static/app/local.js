@@ -335,6 +335,57 @@ function styleOf(t) {
   return { replies, speeds };
 }
 
+// Offline fallback when an already-imported Twin predates exported traits: compute the
+// opening, speed-gap and volume traits directly from the book and ratings on this phone.
+const DEFENCES_E4 = {
+  c5: "Sicilian at heart", e5: "Classical answer", e6: "French soul", c6: "Caro-Kann rock",
+  g6: "Fianchetto soul", d6: "Pirc and patience", d5: "Scandinavian", Nf6: "Alekhine's knight",
+};
+const DEFENCES_D4 = {
+  d5: "Classical against d4", Nf6: "Indian fighter", g6: "Modern against d4",
+  f5: "Dutch daring", c5: "Benoni spark", e6: "Patient against d4",
+};
+function traitsOf(t) {
+  if (!t) return [];
+  if (Array.isArray(t.traits) && t.traits.length) return t.traits;
+  const out = [];
+  const first = (t.book && t.book[START_KEY]) || {};
+  const total = Object.values(first).reduce((s, x) => s + x, 0);
+  if (total >= 20) {
+    const [uci, n] = Object.entries(first).reduce((a, x) => (x[1] > a[1] ? x : a));
+    const san = new Chess().move({ from: uci.slice(0, 2), to: uci.slice(2, 4) }).san;
+    if (n / total >= 0.6) out.push({ id: "loyal", title: `1.${san} loyalist`, line: `As White you open ${san}, game after game.`, fact: `${Math.round(n / total * 100)}% OF ${total.toLocaleString("en-US")} GAMES AS WHITE` });
+    else if (n / total < 0.4) out.push({ id: "shapeshifter", title: "Shapeshifter", line: "Nobody can prepare for your first move.", fact: `${Object.keys(first).length} FIRST MOVES · NONE OVER 40%` });
+  }
+  const replyOf = (firstUci) => {
+    const c = new Chess(); c.move({ from: firstUci.slice(0, 2), to: firstUci.slice(2, 4) });
+    const counts = t.book && t.book[c.fen().split(" ").slice(0, 3).join(" ") + " -"];
+    if (!counts) return null;
+    const tot = Object.values(counts).reduce((s, x) => s + x, 0);
+    if (tot < 20) return null;
+    const [uci, n] = Object.entries(counts).reduce((a, x) => (x[1] > a[1] ? x : a));
+    return { san: c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san, n, tot };
+  };
+  const e4 = replyOf("e2e4"), d4 = replyOf("d2d4");
+  if (e4 && DEFENCES_E4[e4.san] && e4.n / e4.tot >= 0.4) {
+    if (e4.san === "g6" && d4 && d4.san === "g6" && d4.n / d4.tot >= 0.4) {
+      out.push({ id: "defence:g6", title: "Fianchetto soul", line: "Against 1.e4 and 1.d4 alike, you reach for g6.", fact: `${Math.round(d4.n / d4.tot * 100)}% VS 1.d4 · ${Math.round(e4.n / e4.tot * 100)}% VS 1.e4` });
+    } else {
+      out.push({ id: `defence:${e4.san}`, title: DEFENCES_E4[e4.san], line: `Against 1.e4 you answer ${e4.san}.`, fact: `${Math.round(e4.n / e4.tot * 100)}% OF ${e4.tot.toLocaleString("en-US")} TIMES` });
+    }
+  }
+  if (d4 && DEFENCES_D4[d4.san] && d4.n / d4.tot >= 0.4 && !(d4.san === "g6" && e4 && e4.san === "g6" && e4.n / e4.tot >= 0.4)) {
+    out.push({ id: `d4:${d4.san}`, title: DEFENCES_D4[d4.san], line: `Against 1.d4 you answer ${d4.san}.`, fact: `${Math.round(d4.n / d4.tot * 100)}% OF ${d4.tot.toLocaleString("en-US")} TIMES` });
+  }
+  const r = t.tempo_ratings || {};
+  const fast = r["tempo-bullet"] || r["tempo-blitz"], slow = r["tempo-classical"] || r["tempo-rapid"];
+  if (fast && slow && slow - fast >= 200) out.push({ id: "slow", title: "Slow burner", line: "Give you time and you are a different player.", fact: `+${slow - fast} WITH MORE TIME` });
+  else if (fast && slow && fast - slow >= 100) out.push({ id: "fast", title: "Fast hands", line: "You are at your best when the clock runs.", fact: `+${fast - slow} AT FAST SPEEDS` });
+  const gCount = gamesOf(t);
+  if (gCount >= 1000) out.push({ id: "marathon", title: "Marathoner", line: "You never stopped playing.", fact: `${gCount.toLocaleString("en-US")} GAMES` });
+  return out;
+}
+
 /* ------------------------------------------------------------------ what would you play here? */
 // A position from your own book that you have faced often and answered more than one way
 // (the desktop's glimpse): your usual move is the answer, and your Twin says what it would play.
@@ -388,13 +439,13 @@ async function home() {
   for (const l of LEGENDS) facts[l.slug] = { rating: l.rating };
   return {
     player: t ? t.player : null, has_twin: !!t, games: t ? gamesOf(t) : 0, rating: t ? t.elo : null,
-    built: t ? t.created_at : null, last_game: t ? t.last_game : null, signature: signatureOf(t), style: styleOf(t), traits: (t && t.traits) || [],
+    built: t ? t.created_at : null, last_game: t ? t.last_game : null, signature: signatureOf(t), style: styleOf(t), traits: traitsOf(t),
     job: null, setup: { ready: true, missing: [], problem: null }, update: null,
     game: saved && !saved.over && saved.moves.length ? { version: saved.view.label, plies: saved.moves.length } : null,
     legends: LEGENDS.map((l) => l.slug), legend_facts: facts,
     shared: Object.values((await kv.get("shared")) || {}).sort((a, b) => b.followed - a.followed).map((x) =>
       ({ id: x.id, name: x.name, rating: x.rating, games: x.games, updated: x.updated, changed: !!x.changed, gone: !!x.gone,
-         signature: signatureOf(x.twin) })),
+         bio: x.bio || "", styles: x.styles || [], signature: signatureOf(x.twin) })),
     others: Object.entries((await kv.get("others")) || {}).map(([name, o]) =>
       ({ name, rating: o.elo, games: gamesOf(o), meta: `RATING ${o.elo} · ${gamesOf(o).toLocaleString("en-US")} GAMES`, signature: signatureOf(o) })),
   };

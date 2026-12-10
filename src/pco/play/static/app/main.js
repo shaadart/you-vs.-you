@@ -527,18 +527,24 @@ $("practice-board").onpointerdown = (e) => {
 };
 
 /* ------------------------------------------------------------ bots */
-function botRow({ faceKey, name, meta, side, onOpen }) {
+function botRow({ faceKey, name, era, quote, meta, side, onOpen }) {
   const li = document.createElement("li"), b = document.createElement("button");
-  b.className = "bot";
-  b.style.setProperty("--c-ground", faceFor(faceKey).ground);  // a card wears its face's ground
+  const fc = faceFor(faceKey);
+  b.className = "bot"; b.type = "button";
+  b.style.setProperty("--c-ground", fc.ground);  // a card wears its face's ground
+  b.style.setProperty("--c-accent", fc.accent);
   b.append(faceEl(faceKey));
+  if (era) { const er = document.createElement("span"); er.className = "bot-era"; er.innerHTML = era; b.append(er); }
   const nm = document.createElement("span"); nm.className = "bot-name"; nm.textContent = name;
   const mt = document.createElement("span"); mt.className = "bot-meta"; mt.innerHTML = meta;  // callers escape
   const sd = document.createElement("span"); sd.className = "bot-side"; sd.innerHTML = side;
-  b.append(nm, sd, mt);
+  b.append(nm, sd);
+  if (quote) { const qt = document.createElement("span"); qt.className = "bot-quote"; qt.textContent = quote; b.append(qt); }
+  b.append(mt);
   b.addEventListener("click", onOpen);
   li.append(b);
   li.dataset.name = name.toLowerCase();
+  li.dataset.key = faceKey;
   if (!faceKey.startsWith("bot:")) li.dataset.person = "";  // a person: named in pixels
   return li;
 }
@@ -551,20 +557,26 @@ function renderBots() {
   $("bots-legends").replaceChildren(...LEGENDS.map(l => {
     const m = L.match(progress, l.slug);
     return botRow({
-      faceKey: "bot:" + l.slug, name: l.name,
-      meta: segs([l.place, l.life]) + taste(l.opens) + (m == null ? "" : ` · <span class="nw">YOU THINK ALIKE ${Math.round(m * 100)}%</span>`),
+      faceKey: "bot:" + l.slug, name: l.name, era: segs([l.place, l.life]), quote: l.bio,
+      meta: segs([`RATING ${l.rating}`]) + taste(l.opens) + (m == null ? "" : ` · <span class="nw">YOU THINK ALIKE ${Math.round(m * 100)}%</span>`),
       side: `<span class="bot-go">${playable.has(l.slug) ? "Play" : "Lessons"}</span>`,
       onOpen: () => (playable.has(l.slug) ? go("meet", "bot:" + l.slug) : (ui.lessonSlug = l.slug, store.set("lesson", l.slug), go("today", "lesson"))),
     });
   }));
   const yours = [];
-  if (home && home.has_twin) yours.push(botRow({
-    faceKey: "you", name: PHONE && home.player ? home.player : "Your Twin",
-    meta: segs([home.rating ? `RATING ${home.rating}` : "", home.games ? plural(home.games, "game").toUpperCase() : ""]) + taste(home.signature),
-    side: `<span class="bot-go">Play</span>`, onOpen: () => go("meet"),
-  }));
+  if (home && home.has_twin) {
+    const myPins = kept("pins", []).map(id => ((home && home.traits) || []).find(t => t.id === id)).filter(Boolean).map(t => t.title);
+    yours.push(botRow({
+      faceKey: "you", name: PHONE && home.player ? home.player : "Your Twin",
+      era: myPins.length ? segs(myPins.slice(0, 2)) : "YOUR TWIN",
+      quote: store.get("bio", "") || "",
+      meta: segs([home.rating ? `RATING ${home.rating}` : "", home.games ? plural(home.games, "game").toUpperCase() : ""]) + taste(home.signature),
+      side: `<span class="bot-go">Play</span>`, onOpen: () => go("meet"),
+    }));
+  }
   for (const p of (home && home.others) || []) yours.push(botRow({
-    faceKey: "player:" + p.name, name: p.name, meta: segs((p.meta || "").toUpperCase().split(" · ")) + taste(p.signature),
+    faceKey: "player:" + p.name, name: p.name, era: "BUILT ON YOUR COMPUTER",
+    meta: segs((p.meta || "").toUpperCase().split(" · ")) + taste(p.signature),
     side: `<span class="bot-go">Play</span>`, onOpen: () => go("meet", "player:" + p.name),
   }));
   if (!yours.length) {
@@ -576,12 +588,20 @@ function renderBots() {
   const shared = (home && home.shared) || [];
   $("bots-shared").replaceChildren(...shared.map(x => botRow({
     faceKey: "shared:" + x.id, name: x.name,
+    era: x.styles && x.styles.length ? segs(x.styles.slice(0, 2)) : "SHARED WITH YOU",
+    quote: x.bio || "",
     meta: segs([x.rating ? `RATING ${x.rating}` : "", x.games ? plural(x.games, "game").toUpperCase() : ""]) + taste(x.signature)
       + (x.gone ? ` · <span class="nw">NO LONGER SHARED</span>` : x.changed ? ` · <span class="nw fresh">UPDATED ${esc(dayMonth(x.updated))}</span>` : ""),
     side: `<span class="bot-go">Play</span>`,
     onOpen: () => { if (x.changed) request("/api/shared/seen", { id: x.id }); go("meet", "shared:" + x.id); },
   })));
   $("shared-empty").hidden = shared.length > 0;
+  const favs = kept("favs", []);
+  const lovedTab = $("bots-filters").querySelector('[data-filter="loved"]');
+  if (lovedTab) {
+    lovedTab.hidden = favs.length === 0;
+    if (favs.length === 0 && ui.botFilter === "loved") ui.botFilter = "all";
+  }
   find();
 }
 $("bots-open").addEventListener("change", async e => {
@@ -601,6 +621,7 @@ async function renderLink(id) {
   linked = null;
   $("link-notice").hidden = true;
   $("link-follow").hidden = true;
+  $("link-actions").hidden = true;
   $("link-back").hidden = true;
   $("link-name").textContent = "";
   $("link-bio").textContent = "";
@@ -622,6 +643,7 @@ async function renderLink(id) {
   $("link-facts").innerHTML = segs([linked.rating ? `RATING ${linked.rating}` : "", linked.games ? plural(linked.games, "game").toUpperCase() : "",
     linked.updated ? `UPDATED ${dayMonth(linked.updated)}` : ""]) + taste(linked.opens);
   $("link-follow").hidden = false;
+  $("link-actions").hidden = false;
   $("link-follow").textContent = linked.following ? "Play" : "Download and play";
 }
 $("link-follow").addEventListener("click", async () => {
@@ -652,20 +674,34 @@ function actionRow(mark, main, meta, onOpen) {
 }
 function find() {
   const q = $("find").value.trim(), lq = q.toLowerCase(), searching = q.length > 0;
+  const filter = ui.botFilter || "all", favs = new Set(kept("favs", []));
+  for (const b of $("bots-filters").querySelectorAll("[role=tab]"))
+    b.setAttribute("aria-selected", String(b.dataset.filter === filter));
+  const groups = [
+    ["bots-yours", "yours"],
+    ["bots-shared", "shared"],
+    ["bots-legends", "legends"],
+  ];
   let hits = 0;
-  for (const id of ["bots-yours", "bots-shared", "bots-legends"]) {
+  for (const [id, tag] of groups) {
+    const groupAllowed = filter === "all" || filter === "loved" || filter === tag;
     let shown = 0;
     for (const li of $(id).children) {
-      const match = !searching || !li.dataset.name || li.dataset.name.includes(lq);
-      li.hidden = searching && (!li.dataset.name || !match);
-      if (!li.hidden && li.dataset.name) shown++;
+      const textMatch = !searching || (li.dataset.name && li.dataset.name.includes(lq));
+      const favMatch = filter !== "loved" || (li.dataset.key && favs.has(li.dataset.key));
+      const show = groupAllowed && textMatch && favMatch && (!searching || !!li.dataset.name);
+      li.hidden = !show;
+      if (show && li.dataset.name) shown++;
     }
     hits += shown;
-    document.querySelector(`[data-group="${id}"]`).hidden = searching && !shown;
-    $(id).hidden = searching && !shown;
+    const hideGroup = !groupAllowed || ((searching || filter === "loved") && !shown);
+    document.querySelector(`[data-group="${id}"]`).hidden = hideGroup;
+    $(id).hidden = hideGroup;
   }
-  $("shared-empty").hidden = searching || ((home && home.shared) || []).length > 0;
-  $("bots-open-label").hidden = searching || !PHONE;
+  const showSharedExtras = !searching && (filter === "all" || filter === "shared");
+  $("shared-empty").hidden = !showSharedExtras || ((home && home.shared) || []).length > 0;
+  $("bots-open-label").hidden = !showSharedExtras || !PHONE;
+  $("bots-loved-empty").hidden = filter !== "loved" || hits > 0 || searching;
   const acts = [], link = /\/b\/|^twin-/.test(q) ? Cloud.botIdOf(q) : null;
   const note = text => { const li = document.createElement("li"); li.className = "find-none"; li.textContent = text; return li; };
   if (link) acts.push(PHONE ? actionRow("↗", "Open the bot at this link", "A SHARED LINK", () => { $("find").value = ""; go("link", link); })
@@ -679,6 +715,8 @@ function find() {
   $("find-actions").replaceChildren(...acts);
   $("find-actions").hidden = !acts.length;
 }
+for (const b of $("bots-filters").querySelectorAll("[role=tab]"))
+  b.addEventListener("click", () => { ui.botFilter = b.dataset.filter; find(); });
 $("find").addEventListener("input", find);
 $("find").addEventListener("keydown", e => {
   if (e.key !== "Enter") return;
@@ -1144,14 +1182,19 @@ function renderProfile() {
   // the three or four words you chose about yourself, from what your games measured
   const traits = h.traits || [], pins = kept("pins", []).map(id => traits.find(t => t.id === id)).filter(Boolean);
   $("pf-pins").replaceChildren(...pins.map(t => {
-    const li = document.createElement("li");
-    li.innerHTML = `<b></b><span></span>`;
-    li.querySelector("b").textContent = t.title; li.querySelector("span").textContent = t.fact;
-    li.title = t.line;
+    const li = document.createElement("li"), btn = document.createElement("button");
+    btn.type = "button"; btn.title = t.line;
+    btn.innerHTML = `<b></b><span></span>`;
+    btn.querySelector("b").textContent = t.title; btn.querySelector("span").textContent = t.fact;
+    btn.addEventListener("click", () => { ui.wrapStart = traits.findIndex(x => x.id === t.id) + 1; go("wrapped"); });
+    li.append(btn);
     return li;
   }));
   $("pf-unwrap").hidden = !twin || !traits.length;
   $("pf-unwrap").classList.toggle("again", pins.length > 0);
+  $("pf-unwrap-meta").textContent = pins.length
+    ? `${pins.length} OF ${MAX_PINS} PINNED · EDIT`
+    : `${traits.length} MEASURED · PICK UP TO ${MAX_PINS}`;
   $("pf-name").textContent = (h.player || "you").toUpperCase();
   $("pf-handle").textContent = h.player ? `@${h.player}` : "";
   $("pf-games").textContent = twin && h.games ? n(h.games) : "–";
@@ -1189,12 +1232,25 @@ function renderWrapped() {
   const pins = kept("pins", []);
   $("wr-dots").replaceChildren(...cards.map((_, k) => Object.assign(document.createElement("li"), { className: k <= i ? "on" : "" })));
   $("wr-k").textContent = c.k; $("wr-title").textContent = c.title;
-  $("wr-line").textContent = c.end ? (pins.length ? "Your page now says:" : "Pin a few on the way back, and your page will say them.") : c.line;
-  $("wr-fact").textContent = c.fact;
+  $("wr-line").textContent = c.end ? (pins.length ? `Tap to adjust your ${MAX_PINS} styles:` : `Tap up to ${MAX_PINS} styles to pin on your page:`) : c.line;
+  $("wr-fact").textContent = c.end ? `${pins.length} OF ${MAX_PINS} PINNED` : c.fact;
   const all = (home && home.traits) || [];
   $("wr-all").hidden = !c.end;
-  $("wr-all").replaceChildren(...pins.map(id => all.find(t => t.id === id)).filter(Boolean)
-    .map(t => Object.assign(document.createElement("li"), { textContent: t.title })));
+  $("wr-all").replaceChildren(...(c.end ? all.map(t => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    const isOn = pins.includes(t.id);
+    b.type = "button"; b.textContent = t.title;
+    b.setAttribute("aria-pressed", String(isOn));
+    b.disabled = !isOn && pins.length >= MAX_PINS;
+    b.addEventListener("click", e => {
+      e.stopPropagation();
+      const cur = kept("pins", []);
+      keep("pins", cur.includes(t.id) ? cur.filter(x => x !== t.id) : [...cur, t.id].slice(0, MAX_PINS));
+      renderWrapped();
+    });
+    li.append(b);
+    return li;
+  }) : []));
   const pinnable = !!c.id, on = pinnable && pins.includes(c.id);
   $("wr-pin").hidden = !pinnable;
   $("wr-pin").setAttribute("aria-pressed", String(on));
@@ -1258,7 +1314,7 @@ const ENTER = {
     $("s-wrapped").style.setProperty("--w-bg", ok ? f.ground : "var(--bg)");
     $("s-wrapped").style.setProperty("--w-ink", ok ? f.ink : "var(--ink)");
     $("s-wrapped").style.setProperty("--w-accent", f.accent);
-    ui.wrapI = 0; renderWrapped();
+    ui.wrapI = ui.wrapStart || 0; ui.wrapStart = 0; renderWrapped();
   },
   async link(id) { await renderLink(id); },
   async home() { await loadHome(); renderHome(); },

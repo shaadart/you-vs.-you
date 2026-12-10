@@ -109,6 +109,20 @@ DEFENCES = {  # your usual answer to 1.e4, as Black
     "d5": "Scandinavian",
     "Nf6": "Alekhine's knight",
 }
+DEFENCES_D4 = {  # your usual answer to 1.d4, as Black
+    "d5": "Classical against d4",
+    "Nf6": "Indian fighter",
+    "g6": "Modern against d4",
+    "f5": "Dutch daring",
+    "c5": "Benoni spark",
+    "e6": "Patient against d4",
+}
+TEMPO_TRAITS = {
+    "bullet": ("Bullet instinct", "You play before the clock can blink."),
+    "blitz": ("Blitz regular", "Your chess lives on a five-minute clock."),
+    "rapid": ("Rapid thinker", "You like room to think before you move."),
+    "classical": ("Classical mind", "You treat a game like a conversation, not a sprint."),
+}
 
 
 def traits(profile, games: list[GameRow], ratings: dict[str, int]) -> list[dict[str, Any]]:
@@ -141,7 +155,7 @@ def traits(profile, games: list[GameRow], ratings: dict[str, int]) -> list[dict[
                             "id": f"{name}:{side}",
                             "title": TITLES[name][side],
                             "line": PHRASES[name][side],
-                            "fact": f"SIGNAL Z {z:.1f}",
+                            "fact": f"MEASURED HABIT · Z {z:.1f}",
                         },
                     )
                 )
@@ -175,12 +189,16 @@ def traits(profile, games: list[GameRow], ratings: dict[str, int]) -> list[dict[
                     },
                 )
             )
-    board.push_san("e4")
-    reply = profile.book.get(position_key(board)) or {}
-    if sum(reply.values()) >= 20:
+    e4_san = None
+    e4_board = chess.Board()
+    e4_board.push_san("e4")
+    reply = profile.book.get(position_key(e4_board)) or {}
+    e4_total = sum(reply.values())
+    if e4_total >= 20:
         uci, n = max(reply.items(), key=lambda kv: kv[1])
-        san = board.san(chess.Move.from_uci(uci))
-        if san in DEFENCES and n / sum(reply.values()) >= 0.4:
+        san = e4_board.san(chess.Move.from_uci(uci))
+        if san in DEFENCES and n / e4_total >= 0.4:
+            e4_san = san
             out.append(
                 (
                     2.5,
@@ -188,10 +206,49 @@ def traits(profile, games: list[GameRow], ratings: dict[str, int]) -> list[dict[
                         "id": f"defence:{san}",
                         "title": DEFENCES[san],
                         "line": f"Against 1.e4 you answer {san}.",
-                        "fact": f"{n / sum(reply.values()):.0%} OF {sum(reply.values()):,} TIMES",
+                        "fact": f"{n / e4_total:.0%} OF {e4_total:,} TIMES",
                     },
                 )
             )
+    d4_board = chess.Board()
+    d4_board.push_san("d4")
+    d4_reply = profile.book.get(position_key(d4_board)) or {}
+    d4_total = sum(d4_reply.values())
+    if d4_total >= 20:
+        uci, n = max(d4_reply.items(), key=lambda kv: kv[1])
+        san = d4_board.san(chess.Move.from_uci(uci))
+        if san in DEFENCES_D4 and n / d4_total >= 0.4:
+            if san == "g6" and e4_san == "g6":
+                # Same fianchetto against both main openings: upgrade the existing trait
+                out = [
+                    (
+                        s,
+                        {
+                            "id": "defence:g6",
+                            "title": "Fianchetto soul",
+                            "line": "Against 1.e4 and 1.d4 alike, you reach for g6.",
+                            "fact": (
+                                f"{n / d4_total:.0%} VS 1.d4 · "
+                                f"{max(reply.values()) / e4_total:.0%} VS 1.e4"
+                            ),
+                        },
+                    )
+                    if t["id"] == "defence:g6"
+                    else (s, t)
+                    for s, t in out
+                ]
+            else:
+                out.append(
+                    (
+                        2.3,
+                        {
+                            "id": f"d4:{san}",
+                            "title": DEFENCES_D4[san],
+                            "line": f"Against 1.d4 you answer {san}.",
+                            "fact": f"{n / d4_total:.0%} OF {d4_total:,} TIMES",
+                        },
+                    )
+                )
     fast, slow = (
         ratings.get("tempo-bullet") or ratings.get("tempo-blitz"),
         ratings.get("tempo-classical") or ratings.get("tempo-rapid"),
@@ -220,7 +277,72 @@ def traits(profile, games: list[GameRow], ratings: dict[str, int]) -> list[dict[
                 },
             )
         )
-    years = sorted({g.year for g in games if g.year})
+    tempo_counts: dict[str, int] = {}
+    for g in games:
+        if g.time_class in TEMPO_TRAITS:
+            tempo_counts[g.time_class] = tempo_counts.get(g.time_class, 0) + 1
+    tempo_total = sum(tempo_counts.values())
+    if tempo_total >= 50:
+        top_tempo, top_n = max(tempo_counts.items(), key=lambda kv: kv[1])
+        if top_n / tempo_total >= 0.45:
+            title, line = TEMPO_TRAITS[top_tempo]
+            out.append(
+                (
+                    1.8,
+                    {
+                        "id": f"tempo:{top_tempo}",
+                        "title": title,
+                        "line": line,
+                        "fact": f"{top_n / tempo_total:.0%} OF {tempo_total:,} GAMES",
+                    },
+                )
+            )
+    lengths = [len(g.moves) for g in games if g.moves]
+    if len(lengths) >= 100:
+        avg_moves = sum(lengths) / len(lengths) / 2
+        if avg_moves >= 38:
+            out.append(
+                (
+                    1.7,
+                    {
+                        "id": "grinder",
+                        "title": "Endgame fighter",
+                        "line": "You make people prove every win.",
+                        "fact": f"{avg_moves:.0f} MOVES ON AVERAGE",
+                    },
+                )
+            )
+        elif avg_moves <= 25:
+            out.append(
+                (
+                    1.7,
+                    {
+                        "id": "sprinter",
+                        "title": "Quick decider",
+                        "line": "Your games are settled early.",
+                        "fact": f"{avg_moves:.0f} MOVES ON AVERAGE",
+                    },
+                )
+            )
+    year_counts: dict[str, int] = {}
+    for g in games:
+        if g.year:
+            year_counts[g.year] = year_counts.get(g.year, 0) + 1
+    years = sorted(year_counts)
+    if len(years) >= 3:
+        peak_year, peak_n = max(year_counts.items(), key=lambda kv: kv[1])
+        if peak_n >= 300:
+            out.append(
+                (
+                    1.6,
+                    {
+                        "id": f"peak:{peak_year}",
+                        "title": f"{peak_year} was yours",
+                        "line": f"You played more chess in {peak_year} than any other year.",
+                        "fact": f"{peak_n:,} GAMES IN {peak_year}",
+                    },
+                )
+            )
     if len(games) >= 1000:
         out.append(
             (
