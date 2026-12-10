@@ -315,6 +315,71 @@ function signatureOf(t) {
   return { move: "1." + m.san, uci, share: c / total };
 }
 
+// Your answers to 1.e4 and 1.d4 as Black and your rating at each speed (the desktop's
+// TwinService.style), for the profile.
+function styleOf(t) {
+  if (!t) return null;
+  const replies = [];
+  for (const first of ["e2e4", "d2d4"]) {
+    const c = new Chess();
+    const opening = c.move({ from: first.slice(0, 2), to: first.slice(2, 4) }).san;
+    const counts = t.book && t.book[c.fen().split(" ").slice(0, 3).join(" ") + " -"];
+    if (!counts || !Object.keys(counts).length) continue;
+    const [uci, n] = Object.entries(counts).reduce((a, x) => (x[1] > a[1] ? x : a));
+    const total = Object.values(counts).reduce((s, x) => s + x, 0);
+    replies.push({ after: "1." + opening, move: "1..." + c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san, share: n / total });
+  }
+  const speeds = {};
+  for (const [k, r] of Object.entries(t.tempo_ratings || {})) speeds[k.slice(6)] = r;
+  return { replies, speeds };
+}
+
+/* ------------------------------------------------------------------ what would you play here? */
+// A position from your own book that you have faced often and answered more than one way
+// (the desktop's glimpse): your usual move is the answer, and your Twin says what it would play.
+const GLIMPSE_SEEN = 8;
+const glimpses = {};
+let glimpseId = 0;
+function glimpsePositions(t) {
+  const out = [];
+  for (const [key, counts] of Object.entries((t && t.book) || {})) {
+    const seen = Object.values(counts).reduce((s, x) => s + x, 0);
+    if (seen < GLIMPSE_SEEN || Math.max(...Object.values(counts)) > 0.9 * seen) continue;
+    const placement = key.split(" ")[0];
+    if (placement === START_KEY.split(" ")[0] || (placement.match(/[a-z]/gi) || []).length < 24) continue;  // the opening, not move 1
+    out.push({ fen: key + " 0 1", seen });
+  }
+  return out;
+}
+async function glimpse() {
+  const t = await kv.get("twin");
+  const all = glimpsePositions(t);
+  if (!all.length) return { mode: "none" };
+  const { fen, seen } = all[Math.floor(Math.random() * all.length)];
+  const c = new Chess(fen), id = ++glimpseId;
+  glimpses[id] = fen;
+  return { id, mode: "yours", fen, orientation: c.turn() === "w" ? "white" : "black", last_move: null, seen,
+    legal: c.moves({ verbose: true }).map((m) => ({ uci: uciOf(m), san: m.san })),
+    position: String(Math.abs([...fen].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7)) % 1e6).padStart(6, "0"),
+    number: "" };
+}
+async function glimpseAnswer(b) {
+  const fen = glimpses[b.id];
+  if (!fen) throw new Error("that position has gone; take another");
+  const t = await kv.get("twin"), c = new Chess(fen);
+  const m = c.moves({ verbose: true }).find((x) => uciOf(x) === b.uci);
+  if (!m) throw new Error(`illegal move ${b.uci}`);
+  const here = t.book[fen.split(" ").slice(0, 4).join(" ")] || {};
+  const seen = Object.values(here).reduce((s, x) => s + x, 0);
+  const usual = Object.keys(here).reduce((a, u) => (a === null || here[u] > here[a] ? u : a), null);
+  const san = (u) => new Chess(fen).move(toMove(u)).san;
+  const { engine, runPrior } = await ready();
+  const lp = (await new Twin(t, runPrior, engine, Chess).analyze(new Chess(fen))).final;
+  const top = Object.keys(lp).sort((a, x) => lp[x] - lp[a]).slice(0, 3).map((u) => ({ uci: u, san: san(u), p: Math.exp(lp[u]) }));
+  return { mode: "yours", you: { uci: b.uci, san: m.san, count: here[b.uci] || 0, p: Math.exp(lp[b.uci] ?? -Infinity) },
+    usual: usual && { uci: usual, san: san(usual), count: here[usual] }, seen, twin: top };
+}
+
 async function home() {
   const t = await kv.get("twin");
   const saved = await loadGame();
@@ -322,7 +387,7 @@ async function home() {
   for (const l of LEGENDS) facts[l.slug] = { rating: l.rating };
   return {
     player: t ? t.player : null, has_twin: !!t, games: t ? gamesOf(t) : 0, rating: t ? t.elo : null,
-    built: t ? t.created_at : null, last_game: t ? t.last_game : null, signature: signatureOf(t),
+    built: t ? t.created_at : null, last_game: t ? t.last_game : null, signature: signatureOf(t), style: styleOf(t),
     job: null, setup: { ready: true, missing: [], problem: null }, update: null,
     game: saved && !saved.over && saved.moves.length ? { version: saved.view.label, plies: saved.moves.length } : null,
     legends: LEGENDS.map((l) => l.slug), legend_facts: facts,
@@ -344,8 +409,10 @@ async function follow(id) {
   const problem = validateTwin(twin);
   if (problem) throw new Error(problem);
   const all = (await kv.get("shared")) || {};
+  const first = !all[id];
   all[id] = { ...info, twin, followed: (all[id] && all[id].followed) || Date.now(), changed: false, gone: false };
   await kv.put("shared", all);
+  if (first) Cloud.countDownload(id).catch(() => {});  // its "played by": once per phone
   return { followed: id, name: info.name };
 }
 async function checkShared(force) {
@@ -372,6 +439,8 @@ async function checkShared(force) {
 
 const routes = {
   "GET /api/home": home,
+  "GET /api/glimpse": glimpse,
+  "POST /api/glimpse": glimpseAnswer,
   "POST /api/shared/peek": async (b) => {
     const id = Cloud.botIdOf(b.link);
     if (!id) throw new Error("That isn't a You vs. You link.");

@@ -33,7 +33,7 @@ const r1 = await C.publishTwin(A, big, tok("alice"));
 assert.equal(r1.version, 1);
 assert.ok(r1.parts >= 2, `parts ${r1.parts}`);
 const small = { player: "alice", elo: 1510, games: { lichess: 10 }, book: {} };
-const r2 = await C.publishTwin(A, small, tok("alice"), { move: "1.e4", share: 0.62 });
+const r2 = await C.publishTwin(A, small, tok("alice"), { move: "1.e4", share: 0.62 }, { bio: "Fast and stubborn.", speeds: { blitz: 1060, rapid: 1351 } });
 assert.deepEqual([r2.version, r2.parts], [2, 1]);
 assert.equal((await req("GET", "/bots/twin-alice/parts/1", "alice")).status, 404);
 
@@ -49,6 +49,18 @@ assert.deepEqual(JSON.parse(back), small);
 const info = await C.botInfo("twin-alice");
 assert.deepEqual([info.name, info.version, info.games, info.rating, info.opens], ["Alice", 2, 10, 1510, { move: "1.e4", share: 0.62 }]);
 assert.deepEqual((await C.fetchBot("twin-alice")).twin, small);
+assert.equal(info.bio, "Fast and stubborn.");
+assert.deepEqual(info.speeds, { blitz: 1060, rapid: 1351 });
+// played by: anyone adds one, nobody sets or lowers it
+assert.equal(await C.downloads("twin-alice"), 0);
+await C.countDownload("twin-alice");
+await C.countDownload("twin-alice");
+assert.equal(await C.downloads("twin-alice"), 2);
+await refuses(req("PATCH", "/counts/twin-alice", undefined, { fields: { downloads: { integerValue: "999" } } }));
+await refuses(req("PATCH", "/counts/twin-alice", "bob", { fields: { downloads: { integerValue: "1" } } }));
+await refuses(req("PATCH", "/counts/twin-new", undefined, { fields: { downloads: { integerValue: "50" } } }));
+await refuses(req("DELETE", "/counts/twin-alice", "alice"));
+await refuses(req("GET", "/counts"));
 const vs = await C.versions(["twin-alice", "twin-nobody"]);
 assert.deepEqual(Object.keys(vs), ["twin-alice"]);
 assert.equal(vs["twin-alice"].version, 2);
@@ -72,6 +84,8 @@ await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, listed
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, opens: { stringValue: "x".repeat(13) } } }));
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, opens_share: { integerValue: "101" } } }));
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, email: { stringValue: "a@b" } } }));
+await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, bio: { stringValue: "x".repeat(161) } } }));
+await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, speeds: { mapValue: { fields: { daily: { integerValue: "1" } } } } } }));
 await refuses(req("PATCH", "/bots/stolen", "bob", { fields: f }));  // a bot claiming someone else
 await refuses(req("PATCH", "/bots/twin-x", undefined, { fields: f }));  // signed out
 

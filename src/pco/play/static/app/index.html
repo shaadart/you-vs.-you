@@ -166,10 +166,10 @@
     <ul id="find-actions" class="bot-list find-actions" aria-live="polite" hidden></ul>
     <p class="label section-label" data-group="bots-yours">Yours</p>
     <ul id="bots-yours" class="bot-list"></ul>
-    <p class="label section-label" data-group="bots-shared">Shared with you</p>
+    <p class="label section-label" data-group="bots-shared">Downloaded</p>
     <ul id="bots-shared" class="bot-list"></ul>
     <div id="shared-empty" class="shared-empty">
-      <p class="where-note">A friend’s bot lands here when they send you its link. It updates itself each time they rebuild it.</p>
+      <p class="where-note">Open a link a friend sends you and their bot lands here. It updates itself each time they rebuild it.</p>
     </div>
     <label class="row-link file-link" id="bots-open-label"><span class="plus-mark" aria-hidden="true">↥</span><span class="rl-main">Open a bot file</span><span class="rl-meta">.JSON FROM YOU VS. YOU</span><input id="bots-open" type="file" accept=".json,application/json"></label>
     <p id="bots-notice" class="notice" hidden></p>
@@ -184,7 +184,7 @@
       <div id="link-name" class="you second legend"></div>
       <p id="link-bio" class="bio" aria-live="polite"></p>
       <a id="link-back" class="quiet" href="#/bots" hidden>Back to Bots</a>
-      <button id="link-follow" class="cta" hidden>Follow and play</button>
+      <button id="link-follow" class="cta" hidden>Download and play</button>
       <p id="link-facts" class="machine basis"></p>
       <p id="link-notice" class="notice" role="alert" hidden></p>
     </div>
@@ -206,7 +206,7 @@
         <button data-side="white">White</button><button data-side="black">Black</button><button data-side="either">Either</button>
       </div>
       <p id="meet-notice" class="notice" hidden></p>
-      <button id="meet-unfollow" class="quiet unfollow" hidden>Unfollow</button>
+      <div class="meet-more"><button id="meet-fav" class="quiet fav" type="button" aria-pressed="false" hidden>Add to favourites</button><button id="meet-unfollow" class="quiet unfollow" hidden>Remove from this phone</button></div>
     </div>
   </section>
 
@@ -303,8 +303,33 @@
   </section>
 
   <!-- YOU: a portrait, your years, the way to settings -->
-  <section id="s-you" class="screen column portrait" hidden>
-    <a id="you-face" class="you-face" href="#/face/you" aria-label="Change your face"></a>
+  <section id="s-you" class="screen column portrait profile" hidden>
+    <!-- a profile you curate: who you are at the board, private until you share it -->
+    <header class="pf-head">
+      <a id="you-face" class="you-face" href="#/face/you" aria-label="Change your face"></a>
+      <ul class="pf-counts" aria-label="You in numbers">
+        <li><b id="pf-games">–</b><span>GAMES</span></li>
+        <li><b id="pf-rating">–</b><span>RATING</span></li>
+        <li><b id="pf-downloads">–</b><span>PLAYED BY</span></li>
+      </ul>
+    </header>
+    <h1 class="pf-name"><span class="you-human">you</span><span id="pf-name" class="you-pixel">YOU</span></h1>
+    <p id="pf-handle" class="machine pf-handle"></p>
+    <div class="pf-bio-wrap">
+      <button id="pf-bio" class="pf-bio" type="button"></button>
+      <form id="pf-bio-form" class="pf-bio-form" hidden>
+        <label class="sr-only" for="pf-bio-in">A line about your chess</label>
+        <input id="pf-bio-in" type="text" maxlength="160" autocomplete="off" placeholder="Fast, stubborn, loves an early h4.">
+        <button class="quiet" type="submit">Save</button>
+      </form>
+    </div>
+    <div class="actions pf-actions"><button class="cta" id="you-play">Play yourself</button><button id="pf-share" class="quiet" type="button" hidden>Share your profile</button></div>
+    <p id="pf-state" class="machine pf-state"></p>
+
+    <section id="pf-style-wrap" class="pf-style" hidden>
+      <p class="label">Your style</p>
+      <ul id="pf-style" class="pf-facts"></ul>
+    </section>
     <div id="twin-body">
       <h1 class="you-year"><span class="you-human">you</span><span class="you-pixel">YOU <span class="year" id="twin-year"></span></span></h1>
       <p id="twin-counts" class="machine counts"></p>
@@ -318,15 +343,22 @@
         <p id="twin-machine" class="machine"></p>
         <p class="human" style="font-size:15px">A reconstruction from your moves. It imitates what you did, not who you are.</p>
       </div>
-      <div class="actions" style="margin-top:36px"><button class="cta" id="you-play">Play yourself</button></div>
     </div>
     <div id="twin-none" hidden>
       <h1 class="headline">Your Twin isn't here yet.</h1>
       <p class="lede">Bring your games. Your Twin learns your moves and plays them back.</p>
       <div class="actions" style="margin-top:36px"><button class="cta" data-go="start">Bring your games</button></div>
     </div>
+    <section class="pf-bots" aria-labelledby="pf-bots-label">
+      <p id="pf-bots-label" class="label">Your bots</p>
+      <div class="pf-tabs" role="tablist" aria-label="Your bots">
+        <button role="tab" data-tab="played" aria-selected="true">Played</button><button role="tab" data-tab="downloaded" aria-selected="false">Downloaded</button><button role="tab" data-tab="favourites" aria-selected="false">Favourites</button>
+      </div>
+      <ul id="pf-grid" class="pf-grid" role="tabpanel"></ul>
+      <p id="pf-grid-empty" class="where-note" hidden></p>
+    </section>
     <section id="account" class="account" hidden>
-      <p class="label">Account</p>
+      <p class="label">Your profile online</p>
       <div id="acct-out">
         <p class="acct-line">Sign in to share your Twin. Never needed to play.</p>
         <div class="actions"><button id="acct-in" class="cta">Continue with Google</button></div>

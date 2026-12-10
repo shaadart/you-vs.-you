@@ -17,6 +17,9 @@ const store = {
   set(k, v) { try { localStorage.setItem("pco." + k, v); } catch (e) { /* storage unavailable */ } },
 };
 const PHONE = platform === "phone";
+// JSON kept on this device: how often you played each bot, your favourites, your line
+const kept = (k, d) => { try { return JSON.parse(store.get(k, "")) ?? d; } catch { return d; } };
+const keep = (k, v) => store.set(k, JSON.stringify(v));
 document.documentElement.dataset.platform = platform;
 
 let home = null, state = null, reflection = null, versions = [], progress = L.emptyProgress();
@@ -175,16 +178,19 @@ const today = () => { const d = new Date(); return `${WEEKDAY[d.getDay()]} ${Str
 // "You": positions you have faced many times, answered against your own history (the
 // desktop's glimpse). Only where there is a Twin and a server to ask.
 const YOU = { slug: "you", short: "yourself", place: "", life: "" };
-const canGuessYourself = () => !PHONE && !!(home && home.has_twin) && ui.youOk !== false;
+const canGuessYourself = () => !!(home && home.has_twin) && ui.youOk !== false;
+const glimpseItem = g => ({ you: true, gid: g.id, fen: g.fen, color: g.orientation, last: g.last_move, seen: g.seen,
+  position: g.position, legal: g.legal.map(m => [m.uci, m.san]), move: null, san: null, bot: [], p: 0, ply: 0 });
 async function yourPositions(k = L.LESSON_SIZE) {
   const out = [];
+  // the position Home asked about comes first
+  if (ui.homeGlimpse) { out.push(glimpseItem(ui.homeGlimpse)); ui.homeGlimpse = null; ui.glimpse = undefined; }
   for (let i = 0; i < k * 2 && out.length < k; i++) {
     const r = await request("/api/glimpse");
     if (!r.ok || r.data.mode !== "yours") break;
     const g = r.data;
     if (out.some(x => x.fen === g.fen)) continue;
-    out.push({ you: true, gid: g.id, fen: g.fen, color: g.orientation, last: g.last_move, seen: g.seen,
-      position: g.position, legal: g.legal.map(m => [m.uci, m.san]), move: null, san: null, bot: [], p: 0, ply: 0 });
+    out.push(glimpseItem(g));
   }
   return out;
 }
@@ -220,7 +226,7 @@ function renderLesson() {
   $("today-head").textContent = `Think like ${l.short}.`;
   $("today-lede").textContent = lesson.done ? "" : first && lesson.i === 0 && !a
     ? mine ? "Five positions you have faced many times. Play what you would play." : `Five positions from his games. Find the move he played.`
-    : PHONE || window.innerWidth <= 860 ? "" : `${l.place}, ${l.life}.`;
+    : mine ? "Positions you keep reaching. Play what you would play." : PHONE || window.innerWidth <= 860 ? "" : `${l.place}, ${l.life}.`;
   renderLessonWho();
   $("lesson-dots").replaceChildren(...lesson.items.map((_, k) => {
     const li = document.createElement("li"), ans = lesson.answers[k];
@@ -614,7 +620,7 @@ async function renderLink(id) {
   $("link-facts").innerHTML = segs([linked.rating ? `RATING ${linked.rating}` : "", linked.games ? plural(linked.games, "game").toUpperCase() : "",
     linked.updated ? `UPDATED ${dayMonth(linked.updated)}` : ""]) + taste(linked.opens);
   $("link-follow").hidden = false;
-  $("link-follow").textContent = linked.following ? "Play" : "Follow and play";
+  $("link-follow").textContent = linked.following ? "Play" : "Download and play";
 }
 $("link-follow").addEventListener("click", async () => {
   if (!linked) return;
@@ -623,7 +629,7 @@ $("link-follow").addEventListener("click", async () => {
     btn.disabled = true; btn.textContent = "Downloading…";
     const r = await request("/api/shared/follow", { id: linked.id });
     btn.disabled = false;
-    if (!r.ok) { btn.textContent = "Follow and play"; $("link-notice").hidden = false; $("link-notice").textContent = r.data.error; return; }
+    if (!r.ok) { btn.textContent = "Download and play"; $("link-notice").hidden = false; $("link-notice").textContent = r.data.error; return; }
     await loadHome();
   }
   go("meet", "shared:" + linked.id);
@@ -710,11 +716,23 @@ function renderHome() {
   const done = st.today, m = L.match(progress, slug);
   $("home-lesson-meta").innerHTML = segs(done ? ["DONE", m == null ? "" : `${lg.short.toUpperCase()} ${Math.round(m * 100)}%`]
     : [`THINK LIKE ${lg.short.toUpperCase()}`, `${L.LESSON_SIZE} POSITIONS`]);
-  // your usual first move as White, from your Twin's own book
-  const sig = twin && home.signature;
-  $("home-figure").hidden = !sig;
-  $("s-home").classList.toggle("with-board", !!sig);
-  if (sig) {
+  // What would you play here? A position you keep reaching, from your own games. Without one,
+  // your usual first move as White, from your Twin's own book.
+  const sig = twin && home.signature, gl = twin && ui.glimpse && ui.glimpse.mode === "yours" ? ui.glimpse : null;
+  $("home-figure").hidden = !(sig || gl);
+  $("s-home").classList.toggle("with-board", !!(sig || gl));
+  $("home-figure").classList.toggle("asks", !!gl);
+  $("home-board").setAttribute("tabindex", gl ? "0" : "-1");
+  if (twin && ui.glimpse === undefined) {  // once per visit: ask for a position, then draw again
+    ui.glimpse = null;
+    request("/api/glimpse").then(r => { ui.glimpse = r.ok ? r.data : { mode: "none" }; if (ui.route === "home") renderHome(); });
+  }
+  if (gl) {
+    $("home-prompt").textContent = "What would you play here?";
+    $("home-sig").innerHTML = `YOU HAVE BEEN HERE ${n(gl.seen)} TIMES · TAP THE BOARD TO ANSWER`;
+    $("home-board").setAttribute("aria-label", `A position from your games, ${gl.orientation} to move. Activate to answer.`);
+    homeBoard.render({ pieces: parseBoard(gl.fen), orientation: gl.orientation, arrows: [] });
+  } else if (sig) {
     $("home-prompt").textContent = `As White, you open ${sig.move}.`;
     $("home-sig").innerHTML = `<span class="san">${esc(sig.move)}</span> IN ${Math.round(sig.share * 100)}% OF YOUR GAMES AS WHITE`;
     $("home-board").setAttribute("aria-label", `The starting position. Your usual first move, ${sig.move}, is drawn as an arrow.`);
@@ -722,6 +740,14 @@ function renderHome() {
   }
 }
 $("home-lesson").addEventListener("click", () => { ui.lessonSlug = null; go("today", "lesson"); });
+// the asked position opens as the first of a lesson about yourself
+function answerHomeGlimpse() {
+  if (!ui.glimpse || ui.glimpse.mode !== "yours") return;
+  ui.homeGlimpse = ui.glimpse; ui.lessonSlug = "you"; ui.youOk = true; lesson = null;
+  go("today", "lesson");
+}
+$("home-board").addEventListener("click", answerHomeGlimpse);
+$("home-board").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); answerHomeGlimpse(); } });
 
 /* ------------------------------------------------------------ welcome and start */
 $("welcome-go").addEventListener("click", () => { store.set("welcomed", "1"); go("start"); });
@@ -1040,6 +1066,83 @@ async function loadHome() {
   if (r.ok) home = r.data;
   return r.ok;
 }
+/* ------------------------------------------------------------ you: your profile */
+// A page about you at the board: three numbers, a line you write, your style from your own
+// book, and the bots you play. Private until you share it (Account, below).
+function botLabel(key) {
+  if (key === "you") return home && home.has_twin ? "Your Twin" : null;
+  if (key.startsWith("bot:")) { const l = legend(key.slice(4)); return l ? l.name : null; }
+  if (key.startsWith("player:")) return ((home && home.others) || []).some(o => o.name === key.slice(7)) ? key.slice(7) : null;
+  if (key.startsWith("shared:")) { const x = ((home && home.shared) || []).find(o => o.id === key.slice(7)); return x ? x.name : null; }
+  return null;
+}
+function profileTile(key, meta) {
+  const name = botLabel(key);
+  if (!name) return null;
+  const li = document.createElement("li"), b = document.createElement("button");
+  b.className = "pf-tile"; b.type = "button";
+  b.append(faceEl(key === "you" ? "you" : key));
+  const nm = document.createElement("span"); nm.className = "pf-tile-name"; nm.textContent = name;
+  const mt = document.createElement("span"); mt.className = "pf-tile-meta"; mt.textContent = meta;
+  b.append(nm, mt);
+  b.addEventListener("click", () => go("meet", key === "you" ? undefined : key));
+  li.append(b);
+  return li;
+}
+function renderProfileGrid() {
+  const tab = ui.pfTab || "played", plays = kept("plays", {});
+  for (const b of document.querySelectorAll(".pf-tabs [role=tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+  let tiles = [], empty = "";
+  if (tab === "played") {
+    tiles = Object.entries(plays).sort((a, b) => b[1] - a[1]).map(([k, c]) => profileTile(k, plural(c, "game").toUpperCase()));
+    empty = "Games you start here show up in this row, most played first.";
+  } else if (tab === "downloaded") {
+    tiles = ((home && home.shared) || []).map(x => profileTile("shared:" + x.id, x.rating ? `RATING ${x.rating}` : ""));
+    empty = PHONE ? "Bots friends send you by link land here." : "Bots friends send by link open in the Android app.";
+  } else {
+    tiles = kept("favs", []).map(k => profileTile(k, plays[k] ? plural(plays[k], "game").toUpperCase() : ""));
+    empty = "Mark a bot as a favourite before a game, and it stays here.";
+  }
+  tiles = tiles.filter(Boolean);
+  $("pf-grid").replaceChildren(...tiles);
+  $("pf-grid-empty").hidden = tiles.length > 0;
+  $("pf-grid-empty").textContent = empty;
+}
+for (const b of document.querySelectorAll(".pf-tabs [role=tab]"))
+  b.addEventListener("click", () => { ui.pfTab = b.dataset.tab; renderProfileGrid(); });
+const SPEED = { bullet: "Bullet", blitz: "Blitz", rapid: "Rapid", classical: "Classical" };
+function renderProfile() {
+  const h = home || {}, twin = !!h.has_twin, st = h.style || { replies: [], speeds: {} };
+  $("pf-name").textContent = (h.player || "you").toUpperCase();
+  $("pf-handle").textContent = h.player ? `@${h.player}` : "";
+  $("pf-games").textContent = twin && h.games ? n(h.games) : "–";
+  $("pf-rating").textContent = twin && h.rating ? String(h.rating) : "–";
+  const bio = store.get("bio", "");
+  $("pf-bio").textContent = bio || (twin ? "Add a line about your chess." : "");
+  $("pf-bio").classList.toggle("empty", !bio);
+  $("pf-bio").hidden = !twin;
+  const facts = [];
+  if (h.signature) facts.push(["As White", `<span class="san">${esc(h.signature.move)}</span>`, `${Math.round(h.signature.share * 100)}% OF YOUR GAMES AS WHITE`]);
+  for (const r of st.replies) facts.push([`Against <span class="san">${esc(r.after)}</span>`, `<span class="san">${esc(r.move)}</span>`, `${Math.round(r.share * 100)}% OF THE TIME`]);
+  const speeds = Object.entries(SPEED).filter(([k]) => st.speeds[k]).map(([k, label]) => `${label} ${st.speeds[k]}`);
+  $("pf-style").innerHTML = facts.map(([what, move, share]) =>
+    `<li><span class="pf-what">${what}</span><span class="pf-move">${move}</span><span class="pf-share machine">${share}</span></li>`).join("")
+    + (speeds.length ? `<li class="pf-speeds"><span class="pf-what">By speed</span><span class="machine">${speeds.map(esc).join(" · ").toUpperCase()}</span></li>` : "");
+  $("pf-style-wrap").hidden = !twin || (!facts.length && !speeds.length);
+  renderProfileGrid();
+}
+$("pf-bio").addEventListener("click", () => {
+  $("pf-bio-in").value = store.get("bio", "");
+  $("pf-bio").hidden = true; $("pf-bio-form").hidden = false; $("pf-bio-in").focus();
+});
+$("pf-bio-form").addEventListener("submit", e => {
+  e.preventDefault();
+  store.set("bio", $("pf-bio-in").value.trim().slice(0, 160));
+  $("pf-bio-form").hidden = true; $("pf-bio").hidden = false;
+  renderProfile();
+});
+$("pf-share").addEventListener("click", () => (me ? $("acct-publish") : $("acct-in")).click());
+
 const ENTER = {
   async today(param) {
     await loadHome();
@@ -1081,6 +1184,7 @@ const ENTER = {
     if (fk) $("meet-face").replaceChildren(faceEl(fk, `${l.short}'s face`));
     $("meet-bio").hidden = !l;
     $("meet-unfollow").hidden = !(someone && someone.id);
+    renderFav();
     if (l) {
       $("meet-bio").textContent = l.bio;
       $("versions").replaceChildren();
@@ -1121,11 +1225,14 @@ const ENTER = {
   },
   async you() {
     await loadHome();
+    renderProfile();
     renderAccount();
     $("you-face").replaceChildren(faceEl("you"), Object.assign(document.createElement("span"), { className: "you-face-l", textContent: "Change your face" }));
     const r = await request("/api/twin");
     $("twin-body").hidden = !r.ok; $("twin-none").hidden = r.ok;
     if (r.ok) renderPortrait(r.data);
+    // your openings are told once, in Your style above
+    for (const li of $("observations").children) if (/^(As White, you begin|Against 1\.)/.test(li.textContent.trim())) li.hidden = true;
     if (r.ok && PHONE) {  // a bot file carries no decision counts or years: say only what it knows
       const t = r.data;
       $("twin-counts").textContent = `${n(t.games)} GAMES${t.last_game ? " · UP TO " + dmy(t.last_game) : ""}`;
@@ -1209,6 +1316,8 @@ async function meet() {
   const color = ui.side === "either" ? (Math.random() < 0.5 ? "white" : "black") : ui.side;
   const r = await request("/api/new", ui.bot ? { bot: ui.bot, color } : { version: ui.version, color });
   if (!r.ok) { $("meet-notice").hidden = false; $("meet-notice").textContent = r.data.error; return false; }
+  const key = !ui.bot ? "you" : /^(player|shared):/.test(ui.bot) ? ui.bot : "bot:" + ui.bot;
+  keep("plays", { ...kept("plays", {}), [key]: (kept("plays", {})[key] || 0) + 1 });
   ui.overSeen = false; ui.flipped = false; ui.selected = null; ui.promo = null; ui.whisperPly = null; ui.viewPly = null;
   reflection = null; clearWhisper();
   applyGame(r);
@@ -1219,8 +1328,22 @@ async function meet() {
   return true;
 }
 $("meet-play").addEventListener("click", meet);
-// Unfollow: the bot leaves this phone; the link still works if you open it again.
-armed($("meet-unfollow"), "Tap again: it leaves this phone", async () => {
+// Favourites: any bot but your own Twin, kept on this device for your profile.
+const meetKey = () => (!ui.bot ? null : /^(player|shared):/.test(ui.bot) ? ui.bot : "bot:" + ui.bot);
+function renderFav() {
+  const k = meetKey(), on = !!k && kept("favs", []).includes(k);
+  $("meet-fav").hidden = !k;
+  $("meet-fav").setAttribute("aria-pressed", String(on));
+  $("meet-fav").textContent = on ? "In your favourites" : "Add to favourites";
+}
+$("meet-fav").addEventListener("click", () => {
+  const k = meetKey(), favs = kept("favs", []);
+  if (!k) return;
+  keep("favs", favs.includes(k) ? favs.filter(x => x !== k) : [k, ...favs]);
+  renderFav();
+});
+// Remove: the bot leaves this phone; the link still works if you open it again.
+armed($("meet-unfollow"), "Tap again to remove it", async () => {
   const id = ui.bot && ui.bot.startsWith("shared:") ? ui.bot.slice(7) : null;
   if (!id) return;
   const r = await request("/api/shared/unfollow", { id });
@@ -1251,23 +1374,35 @@ function armed(btn, warning, act) {
     act();
   });
 }
+// The profile's state line and its share button follow the account.
+function profileState(text, share) {
+  $("pf-state").textContent = text;
+  $("pf-share").hidden = !share;
+}
 async function renderAccount() {
-  if (!(await Cloud.available())) { $("account").hidden = true; return; }
+  const twin = !!(home && home.has_twin);
+  if (!(await Cloud.available())) {
+    $("account").hidden = true;
+    profileState(twin ? (PHONE ? "PRIVATE · ONLY YOU SEE THIS" : "PRIVATE · SHARE IT FROM THE PHONE APP") : "", false);
+    return;
+  }
   $("account").hidden = false;
   try { me = await Cloud.currentUser(); } catch { me = null; }
   $("acct-out").hidden = !!me; $("acct-on").hidden = !me;
-  if (!me) return;
+  if (!me) { profileState(twin ? "PRIVATE · ONLY YOU SEE THIS" : "", twin); return; }
   $("acct-name").textContent = `Signed in as ${me.name || "you"}.`;
   $("acct-mail").textContent = me.email.toUpperCase();
-  const twin = !!(home && home.has_twin);
   $("acct-publish").hidden = !twin;
   let mine = null;
   if (twin) try { mine = await Cloud.botInfo(`twin-${me.uid}`); } catch { mine = null; }
+  profileState(!twin ? "" : mine ? "PUBLIC · ANYONE WITH YOUR LINK SEES THIS PAGE" : "PRIVATE · ONLY YOU SEE THIS", twin);
+  $("pf-share").textContent = mine ? "Share your profile" : "Publish your profile";
+  if (mine) Cloud.downloads(mine.id).then(d => { $("pf-downloads").textContent = n(d); }).catch(() => {});
   $("acct-unshare").hidden = !mine;
   $("acct-publish").textContent = mine ? "Share your link" : "Share your Twin";
   // the link keeps its case: a bot's id is case-sensitive
   $("acct-pub").innerHTML = mine ? `<span class="link-text">${esc(Cloud.shareUrl(mine.id).replace(/^https:\/\//, ""))}</span> · VERSION ${mine.version}` : "";
-  $("acct-as").textContent = twin ? `Your link shows your name (${me.name || "your Google name"}), your rating and your usual first move. Your games stay on your computer.` : "";
+  $("acct-as").textContent = twin ? `Your page shows your name (${me.name || "your Google name"}), your line, your rating and your style. Anyone with the link can play your Twin. Your games stay on your computer.` : "";
 }
 async function acctDo(btn, fn) {
   btn.disabled = true; acctNotice(null);
@@ -1281,18 +1416,19 @@ $("acct-off").addEventListener("click", () => acctDo($("acct-off"), () => Cloud.
 // Followers re-download only when the version changes, so an unchanged Twin is never re-published:
 // the link is shared again as it is.
 $("acct-publish").addEventListener("click", () => acctDo($("acct-publish"), async () => {
-  const built = String((home && home.built) || ""), id = `twin-${me.uid}`;
+  const built = `${(home && home.built) || ""}|${store.get("bio", "")}`, id = `twin-${me.uid}`;
   if (store.get("shared-built", "") === built && (await Cloud.botInfo(id).catch(() => null))) return shareLink(Cloud.shareUrl(id));
   const t = await request("/api/twinfile");
   if (!t.ok) throw new Error(t.data.error);
-  const r = await Cloud.publishTwin(me, t.data, null, home && home.signature);
+  const st = (home && home.style) || {};
+  const r = await Cloud.publishTwin(me, t.data, null, home && home.signature, { bio: store.get("bio", ""), speeds: st.speeds || {} });
   store.set("shared-built", built);
   await shareLink(Cloud.shareUrl(r.id));
 }));
 armed($("acct-unshare"), "Tap again: the link stops working", () => acctDo($("acct-unshare"), async () => {
   await Cloud.unpublishTwin(me);
   store.set("shared-built", "");
-  acctNotice("Your link no longer works. Anyone who followed keeps the copy they have.", true);
+  acctNotice("Your link no longer works. Anyone who downloaded your Twin keeps the copy they have.", true);
 }));
 async function shareLink(url) {
   const share = globalThis.Capacitor?.Plugins?.Share;

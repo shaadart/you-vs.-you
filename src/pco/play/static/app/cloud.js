@@ -3,7 +3,8 @@
 // sign-in inside web views. The page talks to Firestore over REST with the user's ID token,
 // so no Firebase SDK ships in the page. The token stays in memory; it is never stored or logged.
 // Android only for now; the desktop never signs in (it builds; the paired phone publishes).
-export const PART_BYTES = 900_000;  // raw gzip bytes per part document (Firestore's limit is 1 MiB)
+export const PART_BYTES = 900_000;
+const SPEEDS = ["bullet", "blitz", "rapid", "classical"];  // raw gzip bytes per part document (Firestore's limit is 1 MiB)
 
 let config = null;  // { projectId, base? } from cloud.json, written by mobile/build.mjs
 const plugin = () => globalThis.Capacitor?.Plugins?.FirebaseAuthentication || null;
@@ -89,7 +90,8 @@ export function split(bytes, size = PART_BYTES) {
 // one atomic commit (stale parts from a bigger earlier version are deleted in the same commit).
 // opens: your Twin's usual first move as White ({ move: "1.e4", share: 0.62 }), so a link
 // shows the bot's taste before anyone downloads it.
-export async function publishTwin(me, twin, idToken = null, opens = null) {
+// profile: what your page shows besides the Twin: { bio: "a line", speeds: { blitz: 1060, ... } }
+export async function publishTwin(me, twin, idToken = null, opens = null, profile = {}) {
   idToken = idToken || await token();
   const id = `twin-${me.uid}`, name = `${docs()}/bots/${id}`.replace(/^.*?\/v1\//, "");
   const old = await call("GET", `${docs()}/bots/${id}`, idToken);
@@ -103,7 +105,10 @@ export async function publishTwin(me, twin, idToken = null, opens = null) {
       owner: str(me.uid), name: str((me.name || twin.player || "").slice(0, 100)), source: str("twin"),
       listed: bool(false), version: int(version), updated: time(new Date()),
       games: int(games), rating: int(twin.elo || 0), parts: int(parts.length),
-      ...(opens ? { opens: str(String(opens.move).slice(0, 12)), opens_share: int(Math.max(0, Math.min(100, opens.share * 100))) } : {}) } } },
+      ...(opens ? { opens: str(String(opens.move).slice(0, 12)), opens_share: int(Math.max(0, Math.min(100, opens.share * 100))) } : {}),
+      ...(profile.bio ? { bio: str(String(profile.bio).slice(0, 160)) } : {}),
+      ...(profile.speeds && Object.keys(profile.speeds).length ? { speeds: { mapValue: { fields: Object.fromEntries(
+        Object.entries(profile.speeds).filter(([k]) => SPEEDS.includes(k)).map(([k, v]) => [k, int(v)])) } } } : {}) } } },
     ...parts.map((p, n) => ({ update: { name: `${name}/parts/${n}`, fields: { data: { bytesValue: base64(p) } } } })),
   ];
   for (let n = parts.length; n < was; n++) writes.push({ delete: `${name}/parts/${n}` });
@@ -131,9 +136,11 @@ export function botIdOf(text) {
 const field = (f, k) => (f[k] ? f[k].stringValue ?? (f[k].integerValue !== undefined ? Number(f[k].integerValue) : f[k].timestampValue) : undefined);
 function infoOf(id, doc) {
   const f = doc.fields || {};
+  const sp = (f.speeds && f.speeds.mapValue && f.speeds.mapValue.fields) || {};
   return { id, name: field(f, "name") || "", version: field(f, "version") || 0, updated: field(f, "updated") || null,
     games: field(f, "games") || 0, rating: field(f, "rating") || 0, parts: field(f, "parts") || 1,
-    opens: f.opens ? { move: f.opens.stringValue, share: Number((f.opens_share || {}).integerValue || 0) / 100 } : null };
+    opens: f.opens ? { move: f.opens.stringValue, share: Number((f.opens_share || {}).integerValue || 0) / 100 } : null,
+    bio: field(f, "bio") || "", speeds: Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, Number(v.integerValue)])) };
 }
 // What a link points at, without downloading the bot.
 export async function botInfo(id) {
@@ -173,4 +180,17 @@ export async function versions(ids) {
   const out = {};
   for (const r of Array.isArray(res) ? res : []) if (r.found) out[r.found.name.split("/").pop()] = infoOf(r.found.name.split("/").pop(), r.found);
   return out;
+}
+
+/* ------------------------------------------------------------------ played by */
+// counts/{id}.downloads: one more each time a phone downloads a bot for the first time.
+// Anyone may add exactly one (firestore.rules); nobody can set it or take it away.
+export async function countDownload(id) {
+  const root = docs().replace(/^.*?\/v1\//, "");
+  await call("POST", `${docs()}:commit`, null, { writes: [{ transform: { document: `${root}/counts/${id}`,
+    fieldTransforms: [{ fieldPath: "downloads", increment: { integerValue: "1" } }] } }] });
+}
+export async function downloads(id) {
+  const doc = await call("GET", `${docs()}/counts/${id}`, null);
+  return doc ? Number(doc.fields.downloads.integerValue) : 0;
 }

@@ -82,13 +82,23 @@ async function main() {
   $("who").textContent = first;
   const games = num(f.games), rating = num(f.rating);
   const opens = f.opens && f.opens.stringValue, share = num(f.opens_share);
+  // the profile: a line they wrote, three numbers, then their style
+  const bio = f.bio && f.bio.stringValue;
+  if (bio) { $("bio").textContent = `“${bio}”`; $("bio").hidden = false; }
+  $("c-games").textContent = games ? games.toLocaleString("en-US") : "–";
+  $("c-rating").textContent = rating ? String(rating) : "–";
+  $("counts").hidden = false;
+  fetch(`${DOCS}/counts/${id}`).then(r => (r.ok ? r.json() : null))
+    .then(c => { $("c-played").textContent = c ? Number(c.fields.downloads.integerValue).toLocaleString("en-US") : "0"; })
+    .catch(() => {});
   $("facts").replaceChildren();
-  const bits = [rating ? `RATING ${rating}` : "", games ? `${games.toLocaleString("en-US")} GAMES` : ""].filter(Boolean);
-  $("facts").append(bits.join(" · "));
+  const sp = (f.speeds && f.speeds.mapValue && f.speeds.mapValue.fields) || {};
+  const speeds = ["bullet", "blitz", "rapid", "classical"].filter(k => sp[k]).map(k => `${k.toUpperCase()} ${num(sp[k])}`);
   if (opens && share) {  // a move keeps its case: 1.d4, not 1.D4
     const san = document.createElement("span"); san.className = "san"; san.textContent = opens;
-    $("facts").append(`${bits.length ? " · " : ""}OPENS `, san, ` IN ${share}% AS WHITE`);
+    $("facts").append("OPENS ", san, ` IN ${share}% AS WHITE`);
   }
+  if (speeds.length) $("facts").append(`${opens && share ? " · " : ""}${speeds.join(" · ")}`);
   if (opens) {
     $("taste").hidden = false;
     drawBoard(firstMove(opens));

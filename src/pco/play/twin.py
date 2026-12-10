@@ -214,7 +214,32 @@ class TwinService:
             "rating": self.rating_for("current") if p else None,
             "versions": len(self.versions()),
             "signature": self._signature(p.book.get(position_key(chess.Board()))) if p else None,
+            "style": self.style() if p else None,
         }
+
+    def style(self) -> dict[str, Any]:
+        """What makes the profile read as you: your usual answers to 1.e4 and 1.d4 as Black,
+        from your own book, and your latest rating at each speed."""
+        out: dict[str, Any] = {"replies": [], "speeds": {}}
+        for first in ("e2e4", "d2d4"):
+            board = chess.Board()
+            opening = board.san(chess.Move.from_uci(first))
+            board.push_uci(first)
+            counts = self.profile.book.get(position_key(board))
+            if counts:
+                uci, n = max(counts.items(), key=lambda kv: kv[1])
+                reply = board.san(chess.Move.from_uci(uci))
+                out["replies"].append(
+                    {
+                        "after": f"1.{opening}",
+                        "move": f"1...{reply}",
+                        "share": n / sum(counts.values()),
+                    }
+                )
+        for key, rating in self.current_ratings().items():
+            if key.startswith("tempo-"):
+                out["speeds"][key[6:]] = rating
+        return out
 
     # ------------------------------------------------------------- versions
     def _slice(self, version: str) -> list[GameRow]:
