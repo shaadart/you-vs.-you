@@ -70,7 +70,7 @@
       <h1 class="mirror" aria-label="You and your Twin"><span class="you-human" aria-hidden="true">you</span><span class="you-pixel" id="home-pixel" aria-hidden="true">YOU</span></h1>
       <p id="home-facts" class="machine home-facts"></p>
       <p id="home-wait" class="status-line" aria-live="polite" hidden></p>
-      <div class="actions"><button id="home-play" class="cta">Play your Twin</button></div>
+      <div class="actions thumb"><button id="home-play" class="cta">Play your Twin</button></div>
       <div class="home-rows">
         <a id="home-build" class="row-link" href="#/build" hidden><span class="pulse" aria-hidden="true"></span><span class="rl-main">See how it's going</span></a>
         <button id="home-lesson" class="row-link"><span class="mark you" aria-hidden="true"></span><span class="rl-main">Today's lesson</span><span id="home-lesson-meta" class="rl-meta"></span></button>
@@ -166,14 +166,14 @@
     <ul id="find-actions" class="bot-list find-actions" aria-live="polite" hidden></ul>
     <p class="label section-label" data-group="bots-yours">Yours</p>
     <ul id="bots-yours" class="bot-list"></ul>
-    <p class="label section-label" data-group="bots-shared">Downloaded</p>
+    <p class="label section-label" data-group="bots-shared">Saved</p>
     <ul id="bots-shared" class="bot-list"></ul>
     <div id="shared-empty" class="shared-empty">
       <p class="where-note">Bots friends send you land here.</p>
     </div>
     <label class="row-link file-link" id="bots-open-label"><span class="plus-mark" aria-hidden="true">↥</span><span class="rl-main">Open a bot file</span><input id="bots-open" type="file" accept=".json,application/json"></label>
     <p id="bots-notice" class="notice" hidden></p>
-    <p class="label section-label" data-group="bots-legends">Legends</p>
+    <p class="label section-label" data-group="bots-legends">Legends · they still play</p>
     <ul id="bots-legends" class="bot-list"></ul>
   </section>
 
@@ -324,31 +324,50 @@
         <button class="quiet" type="submit">Save</button>
       </form>
     </div>
-    <div class="actions pf-actions"><button class="cta" id="you-play">Play yourself</button><button id="pf-share" class="quiet" type="button" hidden>Share your profile</button><span id="pf-state" class="pf-state"></span></div>
+    <!-- what you are, in three or four words you chose -->
+    <ul id="pf-pins" class="pf-pins" aria-label="Your styles"></ul>
+    <button id="pf-unwrap" class="pf-unwrap" type="button" hidden><span class="pf-unwrap-k">Your chess,</span><span class="pf-unwrap-t">unwrapped</span></button>
+    <div class="actions pf-actions thumb"><button class="cta" id="you-play">Play yourself</button><button id="pf-share" class="quiet" type="button" hidden>Share your profile</button><span id="pf-state" class="pf-state"></span></div>
     <p id="pf-notice" class="notice" hidden></p>
-
-    <section id="pf-style-wrap" class="pf-style" hidden>
-      <p class="label">Your style</p>
-      <ul id="pf-style" class="pf-facts"></ul>
-    </section>
-    <div id="twin-body">
-      <ul id="observations" class="observations"></ul>
-      <div id="home-years" class="years" hidden>
-        <p class="label">You, by year</p>
-        <div id="years" class="year-row" role="list"></div>
-      </div>
-    </div>
     <div id="twin-none" hidden>
       <div class="actions"><button class="cta" data-go="start">Bring your games</button></div>
     </div>
-    <section class="pf-bots" aria-labelledby="pf-bots-label">
-      <p id="pf-bots-label" class="label">Your bots</p>
-      <div class="pf-tabs" role="tablist" aria-label="Your bots">
-        <button role="tab" data-tab="played" aria-selected="true">Played</button><button role="tab" data-tab="downloaded" aria-selected="false">Downloaded</button><button role="tab" data-tab="favourites" aria-selected="false">Favourites</button>
+
+    <nav class="pf-tabs" role="tablist" aria-label="Your page">
+      <button role="tab" data-tab="style" aria-selected="true">Style</button><button role="tab" data-tab="played" aria-selected="false">Played</button><button role="tab" data-tab="downloaded" aria-selected="false">Saved</button><button role="tab" data-tab="favourites" aria-selected="false">Loved</button>
+    </nav>
+    <div id="pf-style-panel" role="tabpanel">
+      <section id="pf-style-wrap" class="pf-style" hidden>
+        <ul id="pf-style" class="pf-facts"></ul>
+      </section>
+      <div id="twin-body">
+        <ul id="observations" class="observations"></ul>
+        <div id="home-years" class="years" hidden>
+          <p class="label">You, by year</p>
+          <div id="years" class="year-row" role="list"></div>
+        </div>
       </div>
-      <ul id="pf-grid" class="pf-grid" role="tabpanel"></ul>
+    </div>
+    <div id="pf-bots-panel" role="tabpanel" hidden>
+      <ul id="pf-grid" class="pf-grid"></ul>
       <p id="pf-grid-empty" class="where-note" hidden></p>
-    </section>
+    </div>
+  </section>
+
+  <!-- UNWRAPPED: what your games say about you, one card at a time; pin three or four -->
+  <section id="s-wrapped" class="screen wrapped" hidden>
+    <div class="wr-top"><ol id="wr-dots" class="wr-dots" aria-hidden="true"></ol><button id="wr-close" class="wr-close" type="button" aria-label="Close">×</button></div>
+    <article id="wr-card" class="wr-card" aria-live="polite">
+      <p id="wr-k" class="wr-k"></p>
+      <h1 id="wr-title" class="wr-title"></h1>
+      <p id="wr-line" class="wr-line"></p>
+      <p id="wr-fact" class="wr-fact"></p>
+      <ul id="wr-all" class="wr-all" hidden></ul>
+    </article>
+    <div class="wr-actions thumb">
+      <button id="wr-pin" class="wr-pin" type="button" aria-pressed="false">Pin to my page</button>
+      <button id="wr-next" class="cta" type="button">Next</button>
+    </div>
   </section>
 
   <!-- FACE: a bot's 32 × 32 face, from parts, a photo or a pen -->
@@ -463,6 +482,8 @@
       <p class="label">Hardware</p>
       <div class="seg" id="set-workers" role="group" aria-label="Parallel analysis"></div>
       <p id="set-workers-machine" class="machine" style="margin-top:10px"></p>
+      <div class="row" style="margin-top:18px"><span class="body">Train on</span><div class="seg" id="set-device"><button data-d="cpu">CPU</button><button data-d="gpu">GPU</button></div></div>
+      <p id="set-device-machine" class="machine" style="margin-top:10px"></p>
     </section>
     <section>
       <p class="label">Appearance</p>

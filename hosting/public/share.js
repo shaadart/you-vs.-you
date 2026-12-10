@@ -112,6 +112,9 @@ async function main() {
   // the profile: a line they wrote, three numbers, then their style
   const bio = f.bio && f.bio.stringValue;
   if (bio) { $("bio").textContent = `“${bio}”`; $("bio").hidden = false; }
+  const styles = ((f.styles && f.styles.arrayValue && f.styles.arrayValue.values) || []).map(v => v.stringValue).filter(Boolean);
+  $("styles").replaceChildren(...styles.slice(0, 4).map(t => Object.assign(document.createElement("li"), { textContent: t })));
+  $("styles").hidden = !styles.length;
   $("c-games").textContent = games ? games.toLocaleString("en-US") : "–";
   $("c-rating").textContent = rating ? String(rating) : "–";
   $("counts").hidden = false;

@@ -157,7 +157,7 @@ class Pairing:
     def bot_file(self, name: str) -> dict[str, Any]:
         app = self.app
         if name == app.twin.player and app.twin.has_twin:
-            return app.twin.profile.phone_twin(app.twin.current_ratings())
+            return app.twin.phone_file()
         if name not in [o["name"] for o in app.others()]:
             raise LookupError("there is no such bot here")
         return app.library.latest_profile(name).phone_twin()

@@ -42,7 +42,17 @@ DEFAULT_PREFS: dict[str, Any] = {
     "workers": None,
     "temperature": None,
     "check_updates": True,
+    "device": None,  # None: PCO_TRAIN_DEVICE (cpu); "gpu": the model runs on an NVIDIA GPU
 }
+
+
+def gpu_available() -> bool:
+    """An NVIDIA GPU the model can use (onnxruntime-gpu's CUDA provider). Stockfish stays on CPU."""
+    import onnxruntime as ort
+
+    return "CUDAExecutionProvider" in ort.get_available_providers()
+
+
 # Seconds per decision for each build stage at Lite, 4 workers, on the owner's 12-core
 # machine, 65,963 decisions (EXPERIMENTS E8.1). Warm = everything cached. Cold = nothing
 # cached: FINDING PATTERNS then pays for the model at every rating it tries (val) and at
@@ -106,10 +116,12 @@ def real_trainer(settings: Settings) -> Trainer:
         from pco.analysis.stockfish import StockfishEvaluator
         from pco.priors.maia3 import Maia3Prior
 
+        chosen = Library(settings).prefs()["device"]  # read at each build: Settings can change it
+        device = "cuda" if chosen == "gpu" and gpu_available() else settings.train_device
         prior = Maia3Prior(
             ensure_asset(settings, MAIA3_5M, offline=True),
             threads=settings.model_threads,
-            device=settings.train_device,
+            device=device,
         )
         sf = stockfish_binary(settings)
         return prior, lambda: StockfishEvaluator(sf), None  # sessions own their threads
@@ -286,6 +298,10 @@ class Library:
                     raise LibraryError("temperature must be between 0.1 and 1.5")
             if key not in DEFAULT_PREFS:
                 raise LibraryError(f"unknown preference {key!r}")
+            if key == "device" and value not in (None, "cpu", "gpu"):
+                raise LibraryError("device must be cpu or gpu")
+            if key == "device" and value == "gpu" and not gpu_available():
+                raise LibraryError("no NVIDIA GPU this app can use was found")
             if key == "check_updates" and not isinstance(value, bool):
                 raise LibraryError("check_updates must be true or false")
             prefs[key] = value

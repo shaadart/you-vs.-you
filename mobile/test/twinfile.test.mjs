@@ -15,6 +15,7 @@ const good = () => ({
 test("a desktop export is accepted", () => {
   assert.equal(validateTwin(good()), null);
   assert.equal(validateTwin({ ...good(), tempo_ratings: { "tempo-blitz": 1200 } }), null);
+  assert.equal(validateTwin({ ...good(), traits: [{ id: "slow", title: "Slow burner", line: "Time helps.", fact: "+640" }] }), null);
 });
 
 test("everything the Twin reads is checked", () => {
@@ -30,6 +31,8 @@ test("everything the Twin reads is checked", () => {
     (t) => (t.elo = 1500.5),
     (t) => (t.tempo_ratings = { "tempo-blitz": 1501 }),
     (t) => (t.tempo_ratings = { current: 1200 }),
+    (t) => (t.traits = [{ id: "x", title: "<b>".repeat(60), line: "a", fact: "b" }]),
+    (t) => (t.traits = "nope"),
     (t) => (t.analysis_config.nodes = 1e9),
     (t) => (t.analysis_config.mass = 0),
     (t) => (t.book_alpha = -1),

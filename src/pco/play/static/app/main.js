@@ -87,8 +87,8 @@ const sleep = ms => new Promise(res => setTimeout(res, ms));
 const paceFor = c => Math.min(1000, 250 + 750 * (1 - c.probability));
 
 /* ------------------------------------------------------------ router */
-const SCREENS = ["welcome", "start", "home", "today", "practice", "bots", "link", "meet", "game", "reflection", "review", "you", "settings", "new", "build", "setup", "face"];
-const NAV = { welcome: "", start: "", home: "today", today: "today", practice: "today", bots: "bots", link: "bots", meet: "bots", game: "", reflection: "", review: "",
+const SCREENS = ["welcome", "start", "home", "today", "practice", "bots", "link", "wrapped", "meet", "game", "reflection", "review", "you", "settings", "new", "build", "setup", "face"];
+const NAV = { welcome: "", start: "", home: "today", today: "today", practice: "today", bots: "bots", link: "bots", wrapped: "you", meet: "bots", game: "", reflection: "", review: "",
   you: "you", settings: "you", new: "new", build: "new", setup: "", face: "" };
 const ALIASES = { "": "today", home: "today", style: "you", twin: "you", import: "new" };
 function parseRoute() {
@@ -530,6 +530,7 @@ $("practice-board").onpointerdown = (e) => {
 function botRow({ faceKey, name, meta, side, onOpen }) {
   const li = document.createElement("li"), b = document.createElement("button");
   b.className = "bot";
+  b.style.setProperty("--c-ground", faceFor(faceKey).ground);  // a card wears its face's ground
   b.append(faceEl(faceKey));
   const nm = document.createElement("span"); nm.className = "bot-name"; nm.textContent = name;
   const mt = document.createElement("span"); mt.className = "bot-meta"; mt.innerHTML = meta;  // callers escape
@@ -1107,8 +1108,10 @@ function profileTile(key, meta) {
   return li;
 }
 function renderProfileGrid() {
-  const tab = ui.pfTab || "played", plays = kept("plays", {});
+  const tab = ui.pfTab || "style", plays = kept("plays", {});
   for (const b of document.querySelectorAll(".pf-tabs [role=tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+  $("pf-style-panel").hidden = tab !== "style"; $("pf-bots-panel").hidden = tab === "style";
+  if (tab === "style") return;
   let tiles = [], empty = "";
   if (tab === "played") {
     tiles = Object.entries(plays).sort((a, b) => b[1] - a[1]).map(([k, c]) => profileTile(k, plural(c, "game").toUpperCase()));
@@ -1138,6 +1141,17 @@ function faceTint(el, face) {
 function renderProfile() {
   const h = home || {}, twin = !!h.has_twin, st = h.style || { replies: [], speeds: {} };
   faceTint($("s-you"), faceFor("you"));
+  // the three or four words you chose about yourself, from what your games measured
+  const traits = h.traits || [], pins = kept("pins", []).map(id => traits.find(t => t.id === id)).filter(Boolean);
+  $("pf-pins").replaceChildren(...pins.map(t => {
+    const li = document.createElement("li");
+    li.innerHTML = `<b></b><span></span>`;
+    li.querySelector("b").textContent = t.title; li.querySelector("span").textContent = t.fact;
+    li.title = t.line;
+    return li;
+  }));
+  $("pf-unwrap").hidden = !twin || !traits.length;
+  $("pf-unwrap").classList.toggle("again", pins.length > 0);
   $("pf-name").textContent = (h.player || "you").toUpperCase();
   $("pf-handle").textContent = h.player ? `@${h.player}` : "";
   $("pf-games").textContent = twin && h.games ? n(h.games) : "–";
@@ -1156,6 +1170,57 @@ function renderProfile() {
   $("pf-style-wrap").hidden = !twin || (!facts.length && !speeds.length);
   renderProfileGrid();
 }
+$("pf-unwrap").addEventListener("click", () => go("wrapped"));
+
+/* ------------------------------------------------------------ your chess, unwrapped */
+// One measured thing per card, in your face's colours, strongest first; pin up to four.
+const MAX_PINS = 4;
+function wrapCards() {
+  const traits = (home && home.traits) || [];
+  const name = (home && home.player) || "you";
+  return [
+    { k: `${n((home && home.games) || 0)} GAMES READ`, title: name.toUpperCase(), line: "Here is what they say about you.", fact: "" },
+    ...traits.map((t, i) => ({ ...t, k: `${i + 1} OF ${traits.length}` })),
+    { k: "YOUR PAGE", title: "This is you.", line: "", fact: "", end: true },
+  ];
+}
+function renderWrapped() {
+  const cards = wrapCards(), i = Math.max(0, Math.min(ui.wrapI || 0, cards.length - 1)), c = cards[i];
+  const pins = kept("pins", []);
+  $("wr-dots").replaceChildren(...cards.map((_, k) => Object.assign(document.createElement("li"), { className: k <= i ? "on" : "" })));
+  $("wr-k").textContent = c.k; $("wr-title").textContent = c.title;
+  $("wr-line").textContent = c.end ? (pins.length ? "Your page now says:" : "Pin a few on the way back, and your page will say them.") : c.line;
+  $("wr-fact").textContent = c.fact;
+  const all = (home && home.traits) || [];
+  $("wr-all").hidden = !c.end;
+  $("wr-all").replaceChildren(...pins.map(id => all.find(t => t.id === id)).filter(Boolean)
+    .map(t => Object.assign(document.createElement("li"), { textContent: t.title })));
+  const pinnable = !!c.id, on = pinnable && pins.includes(c.id);
+  $("wr-pin").hidden = !pinnable;
+  $("wr-pin").setAttribute("aria-pressed", String(on));
+  $("wr-pin").textContent = on ? "Pinned" : pins.length >= MAX_PINS ? `Your page holds ${MAX_PINS}` : "Pin to my page";
+  $("wr-pin").disabled = !on && pins.length >= MAX_PINS;
+  $("wr-next").textContent = c.end ? "See your page" : "Next";
+  const card = $("wr-card");
+  card.classList.remove("in"); void card.offsetWidth; card.classList.add("in");
+}
+function wrapStep(d) {
+  const last = wrapCards().length - 1;
+  if (d > 0 && (ui.wrapI || 0) >= last) return go("you");
+  ui.wrapI = Math.max(0, (ui.wrapI || 0) + d);
+  renderWrapped();
+}
+$("wr-next").addEventListener("click", () => wrapStep(1));
+$("wr-close").addEventListener("click", () => go("you"));
+// tap the left third to go back, anywhere else to go on, as stories do
+$("wr-card").addEventListener("click", e => { const r = $("wr-card").getBoundingClientRect(); wrapStep(e.clientX - r.left < r.width / 3 ? -1 : 1); });
+$("wr-pin").addEventListener("click", () => {
+  const c = wrapCards()[ui.wrapI || 0], pins = kept("pins", []);
+  if (!c.id) return;
+  keep("pins", pins.includes(c.id) ? pins.filter(x => x !== c.id) : [...pins, c.id].slice(0, MAX_PINS));
+  renderWrapped();
+});
+
 $("pf-bio").addEventListener("click", () => {
   $("pf-bio-in").value = store.get("bio", "");
   $("pf-bio").hidden = true; $("pf-bio-form").hidden = false; $("pf-bio-in").focus();
@@ -1186,6 +1251,15 @@ const ENTER = {
     else renderLesson();
   },
   async bots() { await loadHome(); renderBots(); },
+  async wrapped() {
+    await loadHome();
+    const f = faceFor("you"), ok = F.contrast(f.ink, f.ground) >= 4.5;
+    // your face's own pair when it reads well; else the room's ink on the room's paper
+    $("s-wrapped").style.setProperty("--w-bg", ok ? f.ground : "var(--bg)");
+    $("s-wrapped").style.setProperty("--w-ink", ok ? f.ink : "var(--ink)");
+    $("s-wrapped").style.setProperty("--w-accent", f.accent);
+    ui.wrapI = 0; renderWrapped();
+  },
   async link(id) { await renderLink(id); },
   async home() { await loadHome(); renderHome(); },
   practice: openPractice,
@@ -1441,13 +1515,14 @@ $("acct-off").addEventListener("click", () => acctDo($("acct-off"), () => Cloud.
 // the link is shared again as it is.
 $("acct-publish").addEventListener("click", () => acctDo($("acct-publish"), async () => {
   const fc = faceFor("you");
-  const built = `${(home && home.built) || ""}|${store.get("bio", "")}|${F.encode(F.grid(fc))}|${fc.ink}${fc.ground}${fc.accent}`, id = `twin-${me.uid}`;
+  const built = `${(home && home.built) || ""}|${store.get("bio", "")}|${store.get("pins", "")}|${F.encode(F.grid(fc))}|${fc.ink}${fc.ground}${fc.accent}`, id = `twin-${me.uid}`;
   if (store.get("shared-built", "") === built && (await Cloud.botInfo(id).catch(() => null))) return shareLink(Cloud.shareUrl(id));
   const t = await request("/api/twinfile");
   if (!t.ok) throw new Error(t.data.error);
   const st = (home && home.style) || {};
   const f = faceFor("you"), face = { ink: f.ink, ground: f.ground, accent: f.accent, px: F.encode(F.grid(f)) };
-  const r = await Cloud.publishTwin(me, t.data, null, home && home.signature, { bio: store.get("bio", ""), speeds: st.speeds || {}, face });
+  const r = await Cloud.publishTwin(me, t.data, null, home && home.signature, { bio: store.get("bio", ""), speeds: st.speeds || {}, face,
+    styles: kept("pins", []).map(id => ((home && home.traits) || []).find(t => t.id === id)).filter(Boolean).map(t => t.title) });
   store.set("shared-built", built);
   await shareLink(Cloud.shareUrl(r.id));
 }));
@@ -1571,6 +1646,10 @@ function seg(container, value, key) {
 }
 function renderSettings(s) {
   seg($("set-updates"), s.prefs.check_updates === false ? "off" : "on", "v");
+  seg($("set-device"), s.prefs.device === "gpu" && s.gpu ? "gpu" : "cpu", "d");
+  $("set-device").querySelector('[data-d="gpu"]').disabled = !s.gpu;
+  $("set-device-machine").textContent = s.gpu ? (s.prefs.device === "gpu" ? "THE MODEL RUNS ON YOUR GPU · STOCKFISH ON CPU" : "AN NVIDIA GPU IS READY")
+    : "NO NVIDIA GPU FOUND · CPU ONLY";
   $("set-accounts").replaceChildren(...(s.accounts.length ? s.accounts : [null]).map(a => {
     const p = document.createElement("p"); p.className = "row";
     if (!a) { p.innerHTML = `<span class="body">No accounts yet.</span>`; return p; }
@@ -1645,6 +1724,7 @@ async function saveSettings(change) {
 }
 for (const b of $("set-depth").children) b.addEventListener("click", () => saveSettings({ speed: b.dataset.speed === "auto" ? null : b.dataset.speed }));
 for (const b of $("set-updates").children) b.addEventListener("click", () => saveSettings({ check_updates: b.dataset.v === "on" }));
+for (const b of $("set-device").children) b.addEventListener("click", () => { if (!b.disabled) saveSettings({ device: b.dataset.d }); });
 const THEMES = ["light", "dark", "blue", "pink"];
 const ROOM_BOARD = { pink: "blush", blue: "terminal" };  // a room's own board, when you're still on Paper
 makeBoard($("set-board-preview")).render({ pieces: parseBoard(START), orientation: "white" });
@@ -1951,6 +2031,7 @@ document.addEventListener("keydown", e => {
   else if (ui.route === "review" && ui.reviewMode === "replay" && e.key === "ArrowRight") stepReplay(ui.replayPly + 1);
   else if (ui.route === "review" && ui.reviewMode === "difference" && e.key === "ArrowLeft") $("diff-prev").click();
   else if (ui.route === "review" && ui.reviewMode === "difference" && e.key === "ArrowRight") $("diff-next").click();
+  else if (ui.route === "wrapped" && (e.key === "ArrowRight" || e.key === "ArrowLeft")) wrapStep(e.key === "ArrowRight" ? 1 : -1);
   else if (e.key === "?") toggleHelp();
   else if (e.key === "Escape") { ui.selected = null; ui.promo = null; toggleHelp(false); if (state && state.game) { renderBoard(); renderPromo(); } }
 });

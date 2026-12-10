@@ -107,6 +107,7 @@ export async function publishTwin(me, twin, idToken = null, opens = null, profil
       games: int(games), rating: int(twin.elo || 0), parts: int(parts.length),
       ...(opens ? { opens: str(String(opens.move).slice(0, 12)), opens_share: int(Math.max(0, Math.min(100, opens.share * 100))) } : {}),
       ...(profile.bio ? { bio: str(String(profile.bio).slice(0, 160)) } : {}),
+      ...(profile.styles && profile.styles.length ? { styles: { arrayValue: { values: profile.styles.slice(0, 4).map(x => str(String(x).slice(0, 40))) } } } : {}),
       // your face: three colours and its 32 x 32 pixels (face.js encode), drawn on your page
       ...(profile.face ? { face: { mapValue: { fields: { ink: str(profile.face.ink), ground: str(profile.face.ground),
         accent: str(profile.face.accent), px: str(profile.face.px) } } } } : {}),
@@ -143,7 +144,7 @@ function infoOf(id, doc) {
   return { id, name: field(f, "name") || "", version: field(f, "version") || 0, updated: field(f, "updated") || null,
     games: field(f, "games") || 0, rating: field(f, "rating") || 0, parts: field(f, "parts") || 1,
     opens: f.opens ? { move: f.opens.stringValue, share: Number((f.opens_share || {}).integerValue || 0) / 100 } : null,
-    bio: field(f, "bio") || "", speeds: Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, Number(v.integerValue)])) };
+    bio: field(f, "bio") || "", styles: ((f.styles && f.styles.arrayValue && f.styles.arrayValue.values) || []).map(v => v.stringValue), speeds: Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, Number(v.integerValue)])) };
 }
 // What a link points at, without downloading the bot.
 export async function botInfo(id) {

@@ -58,6 +58,10 @@ h1 .who.px-name { font: 500 .92em/1 var(--pixel); font-style: normal; color: var
 @media (prefers-reduced-motion: no-preference) { .plate:not([hidden]) { animation: settle .8s var(--ease) both; } }
 .facts { margin-top: 18px; }
 .bio { margin: 18px 0 0; max-width: 36ch; font: italic 400 clamp(20px, 2vw, 24px)/1.4 var(--serif); color: var(--ink); }
+.styles { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+.styles li { padding: 8px 12px; border-radius: 8px; font: 500 16px/1 var(--pixel);
+  background: color-mix(in srgb, var(--f-ground, var(--surface)) 70%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--f-accent, var(--human)) 45%, var(--rule)); }
 .counts { display: flex; gap: clamp(24px, 4vw, 48px); margin: 24px 0 0; padding: 0; list-style: none; }
 .counts li { display: flex; flex-direction: column; gap: 6px; }
 .counts b { font: 500 clamp(24px, 2.6vw, 30px)/1 var(--pixel); }

@@ -388,7 +388,7 @@ async function home() {
   for (const l of LEGENDS) facts[l.slug] = { rating: l.rating };
   return {
     player: t ? t.player : null, has_twin: !!t, games: t ? gamesOf(t) : 0, rating: t ? t.elo : null,
-    built: t ? t.created_at : null, last_game: t ? t.last_game : null, signature: signatureOf(t), style: styleOf(t),
+    built: t ? t.created_at : null, last_game: t ? t.last_game : null, signature: signatureOf(t), style: styleOf(t), traits: (t && t.traits) || [],
     job: null, setup: { ready: true, missing: [], problem: null }, update: null,
     game: saved && !saved.over && saved.moves.length ? { version: saved.view.label, plies: saved.moves.length } : null,
     legends: LEGENDS.map((l) => l.slug), legend_facts: facts,

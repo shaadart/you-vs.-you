@@ -33,6 +33,10 @@ export function validateTwin(t) {
       (!t.tempo_ratings || typeof t.tempo_ratings !== "object" || Array.isArray(t.tempo_ratings) ||
        !Object.entries(t.tempo_ratings).every(([key, rating]) =>
          Object.hasOwn(TEMPO_LABELS, key) && int(rating, 1, t.elo)))) return "This Twin file is damaged.";
+  // what was measured about the player, for their page (twin.py traits)
+  const str = (x) => typeof x === "string" && x.length > 0 && x.length <= 120;
+  if (t.traits !== undefined && (!Array.isArray(t.traits) || t.traits.length > 24 ||
+      !t.traits.every((x) => x && str(x.id) && str(x.title) && str(x.line) && str(x.fact)))) return "This Twin file is damaged.";
   for (const counts of Object.values(t.book)) {
     if (!counts || typeof counts !== "object") return "This Twin file is damaged.";
     for (const n of Object.values(counts)) if (!int(n, 0, 1e7)) return "This Twin file is damaged.";

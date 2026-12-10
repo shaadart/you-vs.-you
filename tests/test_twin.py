@@ -13,7 +13,7 @@ from homes import make_library, quiet, synthetic_pgn_text
 import pco.play.twin as twin_mod
 from pco.decisions.cache import AnalysisCache
 from pco.play.jobs import JobBusy, JobRunner
-from pco.play.library import LibraryError, most_common_name
+from pco.play.library import LibraryError, gpu_available, most_common_name
 from pco.play.opponent import OpponentError
 from pco.play.server import PlayApp
 from pco.play.session import SessionError
@@ -86,6 +86,9 @@ def test_twin_uses_latest_rating_in_each_format(twin):
     ]
     twin.reload("Me", twin.profile, lambda: added + games)
     assert twin.summary()["rating"] == 1750
+    found = twin.summary()["traits"]  # measured, named, strongest first; the phone gets them too
+    assert all({"id", "title", "line", "fact"} <= set(t) for t in found)
+    assert twin.phone_file()["traits"] == found
     style = twin.summary()["style"]  # the profile's speeds and answers as Black
     assert style["speeds"] == {"bullet": 1000, "blitz": 1480, "rapid": 1750}
     assert all(
@@ -209,6 +212,7 @@ def test_library_preferences_and_pgn_owner(tmp_path):
         "workers": None,
         "temperature": None,
         "check_updates": True,
+        "device": None,
     }
     assert library.set_prefs({"check_updates": False})["speed"] is None
     assert library.set_prefs({"speed": "standard"})["speed"] == "standard"
@@ -219,9 +223,15 @@ def test_library_preferences_and_pgn_owner(tmp_path):
         {"temperature": 9},
         {"color": "red"},
         {"workers": 0},
+        {"device": "tpu"},
     ):
         with pytest.raises(LibraryError):
             library.set_prefs(bad)
+    # the GPU is offered only where onnxruntime can use one; this machine's answer decides
+    if not gpu_available():
+        with pytest.raises(LibraryError, match="GPU"):
+            library.set_prefs({"device": "gpu"})
+    assert library.set_prefs({"device": "cpu"})["device"] == "cpu"
     assert most_common_name(synthetic_pgn_text(6)) == "Me"
     assert library.pick_player() is None and library.players() == []
     with pytest.raises(LibraryError, match="does not play"):

@@ -259,7 +259,7 @@ def cmd_app(settings: Settings, args: argparse.Namespace) -> int:
 def cmd_export_twin(settings: Settings, args: argparse.Namespace) -> int:
     from pco.personal.profile import PersonalProfile
     from pco.play.library import Library
-    from pco.play.twin import latest_format_ratings
+    from pco.play.twin import latest_format_ratings, traits
 
     try:
         profile = PersonalProfile.latest(settings.profiles_dir, args.player)
@@ -267,9 +267,9 @@ def cmd_export_twin(settings: Settings, args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     games = Library(settings).load_games(args.player) if settings.db_path.exists() else []
-    Path(args.out).write_text(
-        json.dumps(profile.phone_twin(latest_format_ratings(games))), encoding="utf-8"
-    )
+    ratings = latest_format_ratings(games)
+    twin = {**profile.phone_twin(ratings), "traits": traits(profile, games, ratings)}
+    Path(args.out).write_text(json.dumps(twin), encoding="utf-8")
     print(f"wrote {args.out}: {profile.player}'s Twin from {profile.created_at}")
     return 0
 

@@ -79,6 +79,164 @@ PHRASES = {
 }
 
 
+# Your chess, unwrapped: a name for each measured difference (PHRASES' sign order), so the
+# player can pin three or four to their page. Every trait below is computed, never guessed.
+TITLES = {
+    "castle": ("Early castler", "Late castler"),
+    "capture": ("Taker", "Patient with captures"),
+    "recapture": ("Reflex recapturer", "Cool recapturer"),
+    "check": ("Check hunter", "Quiet attacker"),
+    "advance": ("Forward player", "Regrouper"),
+    "engine_best": ("Precise", "Natural mover"),
+    "wp_loss": ("Risk taker", "Careful"),
+    "wp_loss_low_clock": ("Clock gambler", "Ice under the clock"),
+    "cp_loss_endgame": ("Endgame gambler", "Endgame technician"),
+    "cp_loss_opening": ("Free in the opening", "Booked up"),
+    "piece_pawn": ("Pawn pusher", "Pieces first"),
+    "piece_knight": ("Knight rider", "Knights at home"),
+    "piece_bishop": ("Bishop believer", "Bishops in reserve"),
+    "piece_rook": ("Early rooks", "Rooks wait"),
+    "piece_queen": ("Busy queen", "Queen in reserve"),
+    "piece_king": ("Walking king", "King stays home"),
+}
+DEFENCES = {  # your usual answer to 1.e4, as Black
+    "c5": "Sicilian at heart",
+    "e5": "Classical answer",
+    "e6": "French soul",
+    "c6": "Caro-Kann rock",
+    "g6": "Fianchetto soul",
+    "d6": "Pirc and patience",
+    "d5": "Scandinavian",
+    "Nf6": "Alekhine's knight",
+}
+
+
+def traits(profile, games: list[GameRow], ratings: dict[str, int]) -> list[dict[str, Any]]:
+    """Everything measured that makes a player who they are, strongest first:
+    {"id", "title", "line" (in the human voice), "fact" (the machine's evidence)}."""
+    out: list[tuple[float, dict[str, Any]]] = []
+    if profile.weight_cov is not None:
+        names, w, cov = (
+            profile.feature_names,
+            np.array(profile.weights),
+            np.array(profile.weight_cov),
+        )
+        index = {n: i for i, n in enumerate(names)}
+        pieces = [index[f"piece_{k}"] for k in PIECES if f"piece_{k}" in index]
+        for name in PHRASES:
+            if name not in index:
+                continue
+            a = np.zeros(len(names))
+            if name.startswith("piece_"):
+                a[pieces] = -1 / len(pieces)
+            a[index[name]] += 1
+            value, var = float(a @ w), float(a @ cov @ a)
+            z = abs(value) / math.sqrt(var) if var > 0 else 0.0
+            if z >= OBSERVATION_Z:
+                side = 0 if value > 0 else 1
+                out.append(
+                    (
+                        z,
+                        {
+                            "id": f"{name}:{side}",
+                            "title": TITLES[name][side],
+                            "line": PHRASES[name][side],
+                            "fact": f"SIGNAL Z {z:.1f}",
+                        },
+                    )
+                )
+    board = chess.Board()
+    first = profile.book.get(position_key(board)) or {}
+    total = sum(first.values())
+    if total >= 20:
+        uci, n = max(first.items(), key=lambda kv: kv[1])
+        san = board.san(chess.Move.from_uci(uci))
+        if n / total >= 0.6:
+            out.append(
+                (
+                    3.0,
+                    {
+                        "id": "loyal",
+                        "title": f"1.{san} loyalist",
+                        "line": f"As White you open {san}, game after game.",
+                        "fact": f"{n / total:.0%} OF {total:,} GAMES AS WHITE",
+                    },
+                )
+            )
+        elif n / total < 0.4:
+            out.append(
+                (
+                    3.0,
+                    {
+                        "id": "shapeshifter",
+                        "title": "Shapeshifter",
+                        "line": "Nobody can prepare for your first move.",
+                        "fact": f"{len(first)} FIRST MOVES · NONE OVER 40%",
+                    },
+                )
+            )
+    board.push_san("e4")
+    reply = profile.book.get(position_key(board)) or {}
+    if sum(reply.values()) >= 20:
+        uci, n = max(reply.items(), key=lambda kv: kv[1])
+        san = board.san(chess.Move.from_uci(uci))
+        if san in DEFENCES and n / sum(reply.values()) >= 0.4:
+            out.append(
+                (
+                    2.5,
+                    {
+                        "id": f"defence:{san}",
+                        "title": DEFENCES[san],
+                        "line": f"Against 1.e4 you answer {san}.",
+                        "fact": f"{n / sum(reply.values()):.0%} OF {sum(reply.values()):,} TIMES",
+                    },
+                )
+            )
+    fast, slow = (
+        ratings.get("tempo-bullet") or ratings.get("tempo-blitz"),
+        ratings.get("tempo-classical") or ratings.get("tempo-rapid"),
+    )
+    if fast and slow and slow - fast >= 200:
+        out.append(
+            (
+                2.0,
+                {
+                    "id": "slow",
+                    "title": "Slow burner",
+                    "line": "Give you time and you are a different player.",
+                    "fact": f"+{slow - fast} WITH MORE TIME",
+                },
+            )
+        )
+    elif fast and slow and fast - slow >= 100:
+        out.append(
+            (
+                2.0,
+                {
+                    "id": "fast",
+                    "title": "Fast hands",
+                    "line": "You are at your best when the clock runs.",
+                    "fact": f"+{fast - slow} AT FAST SPEEDS",
+                },
+            )
+        )
+    years = sorted({g.year for g in games if g.year})
+    if len(games) >= 1000:
+        out.append(
+            (
+                1.5,
+                {
+                    "id": "marathon",
+                    "title": "Marathoner",
+                    "line": "You never stopped playing.",
+                    "fact": f"{len(games):,} GAMES"
+                    + (f" · {years[0]}–{years[-1]}" if years else ""),
+                },
+            )
+        )
+    return [t for _, t in sorted(out, key=lambda x: -x[0])]
+
+
 @dataclass(frozen=True)
 class GameRow:
     id: int
@@ -215,6 +373,15 @@ class TwinService:
             "versions": len(self.versions()),
             "signature": self._signature(p.book.get(position_key(chess.Board()))) if p else None,
             "style": self.style() if p else None,
+            "traits": traits(p, games, self.current_ratings()) if p else [],
+        }
+
+    def phone_file(self) -> dict[str, Any]:
+        """Your Twin for the phone, with what was measured about you (traits) for your page."""
+        ratings = self.current_ratings()
+        return {
+            **self.profile.phone_twin(ratings),
+            "traits": traits(self.profile, self.games(), ratings),
         }
 
     def style(self) -> dict[str, Any]:

@@ -33,7 +33,7 @@ const r1 = await C.publishTwin(A, big, tok("alice"));
 assert.equal(r1.version, 1);
 assert.ok(r1.parts >= 2, `parts ${r1.parts}`);
 const small = { player: "alice", elo: 1510, games: { lichess: 10 }, book: {} };
-const r2 = await C.publishTwin(A, small, tok("alice"), { move: "1.e4", share: 0.62 }, { bio: "Fast and stubborn.", speeds: { blitz: 1060, rapid: 1351 }, face: { ink: "#111111", ground: "#eeddcc", accent: "#cc3344", px: "A".repeat(344) } });
+const r2 = await C.publishTwin(A, small, tok("alice"), { move: "1.e4", share: 0.62 }, { bio: "Fast and stubborn.", speeds: { blitz: 1060, rapid: 1351 }, face: { ink: "#111111", ground: "#eeddcc", accent: "#cc3344", px: "A".repeat(344) }, styles: ["Late castler", "Slow burner"] });
 assert.deepEqual([r2.version, r2.parts], [2, 1]);
 assert.equal((await req("GET", "/bots/twin-alice/parts/1", "alice")).status, 404);
 
@@ -50,6 +50,7 @@ const info = await C.botInfo("twin-alice");
 assert.deepEqual([info.name, info.version, info.games, info.rating, info.opens], ["Alice", 2, 10, 1510, { move: "1.e4", share: 0.62 }]);
 assert.deepEqual((await C.fetchBot("twin-alice")).twin, small);
 assert.equal(info.bio, "Fast and stubborn.");
+assert.deepEqual(info.styles, ["Late castler", "Slow burner"]);
 assert.deepEqual(info.speeds, { blitz: 1060, rapid: 1351 });
 // played by: anyone adds one, nobody sets or lowers it
 assert.equal(await C.downloads("twin-alice"), 0);
@@ -85,6 +86,9 @@ await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, opens:
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, opens_share: { integerValue: "101" } } }));
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, email: { stringValue: "a@b" } } }));
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, bio: { stringValue: "x".repeat(161) } } }));
+const v = x => ({ stringValue: x });
+await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, styles: { arrayValue: { values: [v("a"), v("b"), v("c"), v("d"), v("e")] } } } }));
+await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, styles: { arrayValue: { values: [v("x".repeat(41))] } } } }));
 const badFace = { ink: { stringValue: "red;}" }, ground: { stringValue: "#eeddcc" }, accent: { stringValue: "#cc3344" }, px: { stringValue: "A".repeat(344) } };
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, face: { mapValue: { fields: badFace } } } }));
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, speeds: { mapValue: { fields: { daily: { integerValue: "1" } } } } } }));

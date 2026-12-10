@@ -42,7 +42,7 @@ from pco.evaluation.predictors import position_key
 from pco.personal.opponent import PersonalOpponent
 from pco.play import legends
 from pco.play.jobs import JobBusy, JobRunner
-from pco.play.library import Library, LibraryError, default_workers
+from pco.play.library import Library, LibraryError, default_workers, gpu_available
 from pco.play.opponent import OpponentError
 from pco.play.pairing import Pairing
 from pco.play.practice import Practice
@@ -520,6 +520,7 @@ class PlayApp:
             "storage": lib.storage(),
             "cores": os.cpu_count(),
             "default_workers": default_workers(),
+            "gpu": gpu_available(),
             "twin": None
             if p is None
             else {
@@ -957,14 +958,13 @@ def make_handler(
                 self._respond(views[self.path])
             elif self.path == "/api/twin.json":  # the phone app's file (mobile/)
                 with app.lock:
-                    twin = app.twin.profile if app.twin.has_twin else None
-                    ratings = app.twin.current_ratings() if twin else None
+                    twin = app.twin.phone_file() if app.twin.has_twin else None
                 if twin is None:
                     self._json(HTTPStatus.CONFLICT, {"error": "there is no Twin yet"})
                 else:
                     self._send(
                         HTTPStatus.OK,
-                        json.dumps(twin.phone_twin(ratings)).encode(),
+                        json.dumps(twin).encode(),
                         "application/json",
                         {"Content-Disposition": 'attachment; filename="you-vs-you-twin.json"'},
                     )
