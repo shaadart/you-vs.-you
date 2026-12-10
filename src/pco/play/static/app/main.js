@@ -685,7 +685,11 @@ $("find").addEventListener("keydown", e => {
   if (first) { e.preventDefault(); first.click(); }
 });
 // App links: the system hands the app a tapped link to PROJECT.web.app/b/ID.
+// A cold start delivers the same link twice (launch URL and appUrlOpen); a pairing code works once.
+let opened = { url: "", at: 0 };
 const openLink = url => {
+  if (url === opened.url && Date.now() - opened.at < 5000) return;
+  opened = { url, at: Date.now() };
   const pairing = /\/pair#/.test(url) && new URLSearchParams(url.split("#")[1]);
   if (pairing) return pairFrom(pairing.get("a"), pairing.get("c"));
   const id = Cloud.botIdOf(url);
@@ -1167,6 +1171,7 @@ $("pf-share").addEventListener("click", () => (me ? $("acct-publish") : $("acct-
 const ENTER = {
   async today(param) {
     await loadHome();
+    if (ui.route !== "today") return;  // a link opened while loading: don't pull the player back
     const kind = L.homeKind({ twin: !!(home && home.has_twin), building: buildingMine(), days: progress.days.length,
       welcomed: store.get("welcomed", "") === "1", lesson: param === "lesson" });
     if (kind !== "today") {  // replace, not push: Back never lands on "#/" only to bounce again
@@ -1749,7 +1754,7 @@ async function renderPairing() {
       $("pair-with").textContent = r.data.address;
       const b = await request("/api/pair/bots");
       $("pair-bots").replaceChildren(...(b.ok ? b.data.bots : []).map(bot => botRow({
-        mono: bot.name.slice(0, 1).toUpperCase(), kind: bot.kind === "you" ? "you" : "legend",
+        faceKey: bot.kind === "you" ? "you" : "player:" + bot.name,
         name: bot.kind === "you" ? `${bot.name} (you)` : bot.name, meta: esc(`RATING ${bot.rating} · ${n(bot.games)} GAMES`),
         side: `<span class="bot-go">Take it</span>`,
         onOpen: async () => {

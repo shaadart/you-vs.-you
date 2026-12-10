@@ -89,11 +89,12 @@ async function pair(b) {
   const address = String(b.address || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   if (!/^[0-9a-zA-Z.-]+(:\d{1,5})?$/.test(address)) throw new Error("Type the address shown on the computer.");
   const withPort = /:\d+$/.test(address) ? address : `${address}:8766`;
+  const old = await kv.get("pair");  // a failed try must not forget the computer you already had
   await kv.put("pair", { address: withPort, token: null });
   try {
     const r = await remote("POST", "/pair", { code: String(b.code || "") });
     await kv.put("pair", { address: withPort, token: r.token });
-  } catch (e) { await kv.del("pair"); throw e; }
+  } catch (e) { await (old ? kv.put("pair", old) : kv.del("pair")); throw e; }
   return { paired: true, address: withPort };
 }
 async function take(name, kind) {
