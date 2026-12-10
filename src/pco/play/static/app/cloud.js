@@ -8,14 +8,15 @@ export const PART_BYTES = 900_000;  // raw gzip bytes per part document (Firesto
 let config = null;  // { projectId, base? } from cloud.json, written by mobile/build.mjs
 const plugin = () => globalThis.Capacitor?.Plugins?.FirebaseAuthentication || null;
 
-// Cloud features exist only where the native plugin and a project are both present.
-export async function available() {
-  if (!plugin()) return false;
+// The project, from cloud.json. Reading a shared bot needs only this, no account.
+export async function configured() {
   if (!config) {
     try { config = await (await fetch("cloud.json")).json(); } catch { config = null; }
   }
   return !!(config && config.projectId);
 }
+// Signing in and publishing also need the native plugin (Android today).
+export async function available() { return !!plugin() && configured(); }
 export function configure(c) { config = c; }  // tests: the emulator
 
 const docs = () => `${config.base || "https://firestore.googleapis.com"}/v1/projects/${config.projectId}/databases/(default)/documents`;
@@ -44,10 +45,11 @@ const int = v => ({ integerValue: String(Math.round(v)) });
 const bool = v => ({ booleanValue: !!v });
 const time = d => ({ timestampValue: d.toISOString() });
 
+// idToken null: an anonymous request (reading a bot someone shared).
 async function call(method, url, idToken, body) {
   const res = await fetch(url, {
     method,
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+    headers: { "Content-Type": "application/json", ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (res.status === 404 && method === "GET") return null;
@@ -82,7 +84,9 @@ export function split(bytes, size = PART_BYTES) {
 
 // Your Twin, published unlisted at bots/twin-{uid}: the bot document and its gzip parts in
 // one atomic commit (stale parts from a bigger earlier version are deleted in the same commit).
-export async function publishTwin(me, twin, idToken = null) {
+// opens: your Twin's usual first move as White ({ move: "1.e4", share: 0.62 }), so a link
+// shows the bot's taste before anyone downloads it.
+export async function publishTwin(me, twin, idToken = null, opens = null) {
   idToken = idToken || await token();
   const id = `twin-${me.uid}`, name = `${docs()}/bots/${id}`.replace(/^.*?\/v1\//, "");
   const old = await call("GET", `${docs()}/bots/${id}`, idToken);
@@ -95,7 +99,8 @@ export async function publishTwin(me, twin, idToken = null) {
     { update: { name, fields: {
       owner: str(me.uid), name: str((me.name || twin.player || "").slice(0, 100)), source: str("twin"),
       listed: bool(false), version: int(version), updated: time(new Date()),
-      games: int(games), rating: int(twin.elo || 0), parts: int(parts.length) } } },
+      games: int(games), rating: int(twin.elo || 0), parts: int(parts.length),
+      ...(opens ? { opens: str(String(opens.move).slice(0, 12)), opens_share: int(Math.max(0, Math.min(100, opens.share * 100))) } : {}) } } },
     ...parts.map((p, n) => ({ update: { name: `${name}/parts/${n}`, fields: { data: { bytesValue: base64(p) } } } })),
   ];
   for (let n = parts.length; n < was; n++) writes.push({ delete: `${name}/parts/${n}` });
@@ -111,4 +116,49 @@ export async function unpublishTwin(me, idToken = null) {
   const was = Number(old.fields.parts.integerValue);
   const writes = [{ delete: name }, ...Array.from({ length: was }, (_, n) => ({ delete: `${name}/parts/${n}` }))];
   await call("POST", `${docs()}:commit`, idToken, { writes });
+}
+
+/* ------------------------------------------------------------------ shared bots */
+// A link carries a bot's id: https://PROJECT.web.app/b/ID (the hosting/ page), or the bare id.
+export const shareUrl = id => `https://${config.projectId}.web.app/b/${id}`;
+export function botIdOf(text) {
+  const m = String(text || "").trim().match(/(?:^|\/b\/)([A-Za-z0-9_-]{6,128})\/?(?:[?#].*)?$/);
+  return m ? m[1] : null;
+}
+const field = (f, k) => (f[k] ? f[k].stringValue ?? (f[k].integerValue !== undefined ? Number(f[k].integerValue) : f[k].timestampValue) : undefined);
+function infoOf(id, doc) {
+  const f = doc.fields || {};
+  return { id, name: field(f, "name") || "", version: field(f, "version") || 0, updated: field(f, "updated") || null,
+    games: field(f, "games") || 0, rating: field(f, "rating") || 0, parts: field(f, "parts") || 1,
+    opens: f.opens ? { move: f.opens.stringValue, share: Number((f.opens_share || {}).integerValue || 0) / 100 } : null };
+}
+// What a link points at, without downloading the bot.
+export async function botInfo(id) {
+  const doc = await call("GET", `${docs()}/bots/${id}`, null);
+  if (!doc) throw new Error("This bot isn't shared any more.");
+  return infoOf(id, doc);
+}
+function unbase64(s) {
+  const bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+// The bot itself: its parts, joined and gunzipped. The caller validates the Twin file.
+export async function fetchBot(id) {
+  const info = await botInfo(id);
+  const parts = await Promise.all(Array.from({ length: info.parts }, (_, n) => call("GET", `${docs()}/bots/${id}/parts/${n}`, null)));
+  if (parts.some(p => !p)) throw new Error("This bot changed while it downloaded. Try again.");
+  const blob = new Blob(parts.map(p => unbase64(p.fields.data.bytesValue)));
+  const text = await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  return { info, twin: JSON.parse(text) };
+}
+// Every followed bot's current version in one request (the daily check). Gone bots: absent.
+export async function versions(ids) {
+  if (!ids.length) return {};
+  const root = docs().replace(/^.*?\/v1\//, "");
+  const res = await call("POST", `${docs()}:batchGet`, null,
+    { documents: ids.map(id => `${root}/bots/${id}`), mask: { fieldPaths: ["version", "name", "updated", "games", "rating", "opens", "opens_share"] } });
+  const out = {};
+  for (const r of Array.isArray(res) ? res : []) if (r.found) out[r.found.name.split("/").pop()] = infoOf(r.found.name.split("/").pop(), r.found);
+  return out;
 }

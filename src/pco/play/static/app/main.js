@@ -36,7 +36,7 @@ const ui = {
 // someone you built from their Lichess games: "player:<name>", named as they are
 const botOf = v => (!v || typeof v.id !== "string" ? null
   : v.id.startsWith("bot:") ? legend(v.id.slice(4))
-  : v.id.startsWith("player:") ? { short: v.label, name: v.label, monogram: v.label.slice(0, 1).toUpperCase(), someone: true } : null);
+  : /^(player|shared):/.test(v.id) ? { short: v.label, name: v.label, monogram: v.label.slice(0, 1).toUpperCase(), someone: true } : null);
 const opponentName = () => { const l = botOf(state && state.version); return l ? l.short : "Your Twin"; };
 const opponentRef = () => { const l = botOf(state && state.version); return l ? `${l.short}'s bot` : "Your Twin"; };
 const versionName = v => (botOf(v) ? botOf(v).short : v.id === ui.oldest ? "Older You" : v.label);
@@ -84,8 +84,8 @@ const sleep = ms => new Promise(res => setTimeout(res, ms));
 const paceFor = c => Math.min(1000, 250 + 750 * (1 - c.probability));
 
 /* ------------------------------------------------------------ router */
-const SCREENS = ["welcome", "start", "home", "today", "bots", "meet", "game", "reflection", "review", "you", "settings", "new", "build", "setup", "face"];
-const NAV = { welcome: "", start: "", home: "today", today: "today", bots: "bots", meet: "bots", game: "", reflection: "", review: "",
+const SCREENS = ["welcome", "start", "home", "today", "bots", "link", "meet", "game", "reflection", "review", "you", "settings", "new", "build", "setup", "face"];
+const NAV = { welcome: "", start: "", home: "today", today: "today", bots: "bots", link: "bots", meet: "bots", game: "", reflection: "", review: "",
   you: "you", settings: "you", new: "new", build: "new", setup: "", face: "" };
 const ALIASES = { "": "today", home: "today", style: "you", twin: "you", import: "new" };
 function parseRoute() {
@@ -438,8 +438,16 @@ function renderBots() {
     yours.push(li);
   }
   $("bots-yours").replaceChildren(...yours);
-  $("bots-shared").replaceChildren();  // shared bots need sign-in (docs/ACCOUNTS_AND_MARKET.md)
-  $("shared-empty").hidden = false;
+  const shared = (home && home.shared) || [];
+  $("bots-shared").replaceChildren(...shared.map(x => botRow({
+    faceKey: "shared:" + x.id, name: x.name,
+    meta: segs([x.rating ? `RATING ${x.rating}` : "", x.games ? plural(x.games, "game").toUpperCase() : ""]) + taste(x.signature)
+      + (x.gone ? ` · <span class="nw">NO LONGER SHARED</span>` : x.changed ? ` · <span class="nw fresh">UPDATED ${esc(dmy(x.updated))}</span>` : ""),
+    side: `<span class="bot-go">Play</span>`,
+    onOpen: () => { if (x.changed) request("/api/shared/seen", { id: x.id }); go("meet", "shared:" + x.id); },
+  })));
+  $("shared-empty").hidden = shared.length > 0;
+  $("shared-paste").hidden = !PHONE;
   $("bots-open-label").hidden = !PHONE;
 }
 $("bots-open").addEventListener("change", async e => {
@@ -449,6 +457,57 @@ $("bots-open").addEventListener("change", async e => {
   try { await openBotFile(file); $("bots-notice").hidden = true; await loadHome(); renderBots(); }
   catch (err) { $("bots-notice").hidden = false; $("bots-notice").textContent = err.message; }
 });
+
+/* ------------------------------------------------------------ a link: someone's bot */
+// Arrives by an app link (PROJECT.web.app/b/ID, see hosting/), or pasted on Bots.
+let linked = null;
+async function renderLink(id) {
+  linked = null;
+  $("link-notice").hidden = true;
+  $("link-follow").hidden = true;
+  $("link-name").textContent = "…";
+  $("link-bio").textContent = "";
+  $("link-facts").textContent = "";
+  $("link-face").replaceChildren(faceEl("shared:" + id));
+  const r = await request("/api/shared/peek", { link: id });
+  if (!r.ok) { $("link-name").textContent = "?"; $("link-notice").hidden = false; $("link-notice").textContent = r.data.error; return; }
+  linked = r.data;
+  $("link-name").textContent = linked.name.toUpperCase();
+  $("link-bio").textContent = `${linked.name} built a bot from ${n(linked.games)} of their own games and shared it with you.`;
+  $("link-facts").innerHTML = segs([linked.rating ? `RATING ${linked.rating}` : "", `VERSION ${linked.version}`,
+    linked.updated ? `UPDATED ${dmy(linked.updated)}` : ""]) + taste(linked.opens);
+  $("link-follow").hidden = false;
+  $("link-follow").textContent = linked.following ? "Play" : "Follow and play";
+}
+$("link-follow").addEventListener("click", async () => {
+  if (!linked) return;
+  const btn = $("link-follow");
+  if (!linked.following) {
+    btn.disabled = true; btn.textContent = "Downloading…";
+    const r = await request("/api/shared/follow", { id: linked.id });
+    btn.disabled = false;
+    if (!r.ok) { btn.textContent = "Follow and play"; $("link-notice").hidden = false; $("link-notice").textContent = r.data.error; return; }
+    await loadHome();
+  }
+  go("meet", "shared:" + linked.id);
+});
+$("shared-paste").addEventListener("submit", e => {
+  e.preventDefault();
+  const id = Cloud.botIdOf($("paste-link").value);
+  if (!id) { $("bots-notice").hidden = false; $("bots-notice").textContent = "That isn't a You vs. You link."; return; }
+  $("paste-link").value = ""; $("bots-notice").hidden = true;
+  go("link", id);
+});
+// App links: the system hands the app a tapped link to PROJECT.web.app/b/ID.
+const openLink = url => { const id = Cloud.botIdOf(url); if (id && /\/b\//.test(url)) go("link", id); };
+const AppLinks = globalThis.Capacitor?.Plugins?.App;
+if (AppLinks) AppLinks.addListener("appUrlOpen", e => openLink(e.url));
+// Once a day, ask whether anyone you follow rebuilt their bot (one request for all of them).
+async function checkShared() {
+  if (!PHONE) return;
+  const r = await request("/api/shared/check", {});
+  if (r.ok && r.data.updated.length) { await loadHome(); if (ui.route === "bots") renderBots(); }
+}
 
 /* ------------------------------------------------------------ home: your Twin */
 const homeBoard = makeBoard($("home-board"));
@@ -818,15 +877,19 @@ const ENTER = {
     else renderLesson();
   },
   async bots() { await loadHome(); renderBots(); },
+  async link(id) { await renderLink(id); },
   async home() { await loadHome(); renderHome(); },
   welcome() {},
   start() { renderStart(); },
   async meet(param) {
     $("ritual").classList.remove("converge");
     $("meet-notice").hidden = true;
-    ui.bot = param && param.startsWith("bot:") ? param.slice(4) : param && param.startsWith("player:") ? param : null;
-    const someone = ui.bot && ui.bot.startsWith("player:") ? ((home && home.others) || []).find(o => "player:" + o.name === ui.bot) : null;
-    const l = someone ? { short: someone.name, bio: `Built from ${n(someone.games)} of their public games.`, rating: someone.rating, slug: null }
+    ui.bot = param && param.startsWith("bot:") ? param.slice(4) : param && /^(player|shared):/.test(param) ? param : null;
+    const someone = !ui.bot ? null
+      : ui.bot.startsWith("player:") ? ((home && home.others) || []).find(o => "player:" + o.name === ui.bot)
+      : ui.bot.startsWith("shared:") ? ((home && home.shared) || []).find(o => "shared:" + o.id === ui.bot) : null;
+    const l = someone ? { short: someone.name, rating: someone.rating, slug: null,
+      bio: someone.id ? `${someone.name} built this from ${n(someone.games)} of their own games and shared it with you.` : `Built from ${n(someone.games)} of their public games.` }
       : ui.bot ? legend(ui.bot) : null;
     $("meet-one").textContent = l ? l.short : "YOU";
     $("meet-two").textContent = l ? l.short.toUpperCase() : "YOU";
@@ -836,6 +899,7 @@ const ENTER = {
     $("meet-face").hidden = !fk;
     if (fk) $("meet-face").replaceChildren(faceEl(fk, `${l.short}'s face`));
     $("meet-bio").hidden = !l;
+    $("meet-unfollow").hidden = !(someone && someone.id);
     if (l) {
       $("meet-bio").textContent = l.bio;
       $("versions").replaceChildren();
@@ -975,6 +1039,13 @@ async function meet() {
   return true;
 }
 $("meet-play").addEventListener("click", meet);
+// Unfollow: the bot leaves this phone; the link still works if you open it again.
+$("meet-unfollow").addEventListener("click", async () => {
+  const id = ui.bot && ui.bot.startsWith("shared:") ? ui.bot.slice(7) : null;
+  if (!id) return;
+  const r = await request("/api/shared/unfollow", { id });
+  if (r.ok) { home = r.data; go("bots"); }
+});
 $("you-play").addEventListener("click", () => go("meet"));
 
 /* the account: phone only, and only once Firebase is wired (cloud.js) */
@@ -988,8 +1059,15 @@ async function renderAccount() {
   if (!me) return;
   $("acct-name").textContent = `Signed in as ${me.name || "you"}.`;
   $("acct-mail").textContent = me.email.toUpperCase();
-  $("acct-publish").hidden = !(home && home.has_twin);
-  $("acct-pub").textContent = store.get("published", "");
+  const twin = !!(home && home.has_twin);
+  $("acct-publish").hidden = !twin;
+  let mine = null;
+  if (twin) try { mine = await Cloud.botInfo(`twin-${me.uid}`); } catch { mine = null; }
+  $("acct-unshare").hidden = !mine;
+  $("acct-publish").textContent = mine ? "Share your link" : "Share your Twin";
+  // the link keeps its case: a bot's id is case-sensitive
+  $("acct-pub").innerHTML = mine ? `<span class="link-text">${esc(Cloud.shareUrl(mine.id).replace(/^https:\/\//, ""))}</span> · VERSION ${mine.version}` : "";
+  $("acct-as").textContent = twin ? `Your link shows the name ${me.name || "you"}, your rating and how you open. Never your games.` : "";
 }
 async function acctDo(btn, fn) {
   btn.disabled = true; acctNotice(null);
@@ -999,12 +1077,24 @@ async function acctDo(btn, fn) {
 }
 $("acct-in").addEventListener("click", () => acctDo($("acct-in"), () => Cloud.signIn()));
 $("acct-off").addEventListener("click", () => acctDo($("acct-off"), () => Cloud.signOut()));
+// Share: publish (or refresh) your Twin unlisted, then hand its link to the system share sheet.
 $("acct-publish").addEventListener("click", () => acctDo($("acct-publish"), async () => {
   const t = await request("/api/twinfile");
   if (!t.ok) throw new Error(t.data.error);
-  const r = await Cloud.publishTwin(me, t.data);
-  store.set("published", `PUBLISHED · VERSION ${r.version} · ${r.parts} PART${r.parts > 1 ? "S" : ""} · ${Math.round(r.bytes / 1024)} KB · UNLISTED`);
+  const r = await Cloud.publishTwin(me, t.data, null, home && home.signature);
+  await shareLink(Cloud.shareUrl(r.id));
 }));
+$("acct-unshare").addEventListener("click", () => acctDo($("acct-unshare"), () => Cloud.unpublishTwin(me)));
+async function shareLink(url) {
+  const share = globalThis.Capacitor?.Plugins?.Share;
+  const text = "I built a bot that plays like me, from my own games. Can you beat it?";
+  try {
+    if (share) return void (await share.share({ title: "Play my Twin", text, url, dialogTitle: "Send your Twin" }));
+    if (navigator.share) return void (await navigator.share({ title: "Play my Twin", text, url }));
+  } catch (e) { if (/cancel/i.test(String(e && e.message))) return; }
+  await navigator.clipboard.writeText(url);
+  acctNotice("Link copied.");
+}
 $("game-back").addEventListener("click", () => go(""));
 
 /* the reflection, the difference, replay */
@@ -1524,6 +1614,8 @@ function tick(capture) {
   if (home && home.job) { ui.job = home.job; ui.jobAcknowledged = home.job.status !== "running"; pollJob(); }
   const r = parseRoute();
   show(r.name, r.param);
+  if (AppLinks) { const l = await AppLinks.getLaunchUrl().catch(() => null); if (l && l.url) openLink(l.url); }
+  checkShared();
 })();
 
 window.__pco = { clickSquare, paceFor, statusText, playMove, opponentTurn, api, ui, go, show, lessonClick,

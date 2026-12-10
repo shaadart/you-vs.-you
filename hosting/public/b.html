@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A bot that plays like your friend · You vs. You</title>
+<meta name="description" content="Someone sent you a chess bot built from their own games. Open it in You vs. You and play it.">
+<meta property="og:title" content="A chess bot that plays like your friend">
+<meta property="og:description" content="Built from their own games. Open it in You vs. You and try to beat it.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#F3F0E9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)">
+<link rel="preload" href="/fonts/geist-pixel-square.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/share.css">
+<script type="module" src="/share.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the bot</a>
+<header class="top">
+  <a class="mark" href="/" aria-label="You vs. You, home">you vs. <span class="px">you</span></a>
+</header>
+<main id="main" class="share" aria-busy="true">
+  <div class="words">
+    <p class="kicker machine" id="kicker">A BOT, SHARED WITH YOU</p>
+    <h1><span class="who" id="who">Someone</span> <span class="line" id="line">sent you a bot that plays like them.</span></h1>
+    <p class="machine facts" id="facts"></p>
+    <p class="lede" id="lede">It learned from their own games which moves they pick: their openings, their habits, their usual mistakes. Try to beat it.</p>
+    <div class="actions" id="actions">
+      <a class="cta" id="open" href="#" hidden>Play it in the app</a>
+      <a class="quiet" id="get" href="https://github.com/shaadart/you-vs.-you/releases/latest">Get You vs. You</a>
+    </div>
+    <p class="fine" id="fine">Only the bot travels. Their games stay on their own computer.</p>
+  </div>
+  <figure class="taste" id="taste" hidden>
+    <svg id="board" class="board" viewBox="0 0 800 800" role="img" aria-label="The starting position"></svg>
+  </figure>
+</main>
+</body>
+</html>

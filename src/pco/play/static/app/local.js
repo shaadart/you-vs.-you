@@ -8,6 +8,7 @@ import { Twin, UciEngine } from "./twin.js";
 import { validateTwin } from "./twinfile.js";
 import { LEGENDS, legend } from "./legends.js";
 import { portraitPhoto } from "./face.js";
+import * as Cloud from "./cloud.js";
 
 const MAX_TWIN_BYTES = 64 * 1024 * 1024;
 
@@ -115,6 +116,12 @@ async function botProfile(id) {
       return r.json();
     }));
   }
+  if (id.startsWith("shared:")) {
+    const s = ((await kv.get("shared")) || {})[id.slice(7)];
+    if (!s) throw new Error("you no longer follow that bot");
+    sharedNames[id] = s.name;
+    return s.twin;
+  }
   if (id.startsWith("player:")) {
     const t = ((await kv.get("others")) || {})[id.slice(7)];
     if (!t) throw new Error("that bot is not on this phone");
@@ -124,9 +131,14 @@ async function botProfile(id) {
   if (!t) throw new Error("there is no Twin on this phone yet");
   return t;
 }
+const sharedNames = {};  // "shared:<id>" -> the name it was shared under
 const gamesOf = (t) => Object.values(t.games || {}).reduce((a, b) => a + b, 0);
 function viewOf(id, t) {
   const l = id.startsWith("bot:") ? legend(id.slice(4)) : null;
+  if (id.startsWith("shared:")) {
+    const name = sharedNames[id] || t.player;
+    return { id, kind: "player", label: name, rating: t.elo, games: gamesOf(t), basis: `${name.toUpperCase()}'S BOT`, signature: null };
+  }
   if (id.startsWith("player:")) return { id, kind: "player", label: id.slice(7), rating: t.elo, games: gamesOf(t), basis: `${id.slice(7).toUpperCase()}'S BOT`, signature: null };
   return l
     ? { id, kind: "legend", label: l.short, rating: t.elo, games: gamesOf(t), basis: `${l.short.toUpperCase()}'S BOT`, signature: null }
@@ -160,6 +172,8 @@ async function loadGame() {
   const saved = await kv.get("game");
   if (!saved) return null;
   if (!saved.view || !["white", "black"].includes(saved.color)) { await kv.del("game"); return null; }  // the old phone page's format
+  // against a shared bot you have since unfollowed: nothing left to play
+  if (saved.id.startsWith("shared:") && !((await kv.get("shared")) || {})[saved.id.slice(7)]) { await kv.del("game"); return null; }
   try { chess = replay(saved.moves); g = saved; } catch { await kv.del("game"); }
   return g;
 }
@@ -199,7 +213,7 @@ function state() {
   };
 }
 async function newGame(body) {
-  const id = !body.bot ? "current" : String(body.bot).startsWith("player:") ? String(body.bot) : `bot:${body.bot}`;
+  const id = !body.bot ? "current" : /^(player|shared):/.test(String(body.bot)) ? String(body.bot) : `bot:${body.bot}`;
   const t = await botProfile(id);
   g = { id, color: body.color === "black" ? "black" : "white", moves: [], over: null, started: Date.now(), resumed: Date.now(),
     elapsed: 0, decisions: [], view: viewOf(id, t) };
@@ -300,13 +314,73 @@ async function home() {
     job: null, setup: { ready: true, missing: [], problem: null }, update: null,
     game: saved && !saved.over && saved.moves.length ? { version: saved.view.label, plies: saved.moves.length } : null,
     legends: LEGENDS.map((l) => l.slug), legend_facts: facts,
+    shared: Object.values((await kv.get("shared")) || {}).sort((a, b) => b.followed - a.followed).map((x) =>
+      ({ id: x.id, name: x.name, rating: x.rating, games: x.games, updated: x.updated, changed: !!x.changed, gone: !!x.gone,
+         signature: signatureOf(x.twin) })),
     others: Object.entries((await kv.get("others")) || {}).map(([name, o]) =>
       ({ name, rating: o.elo, games: gamesOf(o), meta: `RATING ${o.elo} · ${gamesOf(o).toLocaleString("en-US")} GAMES`, signature: signatureOf(o) })),
   };
 }
 
+/* ------------------------------------------------------------------ bots shared with you */
+// A followed bot lives on the phone (it plays offline); once a day one request asks the
+// cloud for every followed bot's version, and only a changed bot is downloaded again.
+const DAY = 24 * 60 * 60 * 1000;
+async function follow(id) {
+  if (!(await Cloud.configured())) throw new Error("Shared bots need the app from the store.");
+  const { info, twin } = await Cloud.fetchBot(id);
+  const problem = validateTwin(twin);
+  if (problem) throw new Error(problem);
+  const all = (await kv.get("shared")) || {};
+  all[id] = { ...info, twin, followed: (all[id] && all[id].followed) || Date.now(), changed: false, gone: false };
+  await kv.put("shared", all);
+  return { followed: id, name: info.name };
+}
+async function checkShared(force) {
+  const all = (await kv.get("shared")) || {}, ids = Object.keys(all);
+  if (!ids.length || !(await Cloud.configured())) return { checked: false, updated: [] };
+  if (!force && Date.now() - ((await kv.get("shared-checked")) || 0) < DAY) return { checked: false, updated: [] };
+  const now = await Cloud.versions(ids), updated = [];
+  for (const id of ids) {
+    const was = all[id], is = now[id];
+    if (!is) { was.gone = true; continue; }  // taken down: keep playing the copy you have
+    was.gone = false;
+    if (is.version === was.version) continue;
+    try {
+      const { info, twin } = await Cloud.fetchBot(id);
+      if (validateTwin(twin)) continue;
+      all[id] = { ...was, ...info, twin, changed: true };
+      updated.push(id);
+    } catch { /* offline or mid-update: try again tomorrow */ }
+  }
+  await kv.put("shared", all);
+  await kv.put("shared-checked", Date.now());
+  return { checked: true, updated };
+}
+
 const routes = {
   "GET /api/home": home,
+  "POST /api/shared/peek": async (b) => {
+    const id = Cloud.botIdOf(b.link);
+    if (!id) throw new Error("That isn't a You vs. You link.");
+    if (!(await Cloud.configured())) throw new Error("Shared bots need the app from the store.");
+    const info = await Cloud.botInfo(id);
+    return { ...info, following: !!((await kv.get("shared")) || {})[id] };
+  },
+  "POST /api/shared/follow": async (b) => follow(String(b.id || "")),
+  "POST /api/shared/unfollow": async (b) => {
+    const all = (await kv.get("shared")) || {}, id = String(b.id || "");
+    delete all[id];
+    await kv.put("shared", all);
+    if (g && g.id === "shared:" + id) g = null;  // its game ends with it (loadGame drops the saved copy)
+    return home();
+  },
+  "POST /api/shared/seen": async (b) => {
+    const all = (await kv.get("shared")) || {}, x = all[String(b.id || "")];
+    if (x && x.changed) { x.changed = false; await kv.put("shared", all); }
+    return { ok: true };
+  },
+  "POST /api/shared/check": async (b) => checkShared(!!b.force),
   // your Twin's file itself, for publishing it (cloud.js); only ever leaves with you signed in
   "GET /api/twinfile": async () => { const t = await kv.get("twin"); if (!t) throw new Error("there is no Twin on this phone yet"); return t; },
   "GET /api/state": async () => { await loadGame(); return state(); },

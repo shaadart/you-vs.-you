@@ -107,11 +107,35 @@ the native plugin are both present.
    arrive and still opens bot files on the phone.
 2. **Accounts:** native sign-in on the phone, the `users` document, and publishing your Twin
    from the phone.
-3. **Sharing:** links (`youvsyou.app/b/{id}` or an app link), following, the daily version
-   check, and the "Updated" line.
+3. **Sharing (built 2026-12-10, Android):** see "Sharing and following" below.
 4. **Verified players:** Lichess sign-in to claim your account, list your bot, and take down
    others built from your games.
 5. **Cloud training with Plus:** after phase 3's paid-demand test (`APP_LAUNCH_PLAN.md`).
+
+## Sharing and following (iteration 3, built 2026-12-10)
+
+- **Share.** You → Account → *Share your Twin* publishes your Twin unlisted (as before), then
+  opens the system share sheet with `https://you-vs-you-chess.web.app/b/twin-{uid}`. The line
+  above the button says what the link shows: your Google display name, your rating and how
+  you open, never your games. *Stop sharing* deletes the bot and its parts.
+- **The link.** `hosting/public/` on Firebase Hosting (free on Spark): `b.html` reads the bot's
+  public facts anonymously from Firestore and draws its usual first move on a board. On
+  Android it offers *Play it in the app* (an `intent://` link that falls back to the releases
+  page); elsewhere *Get You vs. You*. A bot that was taken down says so.
+- **App links.** The manifest claims `https://you-vs-you-chess.web.app/b/*` with
+  `autoVerify`; `hosting/public/.well-known/assetlinks.json` lists the **debug** key's SHA-256.
+  A release key must add its own fingerprint there. The page also accepts a pasted link or id
+  (Bots → Shared with you).
+- **Following.** No account is needed to receive or follow: reads are anonymous. A followed bot
+  is downloaded once and kept on the phone (`kv.shared`), so it plays offline. Once a day the
+  app asks for every followed bot's version in one `documents:batchGet`; only a changed bot is
+  downloaded again, and its row says *Updated dd.mm.yy*. A taken-down bot stays playable and
+  says *No longer shared*. *Unfollow* (on its Meet screen) removes it and any game against it.
+- **The bot document** gained two optional fields, `opens` ("1.e4") and `opens_share`
+  (0–100), so a link shows the bot's taste before anything is downloaded. Rules check both
+  (`tests/js/cloud_check.mjs`).
+- **Desktop:** not yet. The desktop never signs in, and following there needs the server to
+  store bots; it waits for iteration 2 of this round ("finding").
 
 ## Owner's answers (2026-12-07)
 

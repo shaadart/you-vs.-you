@@ -370,11 +370,16 @@ def test_page_uses_no_remote_resources(server):
     shared = [
         p.read_text(encoding="utf-8")
         for p in app.iterdir()
-        # cloud.js calls Firestore only on the phone, signed in, when you publish: no resource
+        # cloud.js talks to Firestore only on the phone (publishing, and opening a shared bot),
+        # and names the share-link host (hosting/): no page resource comes from either
         if p.suffix in (".html", ".js", ".css") and p.name != "cloud.js"
     ]
     cloud = (app / "cloud.js").read_text(encoding="utf-8")
-    assert set(re.findall(r"https://[\w.-]+", cloud)) == {"https://firestore.googleapis.com"}
+    assert set(re.findall(r"https://[\w.-]+", cloud)) == {
+        "https://firestore.googleapis.com",
+        "https://PROJECT.web.app",
+    }
+    assert "`https://${config.projectId}.web.app/b/${id}`" in cloud
     assert any('url("fonts/' in t for t in shared)
     for t in (text, *shared):
         for remote in ("https://", "fonts.googleapis", "cdn."):

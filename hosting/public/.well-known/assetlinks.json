@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.shaadart.youvsyou",
+    "sha256_cert_fingerprints": ["AF:54:27:59:9E:F8:D2:76:2B:0D:B7:95:C7:80:90:5D:B6:D0:ED:AD:AC:4A:D9:74:F0:2C:2A:F0:EA:C8:0F:CA"]
+  }
+}]

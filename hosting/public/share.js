@@ -1,0 +1,105 @@
+// The page a shared bot's link opens (https://you-vs-you-chess.web.app/b/ID) for someone
+// who may not have the app. It reads the bot's public facts (no account: firestore.rules lets
+// anyone with the id read it) and shows its taste: its usual first move, drawn on a board.
+const PROJECT = "you-vs-you-chess";
+const PACKAGE = "io.github.shaadart.youvsyou";
+const RELEASES = "https://github.com/shaadart/you-vs.-you/releases/latest";
+const DOCS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
+const SVG = "http://www.w3.org/2000/svg";
+const $ = id => document.getElementById(id);
+
+const id = (location.pathname.match(/^\/b\/([A-Za-z0-9_-]{6,128})\/?$/) || [])[1];
+const num = v => (v && v.integerValue !== undefined ? Number(v.integerValue) : 0);
+
+// A first move as White, "1.e4" or "1.Nf3", to its squares (only first moves are ever shown).
+export function firstMove(san) {
+  const m = String(san || "").replace(/^1\.\s*/, "").match(/^(N)?([a-h])([34])$/);
+  if (!m) return null;
+  const [, knight, file, rank] = m;
+  if (!knight) return { from: file + "2", to: file + rank };
+  if (rank !== "3") return null;
+  return { from: "ac".includes(file) ? "b1" : "fh".includes(file) ? "g1" : null, to: file + rank };
+}
+
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+const sq = s => ({ x: "abcdefgh".indexOf(s[0]) * 100, y: (8 - Number(s[1])) * 100 });
+function el(tag, attrs) {
+  const e = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+function drawBoard(move) {
+  const b = $("board");
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++)
+    b.append(el("rect", { x: f * 100, y: r * 100, width: 100, height: 100, class: (r + f) % 2 ? "dk" : "lt" }));
+  START.split("/").forEach((row, r) => {
+    let f = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) { f += Number(ch); continue; }
+      const id = `p-${ch === ch.toUpperCase() ? "w" : "b"}${ch.toUpperCase()}`;
+      b.append(el("use", { href: `/pieces.svg#${id}`, x: f * 100 + 5, y: r * 100 + 5, width: 90, height: 90 }));
+      f += 1;
+    }
+  });
+  if (!move || !move.from) return;
+  const a = sq(move.from), z = sq(move.to);
+  const x1 = a.x + 50, y1 = a.y + 50, x2 = z.x + 50, y2 = z.y + 50;
+  const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+  const tipX = x2 - ux * 8, tipY = y2 - uy * 8, baseX = tipX - ux * 42, baseY = tipY - uy * 42;
+  b.append(el("line", { x1: x1 + ux * 24, y1: y1 + uy * 24, x2: baseX, y2: baseY, class: "arrow-shaft" }));
+  b.append(el("polygon", { class: "arrow-head",
+    points: `${tipX},${tipY} ${baseX - uy * 26},${baseY + ux * 26} ${baseX + uy * 26},${baseY - ux * 26}` }));
+}
+
+function gone(text) {
+  $("who").textContent = "This bot";
+  $("line").textContent = text;
+  $("lede").textContent = "Ask whoever sent it for a new link. Or build a bot of yourself from your own games.";
+  $("kicker").hidden = true;
+  $("fine").hidden = true;
+  $("get").className = "cta";
+  $("main").setAttribute("aria-busy", "false");
+}
+
+async function main() {
+  if (!id) return gone("isn’t here. The link looks cut short.");
+  let doc;
+  try {
+    const res = await fetch(`${DOCS}/bots/${id}`);
+    if (res.status === 404) return gone("isn’t shared any more.");
+    if (!res.ok) throw new Error(String(res.status));
+    doc = await res.json();
+  } catch {
+    return gone("didn’t load. Check your connection and reload.");
+  }
+  const f = doc.fields || {};
+  const name = (f.name && f.name.stringValue) || "Someone";
+  const first = name.split(/\s+/)[0];
+  document.title = `${first}'s bot · You vs. You`;
+  $("who").textContent = first;
+  const games = num(f.games), rating = num(f.rating);
+  const opens = f.opens && f.opens.stringValue, share = num(f.opens_share);
+  $("facts").replaceChildren();
+  const bits = [rating ? `RATING ${rating}` : "", games ? `${games.toLocaleString("en-US")} GAMES` : ""].filter(Boolean);
+  $("facts").append(bits.join(" · "));
+  if (opens && share) {  // a move keeps its case: 1.d4, not 1.D4
+    const san = document.createElement("span"); san.className = "san"; san.textContent = opens;
+    $("facts").append(`${bits.length ? " · " : ""}OPENS `, san, ` IN ${share}% AS WHITE`);
+  }
+  if (opens) {
+    $("taste").hidden = false;
+    drawBoard(firstMove(opens));
+    $("board").setAttribute("aria-label", `The starting position, with ${first}'s usual first move, ${opens}, drawn as an arrow.`);
+  }
+  // Android: open the app on this bot (its app link), or fall back to the download page.
+  if (/Android/i.test(navigator.userAgent)) {
+    const fallback = encodeURIComponent(RELEASES);
+    $("open").href = `intent://${location.host}/b/${id}#Intent;scheme=https;package=${PACKAGE};S.browser_fallback_url=${fallback};end`;
+    $("open").hidden = false;
+    $("get").textContent = "Get the app";
+  } else {
+    $("get").className = "cta";
+  }
+  $("main").setAttribute("aria-busy", "false");
+}
+main();

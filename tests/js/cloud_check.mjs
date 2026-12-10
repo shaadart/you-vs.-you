@@ -33,7 +33,7 @@ const r1 = await C.publishTwin(A, big, tok("alice"));
 assert.equal(r1.version, 1);
 assert.ok(r1.parts >= 2, `parts ${r1.parts}`);
 const small = { player: "alice", elo: 1510, games: { lichess: 10 }, book: {} };
-const r2 = await C.publishTwin(A, small, tok("alice"));
+const r2 = await C.publishTwin(A, small, tok("alice"), { move: "1.e4", share: 0.62 });
 assert.deepEqual([r2.version, r2.parts], [2, 1]);
 assert.equal((await req("GET", "/bots/twin-alice/parts/1", "alice")).status, 404);
 
@@ -45,6 +45,18 @@ const part = await req("GET", "/bots/twin-alice/parts/0", "bob");
 const gz = Buffer.from(part.data.fields.data.bytesValue, "base64");
 const back = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
 assert.deepEqual(JSON.parse(back), small);
+// what a link does, signed out: the bot's facts, the bot itself, and the daily version check
+const info = await C.botInfo("twin-alice");
+assert.deepEqual([info.name, info.version, info.games, info.rating, info.opens], ["Alice", 2, 10, 1510, { move: "1.e4", share: 0.62 }]);
+assert.deepEqual((await C.fetchBot("twin-alice")).twin, small);
+const vs = await C.versions(["twin-alice", "twin-nobody"]);
+assert.deepEqual(Object.keys(vs), ["twin-alice"]);
+assert.equal(vs["twin-alice"].version, 2);
+await assert.rejects(C.botInfo("twin-nobody"), /isn't shared/);
+assert.equal(C.botIdOf("https://x.web.app/b/twin-alice"), "twin-alice");
+assert.equal(C.botIdOf(" twin-alice "), "twin-alice");
+assert.equal(C.botIdOf("https://x.web.app/b/twin-alice?ref=1"), "twin-alice");
+assert.equal(C.botIdOf("hello world"), null);
 await refuses(req("GET", "/bots"));
 await refuses(req("GET", "/bots", "alice"));
 await refuses(req("GET", "/bots/twin-alice/parts", "alice"));
@@ -57,6 +69,9 @@ await refuses(req("PATCH", "/bots/twin-alice/parts/0", "bob", { fields: { data: 
 await refuses(req("DELETE", "/bots/twin-alice", "bob"));
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, owner: { stringValue: "bob" } } }));
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, listed: { booleanValue: true } } }));
+await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, opens: { stringValue: "x".repeat(13) } } }));
+await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, opens_share: { integerValue: "101" } } }));
+await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, email: { stringValue: "a@b" } } }));
 await refuses(req("PATCH", "/bots/stolen", "bob", { fields: f }));  // a bot claiming someone else
 await refuses(req("PATCH", "/bots/twin-x", undefined, { fields: f }));  // signed out
 

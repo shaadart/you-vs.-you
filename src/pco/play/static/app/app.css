@@ -710,6 +710,18 @@ body[data-route="start"] .tabbar { display: none; }
 .bot .bot-meta .san { text-transform: none; letter-spacing: .02em; }
 .nw { white-space: nowrap; }
 #bots-open-label { margin-top: 14px; }
+.nw.fresh { color: var(--machine); }
+/* a link someone sent you, pasted: one line, the field and its button */
+.paste-row { display: flex; gap: 12px; align-items: center; margin-top: 14px; }
+.paste-row input { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 4px;
+  background: var(--surface); color: var(--ink); font: 400 16px/1 var(--serif); }
+.paste-row input::placeholder { color: var(--ink-3); font-style: italic; }
+.paste-row .quiet { flex: none; }
+#s-link .ritual { padding-top: clamp(32px, 9vh, 96px); }
+#s-link .bio { max-width: 34ch; }
+#acct-as { margin: 10px 0 0; }
+.link-text { text-transform: none; letter-spacing: .01em; overflow-wrap: anywhere; }
+.unfollow { margin-top: 28px; color: var(--ink-3); }
 
 @media (max-width: 860px) {
   .welcome { padding: 56px 24px 40px; }
@@ -841,3 +853,5 @@ body[data-route="start"] .tabbar { display: none; }
 .acct-line { margin: 0; font: 400 19px/26px var(--serif); }
 .account .actions { margin-top: 14px; }
 .account .machine { margin-top: 8px; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

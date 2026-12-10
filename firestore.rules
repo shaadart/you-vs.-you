@@ -20,11 +20,14 @@ service cloud.firestore {
     match /bots/{id} {
       function validBot() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['owner', 'name', 'source', 'listed', 'version', 'updated', 'games', 'rating', 'parts'])
+        return d.keys().hasOnly(['owner', 'name', 'source', 'listed', 'version', 'updated', 'games', 'rating', 'parts', 'opens', 'opens_share'])
           && d.owner == request.auth.uid && d.listed == false
           && d.name is string && d.name.size() <= 100 && d.source is string && d.source.size() <= 100
           && d.version is int && d.games is int && d.rating is int && d.updated is timestamp
-          && d.parts is int && d.parts >= 1 && d.parts <= 8;
+          && d.parts is int && d.parts >= 1 && d.parts <= 8
+          // its taste, shown on a link before anyone downloads it: "1.e4", 62 (percent)
+          && (!('opens' in d) || d.opens is string && d.opens.size() <= 12)
+          && (!('opens_share' in d) || d.opens_share is int && d.opens_share >= 0 && d.opens_share <= 100);
       }
       allow get: if true;
       allow list: if resource.data.listed == true;

@@ -134,13 +134,29 @@
     <p class="label section-label">Shared with you</p>
     <ul id="bots-shared" class="bot-list"></ul>
     <div id="shared-empty" class="shared-empty">
-      <p class="where-note">When someone sends you their bot, it lands here and stays up to date as they rebuild it.</p>
-      <p class="machine">SHARING ARRIVES WITH SIGN-IN</p>
+      <p class="where-note">When a friend sends you their Twin, it lands here and stays up to date as they rebuild it.</p>
     </div>
+    <form id="shared-paste" class="paste-row" hidden>
+      <label class="sr-only" for="paste-link">A link someone sent you</label>
+      <input id="paste-link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a link someone sent you">
+      <button class="quiet" type="submit">Open</button>
+    </form>
     <label class="row-link file-link" id="bots-open-label"><span class="plus-mark" aria-hidden="true">↥</span><span class="rl-main">Open a bot file</span><span class="rl-meta">.JSON FROM YOU VS. YOU</span><input id="bots-open" type="file" accept=".json,application/json"></label>
     <p id="bots-notice" class="notice" hidden></p>
     <p class="label section-label">Legends</p>
     <ul id="bots-legends" class="bot-list"></ul>
+  </section>
+
+  <!-- LINK: a bot someone shared, before you follow it -->
+  <section id="s-link" class="screen column" hidden>
+    <div class="ritual">
+      <span id="link-face" class="meet-face"></span>
+      <div id="link-name" class="you second legend" aria-live="polite"></div>
+      <p id="link-bio" class="bio"></p>
+      <button id="link-follow" class="cta" hidden>Follow and play</button>
+      <p id="link-facts" class="machine basis"></p>
+      <p id="link-notice" class="notice" role="alert" hidden></p>
+    </div>
   </section>
 
   <!-- MEET: one bot, before a game -->
@@ -159,6 +175,7 @@
         <button data-side="white">White</button><button data-side="black">Black</button><button data-side="either">Either</button>
       </div>
       <p id="meet-notice" class="notice" hidden></p>
+      <button id="meet-unfollow" class="quiet unfollow" hidden>Unfollow</button>
     </div>
   </section>
 
@@ -286,7 +303,8 @@
       <div id="acct-on" hidden>
         <p id="acct-name" class="acct-line"></p>
         <p id="acct-mail" class="machine"></p>
-        <div class="actions"><button id="acct-publish" class="quiet">Publish your Twin</button><button id="acct-off" class="quiet">Sign out</button></div>
+        <p id="acct-as" class="where-note"></p>
+        <div class="actions"><button id="acct-publish" class="cta">Share your Twin</button><button id="acct-unshare" class="quiet" hidden>Stop sharing</button><button id="acct-off" class="quiet">Sign out</button></div>
         <p id="acct-pub" class="machine" aria-live="polite"></p>
       </div>
       <p id="acct-notice" class="notice" role="alert" hidden></p>
