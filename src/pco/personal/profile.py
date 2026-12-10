@@ -73,9 +73,10 @@ class PersonalProfile:
     def spec(self) -> FeatureSpec:
         return FeatureSpec(tuple(self.feature_groups))
 
-    def phone_twin(self) -> dict[str, Any]:
+    def phone_twin(self, ratings: dict[str, int] | None = None) -> dict[str, Any]:
         """What the phone app needs to play this Twin offline (`mobile/`), nothing more:
         no validation statistics, no covariance. The book holds the player's own positions."""
+        ratings = ratings or {}
         return {
             "format": PHONE_TWIN_FORMAT,
             "player": self.player,
@@ -84,7 +85,16 @@ class PersonalProfile:
             "last_game": self.data.get("last_game"),
             "prior_model": self.prior_model,
             "engine_id": self.engine_id,
-            "elo": self.elo,
+            "elo": ratings.get("current", self.elo),
+            **(
+                {
+                    "tempo_ratings": {
+                        key: rating for key, rating in ratings.items() if key != "current"
+                    }
+                }
+                if ratings
+                else {}
+            ),
             "elo_offset": self.elo_offset,
             "feature_groups": self.feature_groups,
             "weights": self.weights,

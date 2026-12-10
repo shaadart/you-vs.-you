@@ -45,6 +45,7 @@ from pco.play.jobs import JobBusy, JobRunner
 from pco.play.library import Library, LibraryError, default_workers
 from pco.play.opponent import OpponentError
 from pco.play.pairing import Pairing
+from pco.play.practice import Practice
 from pco.play.session import GameSession, SessionError
 from pco.play.twin import TwinService, numbered, position_id
 from pco.presets import PRESETS
@@ -138,6 +139,7 @@ class PlayApp:
         """Point the app at a player (and their newest Twin, if any)."""
         loader = (lambda: self.library.load_games(player)) if player else list
         self.twin.reload(player, self.library.latest_profile(player), loader)
+        self.practice = Practice()
         self.twin.warm()
 
     # ----------------------------------------------------------------- the game
@@ -354,6 +356,26 @@ class PlayApp:
         return out
 
     # ------------------------------------------------------------- lessons
+    def practice_request(self, body: dict[str, Any]) -> dict:
+        practice = self.practice
+
+        def run():
+            try:
+                if practice is not self.practice:
+                    raise SessionError("Your selected Twin changed. Start again.")
+                if body.get("id"):
+                    return practice.answer(body)
+                return practice.start(self.twin, str(body.get("mode", "")), self.rng)
+            except OpponentError as exc:
+                raise SessionError("Couldn't finish the analysis. Try again.") from exc
+            finally:
+                self.cache.commit()
+
+        result = self.inference.submit(run).result()
+        if practice is not self.practice:
+            raise SessionError("Your selected Twin changed. Start again.")
+        return result
+
     # Guess-the-move progress (streak, answers per legend) and the bots' faces. The page
     # cleans both (lesson.js, face.js); here they are only bounded and kept as JSON beside
     # the library.
@@ -429,7 +451,7 @@ class PlayApp:
             "observations": twin.observations(),
             "versions": twin.versions(),
             "model": {
-                "rating": p.elo,
+                "rating": twin.rating_for("current"),
                 "elo_offset": p.elo_offset,
                 "temperature": p.play_temperature,
                 "half_life": p.half_life_games,
@@ -506,7 +528,7 @@ class PlayApp:
                 "prior": p.prior_model,
                 "engine": p.engine_id,
                 "temperature": p.play_temperature,
-                "rating": p.elo,
+                "rating": self.twin.rating_for("current"),
                 "elo_offset": p.elo_offset,
                 "half_life": p.half_life_games,
             },
@@ -936,12 +958,13 @@ def make_handler(
             elif self.path == "/api/twin.json":  # the phone app's file (mobile/)
                 with app.lock:
                     twin = app.twin.profile if app.twin.has_twin else None
+                    ratings = app.twin.current_ratings() if twin else None
                 if twin is None:
                     self._json(HTTPStatus.CONFLICT, {"error": "there is no Twin yet"})
                 else:
                     self._send(
                         HTTPStatus.OK,
-                        json.dumps(twin.phone_twin()).encode(),
+                        json.dumps(twin.phone_twin(ratings)).encode(),
                         "application/json",
                         {"Content-Disposition": 'attachment; filename="you-vs-you-twin.json"'},
                     )
@@ -1028,6 +1051,7 @@ def make_handler(
                     app.pairing.start() if body.get("open") else app.pairing.stop()
                 ),
                 "/api/progress": lambda: {"progress": app.save_progress(body.get("progress"))},
+                "/api/practice": lambda: app.practice_request(body),
                 "/api/faces": lambda: {"faces": app.save_faces(body.get("faces"))},
                 "/api/setup": lambda: job_view(app.start_setup()),
                 "/api/open-update": app.open_update,

@@ -50,6 +50,7 @@ class Settings:
     model_threads: int
     lichess_token: str | None = None  # optional personal API token (higher rate limit)
     live_threads: int = 1  # model threads for live play: 1 is fastest at batch 1 (E2.1b, torch era)
+    train_device: str = "cpu"
 
     @property
     def assets_dir(self) -> Path:
@@ -97,4 +98,5 @@ def load_settings(home: str | Path | None = None, env: Mapping[str, str] = os.en
         model_threads=threads,
         lichess_token=env.get("PCO_LICHESS_TOKEN") or None,
         live_threads=int(env.get("PCO_LIVE_THREADS", "1")),
+        train_device=env.get("PCO_TRAIN_DEVICE", "cpu"),
     )

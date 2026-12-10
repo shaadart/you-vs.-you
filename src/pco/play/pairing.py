@@ -2,8 +2,8 @@
 to be built here and take it home.
 
 Off until you start it (+ → Pair a phone), and only for a while. It is a second listener,
-separate from the page's: it answers four requests and nothing else (build, job, the list
-of bots, one bot's file); the archive, settings and forgetting are never reachable from the
+separate from the page's: it answers build, job, bot, and practice requests. The archive,
+settings and forgetting are never reachable from the
 network. A 6-letter code shown on this screen is exchanged once for a token; ten wrong codes
 burn it. Plain HTTP on the LAN: the token is readable by anyone on the same
 Wi-Fi who is watching, which is why the listener is short-lived and opt-in.
@@ -22,6 +22,8 @@ import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+
+from pco.play.session import SessionError
 
 log = logging.getLogger(__name__)
 
@@ -122,7 +124,7 @@ class Pairing:
                 {
                     "name": me,
                     "kind": "you",
-                    "rating": p.elo,
+                    "rating": app.twin.rating_for("current"),
                     "games": sum((p.data.get("games") or {}).values()),
                 }
             )
@@ -135,7 +137,7 @@ class Pairing:
     def bot_file(self, name: str) -> dict[str, Any]:
         app = self.app
         if name == app.twin.player and app.twin.has_twin:
-            return app.twin.profile.phone_twin()
+            return app.twin.profile.phone_twin(app.twin.current_ratings())
         if name not in [o["name"] for o in app.others()]:
             raise LookupError("there is no such bot here")
         return app.library.latest_profile(name).phone_twin()
@@ -207,6 +209,13 @@ def _handler(pairing: Pairing) -> type[BaseHTTPRequestHandler]:
                     )
                 except PermissionError as exc:
                     return self._json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
+            if self.path == "/pair/practice":
+                if self._authorized():
+                    try:
+                        return self._json(HTTPStatus.OK, pairing.app.practice_request(body))
+                    except (ValueError, SessionError) as exc:
+                        return self._json(HTTPStatus.CONFLICT, {"error": str(exc)})
+                return
             if self.path == "/pair/build" and self._authorized():
                 try:
                     return self._json(HTTPStatus.OK, pairing.build(body))

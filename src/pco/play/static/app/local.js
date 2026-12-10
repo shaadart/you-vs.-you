@@ -5,7 +5,7 @@
 // Android WebView, measured on the Pixel 9a). Only loaded on the phone.
 import { Chess } from "./vendor/chess.js";
 import { Twin, UciEngine } from "./twin.js";
-import { validateTwin } from "./twinfile.js";
+import { TEMPO_LABELS, validateTwin } from "./twinfile.js";
 import { LEGENDS, legend } from "./legends.js";
 import { portraitPhoto } from "./face.js";
 import * as Cloud from "./cloud.js";
@@ -144,6 +144,16 @@ function viewOf(id, t) {
     ? { id, kind: "legend", label: l.short, rating: t.elo, games: gamesOf(t), basis: `${l.short.toUpperCase()}'S BOT`, signature: null }
     : { id: "current", kind: "current", label: "Current You", rating: t.elo, games: gamesOf(t), basis: "YOUR GAMES UP TO " + (t.last_game || "").slice(0, 10), signature: null };
 }
+function versionsOf(t) {
+  return [
+    viewOf("current", t),
+    ...Object.entries(TEMPO_LABELS).filter(([id]) => Object.hasOwn(t.tempo_ratings || {}, id))
+      .map(([id, tempo]) => ({
+        id, kind: "tempo", label: tempo + " You", rating: t.tempo_ratings[id],
+        games: gamesOf(t), basis: "LATEST GAME · " + tempo.toUpperCase(), signature: null,
+      })),
+  ];
+}
 
 /* ------------------------------------------------------------------ the game */
 // g: { id, color: "white"|"black", moves: [uci], over: null|{result, reason}, started, elapsed,
@@ -180,9 +190,9 @@ async function loadGame() {
 async function bind() {  // the Twin of the current game, once the engine is up
   if (player && player.gid === g.started) return player;
   const [{ engine, runPrior }, t] = await Promise.all([ready(), botProfile(g.id)]);
-  player = new Twin(t, runPrior, engine, Chess);
+  player = new Twin({ ...t, elo: g.view.rating }, runPrior, engine, Chess);
   player.gid = g.started;
-  player.profileView = viewOf(g.id, t);
+  player.profileView = g.view;
   return player;
 }
 function state() {
@@ -213,10 +223,12 @@ function state() {
   };
 }
 async function newGame(body) {
-  const id = !body.bot ? "current" : /^(player|shared):/.test(String(body.bot)) ? String(body.bot) : `bot:${body.bot}`;
+  const id = !body.bot ? body.version || "current" : /^(player|shared):/.test(String(body.bot)) ? String(body.bot) : `bot:${body.bot}`;
   const t = await botProfile(id);
+  const view = body.bot ? viewOf(id, t) : versionsOf(t).find(v => v.id === id);
+  if (!view) throw new Error("That version of your Twin is unavailable.");
   g = { id, color: body.color === "black" ? "black" : "white", moves: [], over: null, started: Date.now(), resumed: Date.now(),
-    elapsed: 0, decisions: [], view: viewOf(id, t) };
+    elapsed: 0, decisions: [], view };
   chess = new Chess(); lastChoice = null; error = null; player = null;
   await save();
   return state();
@@ -382,14 +394,19 @@ const routes = {
   },
   "POST /api/shared/check": async (b) => checkShared(!!b.force),
   // your Twin's file itself, for publishing it (cloud.js); only ever leaves with you signed in
-  "GET /api/twinfile": async () => { const t = await kv.get("twin"); if (!t) throw new Error("there is no Twin on this phone yet"); return t; },
+  "GET /api/twinfile": async () => {
+    const t = await kv.get("twin");
+    if (!t) throw new Error("there is no Twin on this phone yet");
+    const { tempo_ratings, ...sharedTwin } = t;
+    return sharedTwin;
+  },
   "GET /api/state": async () => { await loadGame(); return state(); },
   "GET /api/reflection": async () => { await loadGame(); return reflection(); },
-  "GET /api/versions": async () => { const t = await kv.get("twin"); return { versions: t ? [viewOf("current", t)] : [] }; },
+  "GET /api/versions": async () => { const t = await kv.get("twin"); return { versions: t ? versionsOf(t) : [] }; },
   "GET /api/twin": async () => {
     const t = await kv.get("twin");
     if (!t) throw new Error("there is no Twin yet");
-    return { games: gamesOf(t), decisions: 0, years: [], versions: [viewOf("current", t)], observations: [],
+    return { games: gamesOf(t), decisions: 0, years: [], versions: versionsOf(t), observations: [],
       built: t.created_at, last_game: t.last_game, built_games: gamesOf(t),
       model: { rating: t.elo, temperature: t.play_temperature, has_covariance: true, decisions: 0, depth: null } };
   },
@@ -407,6 +424,7 @@ const routes = {
     return { job };
   },
   "GET /api/pair": async () => { const p = await kv.get("pair"); return { paired: !!(p && p.token), address: p ? p.address : null }; },
+  "POST /api/practice": async (b) => remote("POST", "/pair/practice", b),
   "POST /api/pair": pair,
   "POST /api/unpair": async () => { await kv.del("pair"); return { paired: false }; },
   "GET /api/pair/bots": async () => remote("GET", "/pair/bots"),

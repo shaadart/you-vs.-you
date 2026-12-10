@@ -11,6 +11,9 @@ the founding sale opening; the Play Store production listing comes later (sectio
 
 ## 1. Test before you spend: the founding sale
 
+The [volunteer trial sheet](volunteer-trial.md) has the recruitment draft, instructions, and result fields.
+The app has the free drill and the blind comparison. Mark the gates once volunteers have tried them.
+
 The business has almost nothing to spend (₹500 ceiling, ₹0 infrastructure), so the test is
 about buyers, not about protecting a big cost. It runs in two steps, and the second only
 starts if the first passes.

@@ -12,7 +12,10 @@ const good = () => ({
   play_temperature: 1,
 });
 
-test("a desktop export is accepted", () => assert.equal(validateTwin(good()), null));
+test("a desktop export is accepted", () => {
+  assert.equal(validateTwin(good()), null);
+  assert.equal(validateTwin({ ...good(), tempo_ratings: { "tempo-blitz": 1200 } }), null);
+});
 
 test("everything the Twin reads is checked", () => {
   const broken = [
@@ -25,6 +28,8 @@ test("everything the Twin reads is checked", () => {
     (t) => (t.weights[0] = "1"),
     (t) => (t.weights[0] = Infinity),
     (t) => (t.elo = 1500.5),
+    (t) => (t.tempo_ratings = { "tempo-blitz": 1501 }),
+    (t) => (t.tempo_ratings = { current: 1200 }),
     (t) => (t.analysis_config.nodes = 1e9),
     (t) => (t.analysis_config.mass = 0),
     (t) => (t.book_alpha = -1),

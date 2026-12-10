@@ -84,8 +84,8 @@ const sleep = ms => new Promise(res => setTimeout(res, ms));
 const paceFor = c => Math.min(1000, 250 + 750 * (1 - c.probability));
 
 /* ------------------------------------------------------------ router */
-const SCREENS = ["welcome", "start", "home", "today", "bots", "link", "meet", "game", "reflection", "review", "you", "settings", "new", "build", "setup", "face"];
-const NAV = { welcome: "", start: "", home: "today", today: "today", bots: "bots", link: "bots", meet: "bots", game: "", reflection: "", review: "",
+const SCREENS = ["welcome", "start", "home", "today", "practice", "bots", "link", "meet", "game", "reflection", "review", "you", "settings", "new", "build", "setup", "face"];
+const NAV = { welcome: "", start: "", home: "today", today: "today", practice: "today", bots: "bots", link: "bots", meet: "bots", game: "", reflection: "", review: "",
   you: "you", settings: "you", new: "new", build: "new", setup: "", face: "" };
 const ALIASES = { "": "today", home: "today", style: "you", twin: "you", import: "new" };
 function parseRoute() {
@@ -394,6 +394,132 @@ $("lesson-again").addEventListener("click", () => startLesson(lesson.slug));
 $("today-resume").addEventListener("click", () => { state = null; go("game"); });
 $("today-twin").addEventListener("click", () => go("meet"));
 
+/* ------------------------------------------------------------ practice */
+const practiceBoard = makeBoard($("practice-board"));
+let practice;
+function practiceError(message) {
+  $("practice-error").textContent = message;
+  $("practice-error").hidden = !message;
+}
+async function openPractice(mode) {
+  const run = practice = { mode: mode === "blind" ? "blind" : "drill", index: 0 };
+  $("practice-title").textContent = run.mode === "blind" ? "Which one is your Twin?" : "Practise your moves.";
+  $("practice-prompt").textContent = "Finding positions from your games…";
+  for (const id of ["practice-figure", "practice-options", "practice-next", "practice-pick-a",
+    "practice-pick-b", "practice-retry", "practice-pair"]) $(id).hidden = true;
+  practiceError("");
+  if (PHONE && !(await request("/api/pair")).data.paired) {
+    if (practice !== run) return;
+    $("practice-prompt").textContent = "Open pairing on the computer that has your games.";
+    $("practice-pair").hidden = false;
+    return;
+  }
+  const r = await request("/api/practice", { mode: run.mode });
+  if (practice !== run || ui.route !== "practice") return;
+  if (!r.ok) {
+    $("practice-prompt").textContent = "";
+    practiceError(r.data.error);
+    $("practice-retry").hidden = false;
+    return;
+  }
+  Object.assign(run, r.data);
+  $("practice-move").value = "";
+  renderPractice();
+}
+function renderPractice() {
+  const { positions, index, option, selected, result, done, mode, busy } = practice;
+  const p = positions[index], blind = mode === "blind", last = index === positions.length - 1;
+  $("practice-figure").hidden = !!done;
+  $("practice-options").hidden = !blind || !!done;
+  $("practice-form").hidden = blind || !!result || !!done;
+  $("practice-move").disabled = !!busy;
+  $("practice-pick-a").hidden = $("practice-pick-b").hidden = !blind || !last || !!done;
+  $("practice-pick-a").disabled = $("practice-pick-b").disabled = !!busy;
+  $("practice-next").hidden = !!done || (blind ? last : !result);
+  $("practice-next").textContent = last ? "Finish drill" : "Next position";
+  $("practice-retry").hidden = !done;
+  $("practice-retry").textContent = done ? "Practise again" : "Try again";
+  if (done) {
+    $("practice-prompt").textContent = done;
+    return;
+  }
+  $("practice-position").textContent = `Position ${index + 1} of ${positions.length} · ${dmy(p.played)}`;
+  let arrow = null;
+  if (blind) {
+    $("practice-prompt").textContent = last ? "Which player made the moves you recognize?"
+      : "Compare the moves. One player is your Twin. Both play at the same rating.";
+    for (const [i, id] of ["practice-a", "practice-b"].entries()) {
+      $(id).textContent = `${i === 0 ? "A" : "B"} played ${p.choices[i]}`;
+      $(id).setAttribute("aria-pressed", String(i === option));
+    }
+    if (option != null) arrow = Object.keys(p.legal).find(uci => p.legal[uci] === p.choices[option]);
+  } else {
+    $("practice-prompt").textContent = busy ? "Your Twin is thinking…"
+      : result
+        ? [`In the game you played ${result.original}.`,
+          result.repeated ? `You played it here ${n(result.repeated)} times.` : "",
+          result.pattern_games >= 2 ? `Capturing a ${result.missed_capture} scored better in ${n(result.pattern_games)} of the recent games checked.` : "",
+          result.better ? `${result.better} scored about ${result.loss} pawns better in this position.` : "",
+          result.reply ? `This time you played ${result.played}. Your Twin replied ${result.reply}.` : `${result.played} ends the game.`].filter(Boolean).join(" ")
+        : `You had ${p.color === "white" ? "White" : "Black"} here. What would you play now?`;
+  }
+  practiceBoard.render({
+    pieces: parseBoard(result ? result.fen : p.fen), orientation: p.color, last: result?.last,
+    arrows: arrow ? [{ uci: arrow, who: "twin" }] : [], selected,
+    targets: Object.keys(p.legal).filter(uci => uci.slice(0, 2) === selected).map(uci => uci.slice(2, 4)),
+  });
+}
+async function practiceAnswer(answer) {
+  const run = practice;
+  if (run.busy || run.done || run.result) return;
+  practiceError("");
+  run.busy = true;
+  renderPractice();
+  const r = await request("/api/practice", { id: run.id, index: run.index, ...answer });
+  run.busy = false;
+  if (practice !== run || ui.route !== "practice") return;
+  if (!r.ok) practiceError(r.data.error);
+  else if (run.mode === "blind") {
+    run.done = r.data.inconclusive ? "Both played the same moves this time. Try another comparison."
+      : `${r.data.twin === 0 ? "A" : "B"} was your Twin. You chose ${answer.choice === 0 ? "A" : "B"}.`;
+  } else {
+    run.result = r.data;
+    run.selected = null;
+  }
+  renderPractice();
+}
+for (const [option, suffix] of ["a", "b"].entries()) {
+  $("practice-" + suffix).onclick = () => { practice.option = option; renderPractice(); };
+  $("practice-pick-" + suffix).onclick = () => practiceAnswer({ choice: option });
+}
+$("practice-next").onclick = () => {
+  practiceError("");
+  if (practice.index === practice.positions.length - 1) practice.done = "Drill complete.";
+  else Object.assign(practice, { index: practice.index + 1, option: null, result: null, selected: null });
+  renderPractice();
+};
+$("practice-retry").onclick = () => openPractice(practice.mode);
+$("practice-form").onsubmit = (e) => {
+  e.preventDefault();
+  const input = $("practice-move"), text = input.value.trim();
+  const legal = practice.positions[practice.index].legal;
+  const uci = Object.keys(legal).find(k => k === text.toLowerCase() || normSan(legal[k]) === normSan(text));
+  if (!uci) { practiceError("Enter a legal move, such as Nf3 or g1f3."); return; }
+  input.value = "";
+  practiceAnswer({ uci });
+};
+$("practice-board").onpointerdown = (e) => {
+  if (e.button > 0 || practice.mode === "blind" || practice.busy || practice.result) return;
+  const svg = e.currentTarget, point = svg.createSVGPoint();
+  point.x = e.clientX; point.y = e.clientY;
+  const xy = point.matrixTransform(svg.getScreenCTM().inverse()), sq = practiceBoard.sqAt(xy.x, xy.y);
+  const { legal } = practice.positions[practice.index];
+  const uci = Object.keys(legal).find(u => u === practice.selected + sq || u === practice.selected + sq + "q");
+  if (uci) { practiceAnswer({ uci }); return; }
+  practice.selected = sq !== practice.selected && Object.keys(legal).some(u => u.startsWith(sq)) ? sq : null;
+  renderPractice();
+};
+
 /* ------------------------------------------------------------ bots */
 function botRow({ faceKey, name, meta, side, onOpen }) {
   const li = document.createElement("li"), b = document.createElement("button");
@@ -577,6 +703,7 @@ function renderHome() {
   $("home-wait").textContent = building ? `Your Twin is on its way. ${timeLeft(ui.job.eta)}`.trim()
     : "Your Twin isn't here yet.";
   $("home-build").hidden = !building;
+  $("home-drill").hidden = $("home-blind").hidden = !twin;
   // one main action: your game if one is open, else your Twin, else a legend while you wait
   $("home-play").textContent = playing ? "Return to your game" : twin ? "Play your Twin" : `Play ${lg.short} meanwhile`;
   $("home-play").onclick = () => (playing ? (state = null, go("game")) : twin ? go("meet") : go("meet", "bot:" + slug));
@@ -932,6 +1059,7 @@ const ENTER = {
   async bots() { await loadHome(); renderBots(); },
   async link(id) { await renderLink(id); },
   async home() { await loadHome(); renderHome(); },
+  practice: openPractice,
   welcome() {},
   start() { renderStart(); },
   async meet(param) {
@@ -967,8 +1095,7 @@ const ENTER = {
     if (!versions.length) { go("new"); return; }
     const years = versions.filter(v => v.kind === "year");
     ui.oldest = years.length ? years[years.length - 1].id : null;
-    if (param) ui.version = param;
-    if (!versions.some(v => v.id === ui.version)) ui.version = "current";
+    ui.version = versions.some(v => v.id === param) ? param : "current";
     renderVersions();
   },
   game() {
@@ -1364,6 +1491,7 @@ for (const b of $("set-depth").children) b.addEventListener("click", () => saveS
 for (const b of $("set-updates").children) b.addEventListener("click", () => saveSettings({ check_updates: b.dataset.v === "on" }));
 const THEMES = ["light", "dark", "blue", "pink"];
 const ROOM_BOARD = { pink: "blush", blue: "terminal" };  // a room's own board, when you're still on Paper
+makeBoard($("set-board-preview")).render({ pieces: parseBoard(START), orientation: "white" });
 function applyAppearance() {
   const d = document.documentElement;
   if (THEMES.includes(ui.theme)) d.dataset.theme = ui.theme; else delete d.dataset.theme;
@@ -1597,6 +1725,7 @@ function renderJob(job) {
   $("build-leave").hidden = !running;
   $("build-done").hidden = !(job.status === "done" && (job.kind !== "import" || job.result.built));
   $("build-meet").textContent = job.result && job.result.someone ? `Meet ${job.result.someone}'s bot` : "Meet your Twin";
+  $("build-drill").hidden = !!job.result?.someone;
   $("build-failed").hidden = job.status !== "failed";
   $("build-error").textContent = job.error || "";
 }

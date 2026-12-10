@@ -4,14 +4,16 @@ import hashlib
 import math
 import random
 from dataclasses import replace
+from unittest.mock import Mock
 
 import chess
+import onnxruntime as ort
 import pytest
 
 from pco.assets import Asset, AssetError, ensure_asset, stockfish_binary
 from pco.config import load_settings
-from pco.priors.base import MoveDistribution
-from pco.priors.maia3 import history_boards
+from pco.priors.base import MoveDistribution, PriorError, PriorRequest
+from pco.priors.maia3 import Maia3Prior, history_boards
 
 
 def test_settings_resolution_order(tmp_path):
@@ -21,6 +23,36 @@ def test_settings_resolution_order(tmp_path):
     s = load_settings(env=env)
     assert s.model_threads == 2
     assert s.db_path.parent == s.assets_dir.parent == s.home
+
+
+def test_cuda_uses_separate_prior_cache_and_rejects_silent_fallback(tmp_path, monkeypatch):
+    model = tmp_path / "maia.onnx"
+    model.write_bytes(b"test weights")
+    cuda = "CUDAExecutionProvider"
+    cpu = "CPUExecutionProvider"
+    session = Mock()
+    make_session = Mock(return_value=session)
+    monkeypatch.setattr(ort, "InferenceSession", make_session)
+    monkeypatch.setattr(ort, "get_available_providers", lambda: [cpu])
+    monkeypatch.setattr(ort, "preload_dlls", Mock(), raising=False)
+    cpu_prior = Maia3Prior(model)
+    device = load_settings(env={"PCO_TRAIN_DEVICE": "cuda"}).train_device
+    with pytest.raises(PriorError, match="requires onnxruntime-gpu"):
+        Maia3Prior(model, device=device)
+
+    monkeypatch.setattr(ort, "get_available_providers", lambda: [cuda, cpu])
+    session.get_providers.return_value = [cpu]
+    with pytest.raises(PriorError, match="CUDA initialization failed"):
+        Maia3Prior(model, device=device)
+
+    session.get_providers.return_value = [cuda, cpu]
+    gpu_prior = Maia3Prior(model, device=device)
+    assert make_session.call_args.kwargs["providers"] == [(cuda, {"use_tf32": "0"}), cpu]
+    session.disable_fallback.assert_called_once()
+    request = PriorRequest(chess.Board(), 1500, 1500)
+    assert cpu_prior.model_id == gpu_prior.model_id
+    assert cpu_prior.input_key(request).startswith("k3|")
+    assert gpu_prior.input_key(request) != cpu_prior.input_key(request)
 
 
 def _local_asset(tmp_path, payload: bytes, sha: str | None = None) -> Asset:

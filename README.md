@@ -218,6 +218,22 @@ the machine is refused.
 Settings via environment: `PCO_HOME` (where data lives), `PCO_STOCKFISH` (your own
 Stockfish), `PCO_MODEL_THREADS`, `PCO_LIVE_THREADS`, `PCO_LICHESS_TOKEN`.
 
+**NVIDIA GPU for Twin builds (Linux source checkout).** Use a separate environment with
+ONNX Runtime GPU. Install a compatible NVIDIA driver first.
+
+```sh
+UV_PROJECT_ENVIRONMENT=.venv-cuda uv sync --locked --no-install-package onnxruntime
+uv pip install --python .venv-cuda/bin/python 'onnxruntime-gpu[cuda,cudnn]>=1.21,<2'
+PCO_TRAIN_DEVICE=cuda .venv-cuda/bin/pco doctor
+PCO_TRAIN_DEVICE=cuda .venv-cuda/bin/pco train NAME
+```
+
+For builds in the browser, run `PCO_TRAIN_DEVICE=cuda .venv-cuda/bin/pco play`
+and open **Build**. CUDA scores Maia batches. Stockfish search and live play run on the
+CPU. `doctor` reports the requested device after a successful inference. A CUDA setup
+failure stops the build with an error. Leave `PCO_TRAIN_DEVICE` unset for CPU builds.
+The first CUDA build computes its own Maia cache and can reuse compatible Stockfish results.
+
 </details>
 
 <details>

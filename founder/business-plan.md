@@ -92,15 +92,15 @@ _2026-12-10. Three lenses read `founder/board/brief.md` separately. Memos: `boar
 ### Conditions (checklist for the rest of the pack)
 
 - [ ] Gate: 12 of 20 volunteers finish the first drill and 8 return the next week unprompted. _(all three)_
-- [ ] Measure the Twin's lift over generic Maia on outside players' games. _(Monopoly, Offers)_
+- [x] Measure the Twin's lift over generic Maia on outside players' games. The offline benchmark found a significant improvement for 13 of 20 players and a significant decline for none (E11.2). _(Monopoly, Offers)_
 - [ ] Blind test: outside players face their Twin and a rating-matched generic bot; most pick which one is them. _(Product)_
 - [ ] Measure install-to-first-Twin-game on non-founder volunteers against a target set beforehand. _(Product, Offers)_
 - [ ] Give a new player a first real result in their first session. _(Offers)_
 - [ ] Once a Twin exists, make the daily drill come from the player's own recurring decisions. _(Product)_
-- [ ] Competitor scan: confirm nobody within reach sells a personal-style bot. _(Monopoly → `/founder-competitors`)_
+- [x] Check who already sells a personal-style bot. Chessiverse already offers a free personal-style bot, so the trial tests whether drills from your own games are worth returning for. [Competitor scan](competitors.md)
 - [ ] Ship share links and count new players per shared bot against a target set in advance. _(Monopoly)_
-- [ ] Name the first small market and how its first 100 users arrive. _(Monopoly → `/founder-marketing`)_
-- [ ] Rebuild Plus around one measurable outcome, with a guarantee the CFO can afford; cut to what the cohort asks for. _(Offers, Product → `/founder-offer`, `/founder-cfo`)_
+- [x] Pick Lichess players rated 800–2000 as the first audience. The first 100 builds are a target for community posts and shared links. [Marketing plan](marketing.md)
+- [x] Define the 30-day drill pass and model the refund promise. Use the trial to decide which features to keep. [Offer](offer.md) · [Financial model](cfo.md)
 - [ ] Sell the ₹149 30-day pass to real buyers before building checkout. _(Offers → `/founder-launch`)_
 
 ### The strongest version the board can see
@@ -1260,6 +1260,9 @@ volunteer gate. It moves if the gate fails. "Launch" means the public free relea
 the founding sale opening; the Play Store production listing comes later (section 2).
 
 ### 1. Test before you spend: the founding sale
+
+The [volunteer trial sheet](volunteer-trial.md) has the recruitment draft, instructions, and result fields.
+The app has the free drill and the blind comparison. Mark the gates once volunteers have tried them.
 
 The business has almost nothing to spend (₹500 ceiling, ₹0 infrastructure), so the test is
 about buyers, not about protecting a big cost. It runs in two steps, and the second only

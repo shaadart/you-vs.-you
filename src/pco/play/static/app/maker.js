@@ -11,7 +11,7 @@ let m = null;  // the open maker
 
 export function openMaker({ face, title, lede, fact, phone, owner, onSave, onLeave, avatar }) {
   m?.photo?.img.close?.();
-  m = { face: structuredClone(face), mode: "parts", cat: "hair", pen: 1, undo: [], cursor: null,
+  m = { face: structuredClone(face), mode: "parts", cat: "looks", pen: 1, undo: [], cursor: null,
     photo: null, owner, onSave, onLeave, avatar };
   $("face-title").textContent = title;
   $("face-lede").textContent = lede;
@@ -43,7 +43,7 @@ function paint() {
   $("face-codes").textContent = `${name(F.INKS, f.ink)} ON ${name(F.GROUNDS, f.ground)} · ${name(F.ACCENTS, f.accent)}`
     + (f.px ? " · FROM A PHOTO" : " · PARTS") + (touched ? ` · ${touched} TOUCHED` : "");
   if (m.mode === "parts") renderOptions();
-  renderSwatches();
+  if (m.mode === "colours") renderSwatches();
 }
 const name = (list, hex) => ((list.find(c => c[1].toLowerCase() === hex.toLowerCase()) || [hex.toUpperCase()])[0]).toUpperCase();
 
@@ -60,10 +60,15 @@ function setMode(mode) {
 }
 
 /* ------------------------------------------------------------ parts */
-const CAT_LABEL = { hair: "Hair", eyes: "Eyes", brows: "Brows", nose: "Nose", mouth: "Mouth", beard: "Beard",
+const CAT_LABEL = { looks: "Looks", hair: "Hair", eyes: "Eyes", brows: "Brows", nose: "Nose", mouth: "Mouth", beard: "Facial hair",
   glasses: "Glasses", hat: "Hat", wear: "Wear", cheeks: "Cheeks", ears: "Ears", head: "Head" };
+function replaceChoices(id, buttons) {
+  const group = $(id), focused = Array.from(group.children).indexOf(document.activeElement);
+  group.replaceChildren(...buttons);
+  if (focused >= 0) buttons[focused]?.focus({ preventScroll: true });
+}
 function renderCats() {
-  $("face-cats").replaceChildren(...F.PART_ORDER.map(cat => {
+  replaceChoices("face-cats", ["looks", ...F.PART_ORDER].map(cat => {
     const b = document.createElement("button");
     b.type = "button"; b.textContent = CAT_LABEL[cat]; b.dataset.cat = cat;
     b.setAttribute("aria-pressed", String(cat === m.cat));
@@ -74,20 +79,23 @@ function renderCats() {
 function renderOptions() {
   const cat = m.cat, f = m.face;
   $("face-drawn").hidden = !f.px;
-  $("face-options").replaceChildren(...F.PARTS[cat].map(([id, label]) => {
+  const options = cat === "looks" ? F.LOOKS.map(([label, parts]) => [label, { ...F.defaults(), ...parts }])
+    : F.PARTS[cat].map(([id, label]) => [label, { [cat]: id }]);
+  replaceChoices("face-options", options.map(([label, parts]) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "opt";
-    b.setAttribute("aria-pressed", String(!f.px && f.parts[cat] === id));
+    b.setAttribute("aria-pressed", String(!f.px && Object.entries(parts).every(([key, id]) => f.parts[key] === id)));
     b.setAttribute("aria-label", `${CAT_LABEL[cat]}: ${label}`);
-    b.innerHTML = F.svg({ ...f, px: undefined, parts: { ...f.parts, [cat]: id } }) + `<span>${label}</span>`;
-    b.addEventListener("click", () => { m.face = { ...f, px: undefined, parts: { ...f.parts, [cat]: id } }; paint(); });
+    const next = { ...f, px: undefined, parts: { ...f.parts, ...parts } };
+    b.innerHTML = F.svg(next) + `<span>${label}</span>`;
+    b.addEventListener("click", () => { m.face = next; paint(); });
     return b;
   }));
 }
 
 /* ------------------------------------------------------------ colours */
 function renderSwatches() {
-  const f = m.face, row = (id, list, key) => $(id).replaceChildren(...list.map(([label, hex]) => {
+  const f = m.face, row = (id, list, key) => replaceChoices(id, list.map(([label, hex]) => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "swatch"; b.style.setProperty("--c", hex);
     b.setAttribute("aria-label", `${label}`); b.title = label;

@@ -74,6 +74,8 @@
       <div class="home-rows">
         <a id="home-build" class="row-link" href="#/build" hidden><span class="pulse" aria-hidden="true"></span><span class="rl-main">See how it's going</span></a>
         <button id="home-lesson" class="row-link"><span class="mark you" aria-hidden="true"></span><span class="rl-main">Today's lesson</span><span id="home-lesson-meta" class="rl-meta"></span></button>
+        <a id="home-drill" class="row-link" href="#/practice/drill" hidden><span class="rl-main">Practise your moves</span></a>
+        <a id="home-blind" class="row-link" href="#/practice/blind" hidden><span class="rl-main">Can you spot your Twin?</span></a>
       </div>
     </div>
     <figure id="home-figure" class="lesson-board home-board" hidden>
@@ -123,6 +125,33 @@
       <label class="cmd lesson-cmd"><span class="prompt" aria-hidden="true">›</span>
         <input id="lesson-cmd" placeholder="type a move" autocomplete="off" spellcheck="false" aria-label="Type your answer, Enter to play">
         <span id="lesson-cmd-hint" class="hint" aria-live="polite"></span></label>
+    </figure>
+  </section>
+
+  <section id="s-practice" class="screen today" hidden>
+    <div class="today-text">
+      <h1 id="practice-title" class="headline"></h1>
+      <p id="practice-prompt" class="lede" aria-live="polite"></p>
+      <p id="practice-error" class="notice" role="alert" hidden></p>
+      <div id="practice-options" class="who-pick" role="group" aria-label="Compare moves" hidden>
+        <button type="button" id="practice-a" aria-pressed="false"></button>
+        <button type="button" id="practice-b" aria-pressed="false"></button>
+      </div>
+      <div id="practice-actions" class="actions">
+        <button id="practice-next" class="cta" type="button" hidden>Next position</button>
+        <button id="practice-pick-a" class="cta" type="button" hidden>Choose A</button>
+        <button id="practice-pick-b" class="quiet" type="button" hidden>Choose B</button>
+        <button id="practice-retry" class="quiet" type="button" hidden>Try again</button>
+        <a id="practice-pair" class="quiet" href="#/new" hidden>Pair with a computer</a>
+        <a class="quiet" href="#/home">Back to your Twin</a>
+      </div>
+    </div>
+    <figure id="practice-figure" class="lesson-board" hidden>
+      <figcaption id="practice-position" class="prompt"></figcaption>
+      <div class="board-wrap"><svg id="practice-board" class="board" viewBox="0 0 800 800" role="img" aria-label="Practice position"></svg></div>
+      <form id="practice-form" class="cmd">
+        <input id="practice-move" placeholder="Type a move" autocomplete="off" spellcheck="false" aria-label="Type your move, Enter to play">
+      </form>
     </figure>
   </section>
 
@@ -334,7 +363,7 @@
     </div>
     <div class="fm-tools">
       <div id="face-modes" class="sources fm-modes" role="group" aria-label="How to make it">
-        <button type="button" data-mode="parts" aria-pressed="true">Parts</button><button type="button" data-mode="photo" aria-pressed="false">From a photo</button><button type="button" data-mode="draw" aria-pressed="false">Draw</button>
+        <button type="button" data-mode="parts" aria-pressed="true">Parts</button><button type="button" data-mode="photo" aria-pressed="false">Photo</button><button type="button" data-mode="draw" aria-pressed="false">Draw</button><button type="button" data-mode="colours" aria-pressed="false">Colours</button>
       </div>
 
       <div data-face-panel="parts">
@@ -372,7 +401,7 @@
         <div class="fm-pens"><div id="face-pens" class="fm-seg" role="group" aria-label="Pen"></div><button id="face-undo" class="quiet" type="button">Undo</button><button id="face-clear" class="quiet" type="button">Clear touches</button></div>
       </div>
 
-      <div class="fm-colours">
+      <div class="fm-colours" data-face-panel="colours" hidden>
         <div class="fm-row"><p class="label">Ink</p><div id="face-ink" class="fm-swatches" role="group" aria-label="Ink"></div></div>
         <div class="fm-row"><p class="label">Ground</p><div id="face-ground" class="fm-swatches" role="group" aria-label="Ground"></div></div>
         <div class="fm-row"><p class="label">Accent</p><div id="face-accent" class="fm-swatches" role="group" aria-label="Accent"></div></div>
@@ -418,6 +447,9 @@
       <p class="label">Appearance</p>
       <div class="row"><span class="body">Theme</span><div class="seg" id="set-theme"><button data-v="system">System</button><button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="blue">Blue</button><button data-v="pink">Pink</button></div></div>
       <div class="row"><span class="body">Board</span></div>
+      <div class="board-choice">
+      <svg id="set-board-preview" class="board" viewBox="0 0 800 800" role="img" aria-label="Board preview"></svg>
+      <div>
       <div class="ribbon" id="set-board" role="radiogroup" aria-label="Board">
         <button role="radio" data-board="paper" data-name="Paper" aria-label="Paper" title="Paper" style="--l:#E6E0D2;--d:#B3A994;--ln:#8C8576;--dn:#5F594E"></button>
         <button role="radio" data-board="walnut" data-name="Walnut" aria-label="Walnut" title="Walnut" style="--l:#E9D5B5;--d:#B08A62;--ln:#9C8467;--dn:#6E5640"></button>
@@ -428,7 +460,9 @@
         <button role="radio" data-board="moss" data-name="Moss" aria-label="Moss" title="Moss" style="--l:#E4E6D1;--d:#8E9A6E;--ln:#7F8669;--dn:#565E44"></button>
         <button role="radio" data-board="ink" data-name="Ink" aria-label="Ink" title="Ink" style="--l:#ECEAE4;--d:#7A7770;--ln:#8E8B85;--dn:#5C5A55"></button>
       </div>
-      <p id="set-board-name" class="machine board-name"></p>
+      <p id="set-board-name" class="machine board-name" role="status"></p>
+      </div>
+      </div>
     </section>
     <section>
       <p class="label">During games</p>
@@ -535,7 +569,7 @@
     <ol id="stages" class="stages"></ol>
     <div id="fragments" class="fragments"></div>
     <p id="build-leave" class="leave" hidden>You can leave this page. It keeps going, and it will be here when you come back.</p>
-    <div id="build-done" class="actions" style="margin-top:36px" hidden><button class="cta" id="build-meet">Meet your Twin</button></div>
+    <div id="build-done" class="actions" style="margin-top:36px" hidden><button class="cta" id="build-meet">Meet your Twin</button><a id="build-drill" class="quiet" href="#/practice/drill">Try your first drill</a></div>
     <div id="build-failed" hidden><p id="build-error" class="machine" style="color:var(--check)"></p>
       <div class="actions" style="margin-top:20px"><button class="quiet" data-go="">Back</button></div></div>
   </section>

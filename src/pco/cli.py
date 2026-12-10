@@ -25,6 +25,7 @@ from pco.importers.http import Http, UrllibHttp
 from pco.importers.pipeline import ImportReport, import_records
 from pco.importers.sources import SourceError, pgn_records
 from pco.presets import DEFAULT_RECENT_GAMES, DEFAULT_SPEED, PRESETS, preset
+from pco.priors.base import PriorError
 from pco.storage import games as repo
 from pco.storage.db import SchemaError, connect
 
@@ -90,14 +91,19 @@ def cmd_doctor(settings: Settings) -> int:
     try:
         t = time.perf_counter()
         prior = Maia3Prior(
-            ensure_asset(settings, MAIA3_5M, offline=True), threads=settings.model_threads
+            ensure_asset(settings, MAIA3_5M, offline=True),
+            threads=settings.model_threads,
+            device=settings.train_device,
         )
         load = time.perf_counter() - t
         t = time.perf_counter()
         dist = prior.predict([PriorRequest(board, 1500, 1500)])[0]
         infer = time.perf_counter() - t
         top = ", ".join(f"{m} {p:.2f}" for m, p in dist.top(3))
-        print(f"prior {prior.model_id}: load {load:.2f}s, infer {infer * 1000:.0f}ms; top: {top}")
+        print(
+            f"prior {prior.model_id} ({prior.device}): load {load:.2f}s,"
+            f" infer {infer * 1000:.0f}ms; top: {top}"
+        )
     except AssetError as exc:
         ok = False
         print(f"prior: MISSING - {exc}")
@@ -252,13 +258,18 @@ def cmd_app(settings: Settings, args: argparse.Namespace) -> int:
 
 def cmd_export_twin(settings: Settings, args: argparse.Namespace) -> int:
     from pco.personal.profile import PersonalProfile
+    from pco.play.library import Library
+    from pco.play.twin import latest_format_ratings
 
     try:
         profile = PersonalProfile.latest(settings.profiles_dir, args.player)
     except (FileNotFoundError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    Path(args.out).write_text(json.dumps(profile.phone_twin()), encoding="utf-8")
+    games = Library(settings).load_games(args.player) if settings.db_path.exists() else []
+    Path(args.out).write_text(
+        json.dumps(profile.phone_twin(latest_format_ratings(games))), encoding="utf-8"
+    )
     print(f"wrote {args.out}: {profile.player}'s Twin from {profile.created_at}")
     return 0
 
@@ -274,12 +285,14 @@ def cmd_train(settings: Settings, args: argparse.Namespace) -> int:
         print(f"error: no player named {args.player!r} (see `pco games`)", file=sys.stderr)
         return 1
     prior = Maia3Prior(
-        ensure_asset(settings, MAIA3_5M, offline=True), threads=settings.model_threads
+        ensure_asset(settings, MAIA3_5M, offline=True),
+        threads=settings.model_threads,
+        device=settings.train_device,
     )
     sf_path = stockfish_binary(settings)
     workers = args.workers or max(1, min(4, (os.cpu_count() or 2) - 2))
     cache = AnalysisCache(settings.analysis_cache_path)
-    print(f"training a personal profile for {args.player} (analysis is cached)", flush=True)
+    print(f"training {args.player} with Maia on {prior.device} (analysis is cached)", flush=True)
     try:
         previous = PersonalProfile.latest(settings.profiles_dir, args.player)
     except (FileNotFoundError, ValueError):
@@ -435,7 +448,9 @@ def cmd_build(settings: Settings, args: argparse.Namespace) -> int:
         best_nodes=args.best_nodes or base_cfg.best_nodes,
     )
     prior = Maia3Prior(
-        ensure_asset(settings, MAIA3_5M, offline=True), threads=settings.model_threads
+        ensure_asset(settings, MAIA3_5M, offline=True),
+        threads=settings.model_threads,
+        device=settings.train_device,
     )
     sf_path = stockfish_binary(settings)
     workers = args.workers or max(1, min(4, (os.cpu_count() or 2) - 2))
@@ -444,7 +459,7 @@ def cmd_build(settings: Settings, args: argparse.Namespace) -> int:
     n_games = len({e.game_id for e in episodes})
     print(
         f"building {len(episodes)} decisions from {n_games} games of {args.player} "
-        f"({config}, {workers} engine workers)",
+        f"(Maia on {prior.device}, {config}, {workers} engine workers)",
         flush=True,
     )
     t = time.perf_counter()
@@ -670,7 +685,7 @@ def main(argv: list[str] | None = None, http: Http | None = None) -> int:
             file=sys.stderr,
         )
         return 1
-    except (AssetError, SchemaError) as exc:
+    except (AssetError, SchemaError, PriorError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 

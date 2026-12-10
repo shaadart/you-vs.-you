@@ -14,6 +14,13 @@ assert.notDeepEqual(F.seeded("keerkeet").parts, F.seeded("morphy_fan").parts);
 
 // every part draws, and is symmetric where it should be (the default face)
 for (const [k, opts] of Object.entries(F.PARTS)) for (const [id] of opts) assert.ok(ink(F.compose({ [k]: id })) > 40, `${k}:${id}`);
+const looks = F.LOOKS.map(([label, parts]) => {
+  const saved = F.normalize({ parts: { ...F.defaults(), ...parts } });
+  assert.equal(saved.parts.beard, "none", label);
+  for (const [key, id] of Object.entries(parts)) assert.equal(saved.parts[key], id, label);
+  return F.encode(F.grid(saved));
+});
+assert.equal(new Set(looks).size, F.LOOKS.length);
 const d = F.compose({});
 let mirrored = 0;
 for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) mirrored += d[y * N + x] === d[y * N + N - 1 - x] ? 1 : 0;

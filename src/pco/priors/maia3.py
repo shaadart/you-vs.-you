@@ -1,4 +1,4 @@
-"""Maia-3 human-move prior (CSSLab, AGPL-3.0), run in-process on CPU with onnxruntime.
+"""Maia-3 human-move prior (CSSLab, AGPL-3.0), run in-process with ONNX Runtime.
 
 The weights are the released `maia3-5m` checkpoint exported to ONNX by
 `scripts/export_onnx.py`, which also checks the export against the torch reference.
@@ -39,18 +39,40 @@ def history_boards(board: chess.Board, limit: int = HISTORY) -> list[chess.Board
 
 
 class Maia3Prior:
-    def __init__(self, model: Path, model_name: str = "maia3-5m", threads: int | None = None):
+    def __init__(
+        self,
+        model: Path,
+        model_name: str = "maia3-5m",
+        threads: int | None = None,
+        *,
+        device: str = "cpu",
+    ):
+        if device not in ("cpu", "cuda"):
+            raise PriorError("PCO_TRAIN_DEVICE must be cpu or cuda")
+        self.device = device
         opts = ort.SessionOptions()
         if threads:
             opts.intra_op_num_threads = threads
             opts.inter_op_num_threads = 1
         opts.log_severity_level = 3
+        providers: list[str | tuple[str, dict[str, str]]] = ["CPUExecutionProvider"]
+        cuda = "CUDAExecutionProvider"
+        if device == "cuda":
+            if cuda not in ort.get_available_providers():
+                raise PriorError("CUDA requires onnxruntime-gpu and an NVIDIA GPU with drivers")
+            providers.insert(0, (cuda, {"use_tf32": "0"}))
         try:
-            self.session = ort.InferenceSession(
-                str(model), opts, providers=["CPUExecutionProvider"]
-            )
+            if device == "cuda":
+                ort.preload_dlls()
+            self.session = ort.InferenceSession(str(model), opts, providers=providers)
         except Exception as exc:  # corrupt or wrong file: say which one
-            raise PriorError(f"cannot load {model}: {exc}") from exc
+            raise PriorError(f"cannot load {model} on {device}: {exc}") from exc
+        if device == "cuda":
+            if cuda not in self.session.get_providers():
+                raise PriorError(
+                    "CUDA initialization failed; check the NVIDIA driver and CUDA/cuDNN libraries"
+                )
+            self.session.disable_fallback()
         # Identity = architecture + weight checksum, so caches keyed on it never mix versions.
         self.model_id = f"{model_name}-onnx@{sha256_file(model)[:12]}"
         self.vocab = all_moves()
@@ -66,7 +88,9 @@ class Maia3Prior:
         moves = []
         while len(moves) < HISTORY - 1 and b.move_stack:
             moves.append(b.pop().uci())
-        return f"k3|{b.fen()}|{','.join(reversed(moves))}|{req.self_elo}|{req.oppo_elo}"
+        # Keep CPU-trained profiles portable while isolating numerically distinct prior results.
+        version = "k3" if self.device == "cpu" else f"k3-cuda-{ort.__version__}"
+        return f"{version}|{b.fen()}|{','.join(reversed(moves))}|{req.self_elo}|{req.oppo_elo}"
 
     def _encode(self, req: PriorRequest) -> np.ndarray:
         return historical_tokens([tokenize_board(b) for b in history_boards(req.board)], HISTORY)

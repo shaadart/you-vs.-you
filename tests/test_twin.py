@@ -75,6 +75,28 @@ def test_versions_use_their_own_openings_and_strength(twin):
         twin.opponent("year-1999", None, random.Random(1))
 
 
+def test_twin_uses_latest_rating_in_each_format(twin):
+    games = twin.games()
+    last = games[-1]
+    added = [
+        replace(last, id=last.id + 1, elo=1480),
+        replace(last, id=last.id + 2, time_class="rapid", elo=1750),
+        replace(last, id=last.id + 3, time_class="bullet", elo=1000),
+        replace(last, id=last.id + 4, elo=3000, played_at=None),
+    ]
+    twin.reload("Me", twin.profile, lambda: added + games)
+    assert twin.summary()["rating"] == 1750
+    assert twin.opponent("current", None, random.Random(0)).profile.elo == 1750
+    assert twin.opponent("tempo-blitz", None, random.Random(0)).profile.elo == 1480
+    exported = twin.profile.phone_twin(twin.current_ratings())
+    assert exported["elo"] == 1750
+    assert exported["tempo_ratings"] == {
+        "tempo-bullet": 1000,
+        "tempo-blitz": 1480,
+        "tempo-rapid": 1750,
+    }
+
+
 def test_observations_need_clear_evidence(twin):
     p = twin.profile
     names = p.feature_names
@@ -338,3 +360,34 @@ def test_a_rebuild_records_only_its_own_work(built):
         "COMPARING DECISIONS",
         "RECONSTRUCTING YOU",
     }
+
+
+def test_private_practice_replays_moves_and_hides_blind_identity(built):
+    library, _, cache, _ = built
+    app = PlayApp(library, FakePrior(), FakeEvaluator(), cache, player="Me", rng=random.Random(4))
+    try:
+        drill = app.practice_request({"mode": "drill"})
+        assert len(drill["positions"]) == 5
+        p = drill["positions"][0]
+        move = next(iter(p["legal"]))
+        reply = app.practice_request({"id": drill["id"], "index": 0, "uci": move})
+        board = chess.Board(p["fen"])
+        board.push_uci(move)
+        if reply["reply"]:
+            board.push_san(reply["reply"])
+        assert reply["fen"] == board.fen()
+        assert reply["played"] == p["legal"][move] and reply["original"] in p["legal"].values()
+        if reply["pattern_games"] >= 2:
+            assert reply["better"] in p["legal"].values() and reply["loss"] >= 1
+        with pytest.raises(SessionError):
+            app.practice_request({"id": drill["id"], "index": -1, "uci": move})
+        blind = app.practice_request({"mode": "blind"})
+        assert "twin" not in blind and len(blind["positions"]) == 5
+        for p in blind["positions"]:
+            assert len(p["choices"]) == 2
+            assert all(choice in p["legal"].values() for choice in p["choices"])
+        result = app.practice_request({"id": blind["id"], "choice": 0})
+        assert result == {"inconclusive": True} or result["twin"] in (0, 1)
+        assert app.session is None
+    finally:
+        app.close()

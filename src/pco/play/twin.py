@@ -98,6 +98,24 @@ class GameRow:
         return (len(self.moves) + (white_first == self.white)) // 2
 
 
+def latest_format_ratings(games: list[GameRow]) -> dict[str, int]:
+    latest: dict[str, GameRow] = {}
+    for game in games:
+        if game.time_class and game.played_at:
+            previous = latest.get(game.time_class)
+            if previous is None or (game.played_at, game.id) > (previous.played_at, previous.id):
+                latest[game.time_class] = game
+    ratings = {
+        tempo: game.elo for tempo, game in latest.items() if game.elo and 0 < game.elo <= 4000
+    }
+    if not ratings:
+        return {}
+    return {
+        "current": max(ratings.values()),
+        **{f"tempo-{t}": ratings[t] for t in TEMPOS if t in ratings},
+    }
+
+
 def position_id(board: chess.Board) -> str:
     """A short, stable name for a position (the machine voice: "POSITION 008341")."""
     digest = hashlib.sha1(position_key(board).encode()).hexdigest()
@@ -172,6 +190,9 @@ class TwinService:
     def games(self) -> list[GameRow]:
         return self._get("games", self._load_games)
 
+    def current_ratings(self) -> dict[str, int]:
+        return self._get("current_ratings", lambda: latest_format_ratings(self.games()))
+
     @property
     def has_twin(self) -> bool:
         return self.profile is not None
@@ -190,7 +211,7 @@ class TwinService:
             "built_games": sum((p.data.get("games") or {}).values()) if p else 0,
             "new_games": sum(1 for g in games if p and (g.played_at or "") > last_built),
             "last_game": max((g.played_at for g in games if g.played_at), default=None),
-            "rating": p.elo if p else None,
+            "rating": self.rating_for("current") if p else None,
             "versions": len(self.versions()),
             "signature": self._signature(p.book.get(position_key(chess.Board()))) if p else None,
         }
@@ -237,7 +258,7 @@ class TwinService:
                 "label": "Current You",
                 "period": style,
                 "games": sum((p.data.get("games") or {}).values()),
-                "rating": p.elo,
+                "rating": self.rating_for("current"),
                 "signature": self._signature(p.book.get(position_key(chess.Board()))),
                 "basis": f"STYLE · OPENINGS · STRENGTH · {style}",
             }
@@ -247,9 +268,10 @@ class TwinService:
             if years[year] >= MIN_VERSION_GAMES and year != style:
                 out.append(self._version_view(f"year-{year}", "year", f"You · {year}", year))
         for tempo in TEMPOS:
-            if len(self._slice(f"tempo-{tempo}")) >= MIN_VERSION_GAMES:
+            vid = f"tempo-{tempo}"
+            if len(self._slice(vid)) >= MIN_VERSION_GAMES:
                 label = f"{tempo.capitalize()} You"
-                out.append(self._version_view(f"tempo-{tempo}", "tempo", label, tempo))
+                out.append(self._version_view(vid, "tempo", label, tempo))
         return out
 
     def _version_view(self, vid: str, kind: str, label: str, period: str) -> dict[str, Any]:
@@ -294,8 +316,12 @@ class TwinService:
         return {k: dict(v) for k, v in book.items()}
 
     def rating_for(self, version: str) -> int:
-        if version == "current":
-            return self.profile.elo
+        if version == "current" or version.startswith("tempo-"):
+            latest = self.current_ratings().get(version)
+            if latest is not None:
+                return latest
+            if version == "current":
+                return self.profile.elo
         ratings = [g.elo for g in self._slice(version) if g.elo]
         return int(statistics.median(ratings)) if ratings else self.profile.elo
 

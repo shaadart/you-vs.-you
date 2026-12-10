@@ -107,7 +107,9 @@ def real_trainer(settings: Settings) -> Trainer:
         from pco.priors.maia3 import Maia3Prior
 
         prior = Maia3Prior(
-            ensure_asset(settings, MAIA3_5M, offline=True), threads=settings.model_threads
+            ensure_asset(settings, MAIA3_5M, offline=True),
+            threads=settings.model_threads,
+            device=settings.train_device,
         )
         sf = stockfish_binary(settings)
         return prior, lambda: StockfishEvaluator(sf), None  # sessions own their threads

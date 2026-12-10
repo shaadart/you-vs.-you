@@ -3,6 +3,9 @@
 export const TWIN_FORMAT = "you-vs-you-twin/1";
 export const MODEL_ID = "maia3-5m-onnx@d8cca3fba620"; // build.mjs checks the bundled file's hash
 export const ENGINE_ID = "Stockfish 19|threads=1|hash=4"; // what desktop Twins are built against
+export const TEMPO_LABELS = {
+  "tempo-bullet": "Bullet", "tempo-blitz": "Blitz", "tempo-rapid": "Rapid", "tempo-classical": "Classical",
+};
 
 const finite = (x) => typeof x === "number" && Number.isFinite(x);
 const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
@@ -26,6 +29,10 @@ export function validateTwin(t) {
     finite(t.play_temperature) && t.play_temperature >= 0 && t.play_temperature <= 5 &&
     t.book && typeof t.book === "object" && !Array.isArray(t.book);
   if (!ok) return "This Twin file is damaged.";
+  if (t.tempo_ratings !== undefined &&
+      (!t.tempo_ratings || typeof t.tempo_ratings !== "object" || Array.isArray(t.tempo_ratings) ||
+       !Object.entries(t.tempo_ratings).every(([key, rating]) =>
+         Object.hasOwn(TEMPO_LABELS, key) && int(rating, 1, t.elo)))) return "This Twin file is damaged.";
   for (const counts of Object.values(t.book)) {
     if (!counts || typeof counts !== "object") return "This Twin file is damaged.";
     for (const n of Object.values(counts)) if (!int(n, 0, 1e7)) return "This Twin file is damaged.";
