@@ -99,11 +99,12 @@ async function main() {
     const fallback = encodeURIComponent(RELEASES);
     $("open").href = `intent://${location.host}/b/${id}#Intent;scheme=https;package=${PACKAGE};S.browser_fallback_url=${fallback};end`;
     $("open").hidden = false;
-    $("get").textContent = "Get the app";
+    $("get").textContent = "Get it for your computer";
+    $("fine").textContent = "The Android app isn’t in the Play Store yet. If you don’t have it, build your own Twin on a computer.";
   } else {
     // shared bots play in the Android app for now; a computer can build its own Twin
     $("get").className = "cta";
-    $("fine").textContent = "Open this link on an Android phone to play it. Only the bot travels; their games stay on their own computer.";
+    $("fine").textContent = "Shared bots play in the Android app, which isn’t in the Play Store yet. On a computer, build your own Twin.";
   }
   $("main").setAttribute("aria-busy", "false");
 }

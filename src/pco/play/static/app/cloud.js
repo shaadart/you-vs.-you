@@ -152,8 +152,17 @@ export async function fetchBot(id) {
   const parts = await Promise.all(Array.from({ length: info.parts }, (_, n) => call("GET", `${docs()}/bots/${id}/parts/${n}`, null)));
   if (parts.some(p => !p)) throw new Error("This bot changed while it downloaded. Try again.");
   const blob = new Blob(parts.map(p => unbase64(p.fields.data.bytesValue)));
-  const text = await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).text();
-  return { info, twin: JSON.parse(text) };
+  // untrusted bytes from a link: stop past 64 MB unpacked (a Twin file's limit), so a gzip bomb can't
+  const reader = blob.stream().pipeThrough(new DecompressionStream("gzip")).getReader(), chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > 64 * 1024 * 1024) { await reader.cancel(); throw new Error("This bot is too large to open."); }
+    chunks.push(value);
+  }
+  return { info, twin: JSON.parse(await new Blob(chunks).text()) };
 }
 // Every followed bot's current version in one request (the daily check). Gone bots: absent.
 export async function versions(ids) {
