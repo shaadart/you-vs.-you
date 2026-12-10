@@ -33,7 +33,7 @@ const r1 = await C.publishTwin(A, big, tok("alice"));
 assert.equal(r1.version, 1);
 assert.ok(r1.parts >= 2, `parts ${r1.parts}`);
 const small = { player: "alice", elo: 1510, games: { lichess: 10 }, book: {} };
-const r2 = await C.publishTwin(A, small, tok("alice"), { move: "1.e4", share: 0.62 }, { bio: "Fast and stubborn.", speeds: { blitz: 1060, rapid: 1351 } });
+const r2 = await C.publishTwin(A, small, tok("alice"), { move: "1.e4", share: 0.62 }, { bio: "Fast and stubborn.", speeds: { blitz: 1060, rapid: 1351 }, face: { ink: "#111111", ground: "#eeddcc", accent: "#cc3344", px: "A".repeat(344) } });
 assert.deepEqual([r2.version, r2.parts], [2, 1]);
 assert.equal((await req("GET", "/bots/twin-alice/parts/1", "alice")).status, 404);
 
@@ -85,6 +85,8 @@ await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, opens:
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, opens_share: { integerValue: "101" } } }));
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, email: { stringValue: "a@b" } } }));
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, bio: { stringValue: "x".repeat(161) } } }));
+const badFace = { ink: { stringValue: "red;}" }, ground: { stringValue: "#eeddcc" }, accent: { stringValue: "#cc3344" }, px: { stringValue: "A".repeat(344) } };
+await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, face: { mapValue: { fields: badFace } } } }));
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, speeds: { mapValue: { fields: { daily: { integerValue: "1" } } } } } }));
 await refuses(req("PATCH", "/bots/stolen", "bob", { fields: f }));  // a bot claiming someone else
 await refuses(req("PATCH", "/bots/twin-x", undefined, { fields: f }));  // signed out

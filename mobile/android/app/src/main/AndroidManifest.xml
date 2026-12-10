@@ -29,6 +29,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="you-vs-you-chess.web.app" android:pathPrefix="/b/" />
+                <data android:pathPrefix="/pair" />
             </intent-filter>
 
         </activity>

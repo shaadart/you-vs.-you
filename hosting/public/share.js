@@ -51,12 +51,36 @@ function drawBoard(move) {
     points: `${tipX},${tipY} ${baseX - uy * 26},${baseY + ux * 26} ${baseX + uy * 26},${baseY - ux * 26}` }));
 }
 
+// Their face, as they made it: 32 x 32 pixels in three colours (the app's face.js encoding).
+// Untrusted: colours must be #rrggbb, and pixels are drawn as rects, never parsed as markup.
+const HEX = /^#[0-9a-fA-F]{6}$/;
+function drawFace(face) {
+  const v = k => (face && face[k] && face[k].stringValue) || "";
+  const colours = [v("ground"), v("ink"), v("accent")];
+  let bin = "";
+  try { bin = atob(v("px")); } catch { return; }
+  if (bin.length !== 256 || !colours.every(c => HEX.test(c))) return;
+  const svg = $("face");
+  svg.append(el("rect", { width: 32, height: 32, fill: colours[0] }));
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32;) {
+    const at = i => Math.min(2, (bin.charCodeAt(i >> 2) >> ((i & 3) * 2)) & 3);
+    const c = at(y * 32 + x);
+    let e = x + 1;
+    while (e < 32 && at(y * 32 + e) === c) e++;
+    if (c) svg.append(el("rect", { x, y, width: e - x, height: 1, fill: colours[c] }));
+    x = e;
+  }
+  const root = document.documentElement.style;
+  root.setProperty("--f-ground", colours[0]);
+  root.setProperty("--f-accent", colours[2]);
+  $("plate").hidden = false;
+}
+
 function gone(text, lede) {
   $("who").textContent = "This bot";
   $("who").classList.add("plain");
   $("line").textContent = text;
   $("lede").textContent = lede;
-  $("kicker").hidden = true;
   $("fine").hidden = true;
   $("get").className = "cta";
   $("main").setAttribute("aria-busy", "false");
@@ -80,6 +104,9 @@ async function main() {
   document.title = `${first}'s bot · You vs. You`;
   document.querySelector('meta[property="og:title"]').content = `${first} sent you a chess bot that plays like them`;
   $("who").textContent = first;
+  $("who").classList.add("px-name");
+  drawFace(f.face && f.face.mapValue && f.face.mapValue.fields);
+  $("lede").hidden = true;  // the numbers and the board say it
   const games = num(f.games), rating = num(f.rating);
   const opens = f.opens && f.opens.stringValue, share = num(f.opens_share);
   // the profile: a line they wrote, three numbers, then their style

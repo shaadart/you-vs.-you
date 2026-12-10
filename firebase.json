@@ -20,6 +20,10 @@
       {
         "source": "/b/**",
         "destination": "/b.html"
+      },
+      {
+        "source": "/pair",
+        "destination": "/pair.html"
       }
     ],
     "headers": [

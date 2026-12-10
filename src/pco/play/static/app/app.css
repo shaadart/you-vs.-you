@@ -881,50 +881,81 @@ body[data-route="start"] .tabbar { display: none; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* ---- you: a profile you curate ---- */
-.profile .pf-head { display: flex; align-items: center; gap: clamp(20px, 6vw, 56px); }
-.profile .pf-head .you-face { margin: 0; flex: none; }
-.profile .pf-head .you-face-l { display: none; }
+/* ---- you: a profile you curate, dressed in your face's colours ---- */
+.profile { position: relative; --f-ground: var(--surface); --f-ink: var(--ink); --f-accent: var(--human); }
+.pair-qr { width: 168px; padding: 10px; margin: 6px 0 12px; background: #fff; color: #111; border-radius: 6px; }
+.pair-qr svg { display: block; width: 100%; height: auto; }
+.pf-gear { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink-3);
+  border-radius: 50%; transition: color .2s var(--ease), transform .4s var(--ease); }
+.pf-gear svg { width: 22px; height: 22px; }
+.pf-gear:hover { color: var(--ink); transform: rotate(45deg); }
+.profile .pf-head { display: flex; align-items: center; gap: clamp(20px, 6vw, 56px); padding-right: 44px; }
+/* the plate: your face in its own ground, a frame worth keeping */
+.pf-plate { flex: none; margin: 0; padding: 10px; background: var(--f-ground);
+  box-shadow: 0 0 0 1px var(--rule), 0 0 0 6px var(--bg), 0 0 0 7px color-mix(in srgb, var(--f-accent) 55%, var(--rule)), var(--shadow);
+  transition: transform .35s var(--spring); }
+.pf-plate:hover { transform: translateY(-2px) rotate(-.6deg); }
+.pf-plate .face { display: block; width: clamp(96px, 26vw, 132px); height: auto; aspect-ratio: 1; outline: 0; }
 .pf-counts { display: flex; flex: 1; justify-content: space-around; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.pf-counts li { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 64px; }
-.pf-counts b { font: 500 clamp(24px, 3vw, 30px)/1 var(--pixel); font-weight: 500; }
+.pf-counts li { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 60px; }
+.pf-counts b { font: 500 clamp(24px, 3vw, 30px)/1 var(--pixel); }
 .pf-counts span { font: 500 11px/1 var(--mono); letter-spacing: .12em; color: var(--ink-3); }
-.profile .pf-name { margin: 28px 0 0; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.profile .pf-name .you-pixel { font-size: clamp(40px, 7vw, 72px); overflow-wrap: anywhere; }
-.pf-handle { margin: 8px 0 0; text-transform: none; letter-spacing: .02em; }
-.pf-bio-wrap { margin-top: 14px; }
-.pf-bio { display: block; max-width: 40ch; padding: 6px 0; border: 0; background: none; text-align: left; cursor: text;
-  font: 400 19px/1.45 var(--serif); color: var(--ink); }
-.pf-bio.empty { font-style: italic; color: var(--ink-3); }
+.profile .pf-name { margin: 32px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.profile .pf-name .you-human { font-size: clamp(22px, 3vw, 30px); }
+.profile .pf-name .you-pixel { font-size: clamp(44px, 11vw, 88px); line-height: .95; overflow-wrap: anywhere;
+  text-decoration: underline; text-decoration-color: var(--f-accent); text-decoration-thickness: 3px; text-underline-offset: 10px; }
+.pf-handle { margin: 14px 0 0; text-transform: none; letter-spacing: .02em; color: var(--ink-3); }
+.pf-bio-wrap { margin-top: 10px; }
+.pf-bio { display: block; max-width: 36ch; padding: 6px 0; border: 0; background: none; text-align: left; cursor: text;
+  font: italic 400 clamp(19px, 2.2vw, 22px)/1.45 var(--serif); color: var(--ink); }
+.pf-bio.empty { color: var(--ink-3); }
 .pf-bio-form { display: flex; gap: 12px; align-items: center; max-width: 520px; }
 .pf-bio-form input { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 4px;
-  background: var(--surface); color: var(--ink); font: 400 17px/1 var(--serif); }
-.profile .pf-actions { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
-.pf-state { margin-top: 12px; color: var(--ink-3); }
-.pf-style { margin-top: 44px; }
+  background: var(--surface); color: var(--ink); font: italic 400 17px/1 var(--serif); }
+.profile .pf-actions { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+.pf-state { font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3);
+  display: inline-flex; align-items: center; gap: 8px; }
+.pf-state:not(:empty)::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; }
+.pf-state.public { color: var(--machine); }
+.pf-state.public::before { background: currentColor; }
+.pf-style { margin-top: 52px; }
 .pf-facts { margin: 12px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
 .pf-facts li { display: grid; grid-template-columns: minmax(110px, 1fr) auto; gap: 4px 16px; align-items: baseline;
-  padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  padding: 16px 0; border-bottom: 1px solid var(--rule); }
 .pf-what { font: 400 17px/1.3 var(--serif); color: var(--ink-2); }
-.pf-move { font: 500 22px/1 var(--mono); color: var(--human); justify-self: end; }
+.pf-move { font: 500 24px/1 var(--mono); color: var(--human); justify-self: end; }
 .pf-share { grid-column: 1 / -1; color: var(--ink-3); }
 .pf-speeds { grid-template-columns: 1fr; }
 .pf-speeds .machine { justify-self: start; }
 .pf-facts .san { text-transform: none; }
-.pf-bots { margin-top: 48px; }
-.pf-tabs { display: flex; gap: 0; margin-top: 12px; border-bottom: 1px solid var(--rule); }
+.profile #twin-body { margin-top: 8px; }
+.profile .observations li:first-child { border-top: 0; }
+.pf-bots { margin-top: 52px; }
+.pf-tabs { display: flex; margin-top: 12px; border-bottom: 1px solid var(--rule); }
 .pf-tabs [role=tab] { flex: 1; min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: none; cursor: pointer;
   font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
-.pf-tabs [role=tab][aria-selected=true] { color: var(--ink); border-bottom-color: var(--ink); }
+.pf-tabs [role=tab][aria-selected=true] { color: var(--ink); border-bottom-color: var(--f-accent); }
 .pf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 2px 0 0; padding: 0; list-style: none; }
 .pf-tile { width: 100%; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   padding: 10px 6px; border: 0; background: var(--surface); color: var(--ink); cursor: pointer; transition: background-color .2s var(--ease); }
 .pf-tile:hover { background: var(--rule); }
 .pf-tile .face { width: 48%; height: auto; aspect-ratio: 1; }
-.pf-tile-name { font: 400 15px/1.2 var(--serif); text-align: center; overflow-wrap: anywhere; }
+.pf-tile-name { font: 500 14px/1.1 var(--pixel); text-align: center; overflow-wrap: anywhere; }
 .pf-tile-meta { font: 500 11px/1 var(--mono); letter-spacing: .1em; color: var(--ink-3); }
 .pf-bots .where-note { margin-top: 16px; }
-.profile #twin-body .you-year { display: none; }
+/* people's names are set in pixels: the bot rows of players and friends */
+.bot-list li[data-person] .bot-name { font: 500 17px/1.1 var(--pixel); letter-spacing: -.01em; }
 .meet-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; margin-top: 24px; }
 .meet-more .unfollow { margin-top: 0; }
 .fav[aria-pressed=true] { color: var(--human); }
+
+.settings-title { margin: 0 0 8px; }
+@media (max-width: 860px) {
+  .profile .pf-head { gap: 16px; }
+  .pf-plate { padding: 7px; }
+  .pf-plate .face { width: 92px; }
+  .profile .pf-head { flex-wrap: wrap; }
+  /* the numbers get their own line under the plate: room to breathe at 390 */
+  .pf-counts { flex-basis: 100%; justify-content: space-between; padding: 18px 4px 0; }
+  .pf-counts li { align-items: flex-start; }
+}

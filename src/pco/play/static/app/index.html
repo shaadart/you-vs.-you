@@ -45,7 +45,7 @@
     <h1 class="headline">Play against yourself.</h1>
     <p class="lede">Your Twin plays the moves you would play, so you can see the ones you keep making.</p>
     <div class="actions"><button id="welcome-go" class="cta">Bring your games</button><button id="welcome-try" class="quiet">Try a lesson first</button></div>
-    <p class="machine welcome-fact">CHESS.COM OR LICHESS · NO SIGN-UP · ONLY PUBLIC GAMES ARE READ</p>
+    <p class="machine welcome-fact">CHESS.COM · LICHESS · NO SIGN-UP</p>
   </section>
 
   <!-- START: where you play. The Twin builds while you play someone else. -->
@@ -169,9 +169,9 @@
     <p class="label section-label" data-group="bots-shared">Downloaded</p>
     <ul id="bots-shared" class="bot-list"></ul>
     <div id="shared-empty" class="shared-empty">
-      <p class="where-note">Open a link a friend sends you and their bot lands here. It updates itself each time they rebuild it.</p>
+      <p class="where-note">Bots friends send you land here.</p>
     </div>
-    <label class="row-link file-link" id="bots-open-label"><span class="plus-mark" aria-hidden="true">↥</span><span class="rl-main">Open a bot file</span><span class="rl-meta">.JSON FROM YOU VS. YOU</span><input id="bots-open" type="file" accept=".json,application/json"></label>
+    <label class="row-link file-link" id="bots-open-label"><span class="plus-mark" aria-hidden="true">↥</span><span class="rl-main">Open a bot file</span><input id="bots-open" type="file" accept=".json,application/json"></label>
     <p id="bots-notice" class="notice" hidden></p>
     <p class="label section-label" data-group="bots-legends">Legends</p>
     <ul id="bots-legends" class="bot-list"></ul>
@@ -305,8 +305,9 @@
   <!-- YOU: a portrait, your years, the way to settings -->
   <section id="s-you" class="screen column portrait profile" hidden>
     <!-- a profile you curate: who you are at the board, private until you share it -->
+    <a class="pf-gear" href="#/settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm8.2 4.6-1.6-.3a6.9 6.9 0 0 1-.6 1.5l.9 1.4-1.9 1.9-1.4-.9a6.9 6.9 0 0 1-1.5.6l-.3 1.6h-2.6l-.3-1.6a6.9 6.9 0 0 1-1.5-.6l-1.4.9-1.9-1.9.9-1.4a6.9 6.9 0 0 1-.6-1.5l-1.6-.3v-2.6l1.6-.3c.1-.5.3-1 .6-1.5l-.9-1.4 1.9-1.9 1.4.9c.5-.3 1-.5 1.5-.6l.3-1.6h2.6l.3 1.6c.5.1 1 .3 1.5.6l1.4-.9 1.9 1.9-.9 1.4c.3.5.5 1 .6 1.5l1.6.3Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></a>
     <header class="pf-head">
-      <a id="you-face" class="you-face" href="#/face/you" aria-label="Change your face"></a>
+      <a id="you-face" class="you-face pf-plate" href="#/face/you" aria-label="Change your face"></a>
       <ul class="pf-counts" aria-label="You in numbers">
         <li><b id="pf-games">–</b><span>GAMES</span></li>
         <li><b id="pf-rating">–</b><span>RATING</span></li>
@@ -323,31 +324,22 @@
         <button class="quiet" type="submit">Save</button>
       </form>
     </div>
-    <div class="actions pf-actions"><button class="cta" id="you-play">Play yourself</button><button id="pf-share" class="quiet" type="button" hidden>Share your profile</button></div>
-    <p id="pf-state" class="machine pf-state"></p>
+    <div class="actions pf-actions"><button class="cta" id="you-play">Play yourself</button><button id="pf-share" class="quiet" type="button" hidden>Share your profile</button><span id="pf-state" class="pf-state"></span></div>
+    <p id="pf-notice" class="notice" hidden></p>
 
     <section id="pf-style-wrap" class="pf-style" hidden>
       <p class="label">Your style</p>
       <ul id="pf-style" class="pf-facts"></ul>
     </section>
     <div id="twin-body">
-      <h1 class="you-year"><span class="you-human">you</span><span class="you-pixel">YOU <span class="year" id="twin-year"></span></span></h1>
-      <p id="twin-counts" class="machine counts"></p>
+      <ul id="observations" class="observations"></ul>
       <div id="home-years" class="years" hidden>
         <p class="label">You, by year</p>
         <div id="years" class="year-row" role="list"></div>
       </div>
-      <ul id="observations" class="observations"></ul>
-      <p id="twin-thin" class="human" hidden>Rebuild your Twin to see more of yourself here.</p>
-      <div class="footnote">
-        <p id="twin-machine" class="machine"></p>
-        <p class="human" style="font-size:15px">A reconstruction from your moves. It imitates what you did, not who you are.</p>
-      </div>
     </div>
     <div id="twin-none" hidden>
-      <h1 class="headline">Your Twin isn't here yet.</h1>
-      <p class="lede">Bring your games. Your Twin learns your moves and plays them back.</p>
-      <div class="actions" style="margin-top:36px"><button class="cta" data-go="start">Bring your games</button></div>
+      <div class="actions"><button class="cta" data-go="start">Bring your games</button></div>
     </div>
     <section class="pf-bots" aria-labelledby="pf-bots-label">
       <p id="pf-bots-label" class="label">Your bots</p>
@@ -357,24 +349,6 @@
       <ul id="pf-grid" class="pf-grid" role="tabpanel"></ul>
       <p id="pf-grid-empty" class="where-note" hidden></p>
     </section>
-    <section id="account" class="account" hidden>
-      <p class="label">Your profile online</p>
-      <div id="acct-out">
-        <p class="acct-line">Sign in to share your Twin. Never needed to play.</p>
-        <div class="actions"><button id="acct-in" class="cta">Continue with Google</button></div>
-      </div>
-      <div id="acct-on" hidden>
-        <p id="acct-name" class="acct-line"></p>
-        <p id="acct-mail" class="machine"></p>
-        <p id="acct-as" class="where-note"></p>
-        <div class="actions"><button id="acct-publish" class="cta">Share your Twin</button><button id="acct-unshare" class="quiet" hidden>Stop sharing</button><button id="acct-off" class="quiet">Sign out</button></div>
-        <p id="acct-pub" class="machine" aria-live="polite"></p>
-      </div>
-      <p id="acct-notice" class="notice" role="alert" hidden></p>
-    </section>
-    <ul class="you-links">
-      <li><a class="row-link" href="#/settings"><span class="rl-main">Settings</span><span class="rl-meta">SOURCES · APPEARANCE · DATA</span></a></li>
-    </ul>
   </section>
 
   <!-- FACE: a bot's 32 × 32 face, from parts, a photo or a pen -->
@@ -400,7 +374,7 @@
 
       <div data-face-panel="parts">
         <div id="face-cats" class="fm-cats" role="group" aria-label="Part"></div>
-        <p id="face-drawn" class="where-note" hidden>This face is from a photo. Pick a part to build it from parts instead; your touches stay.</p>
+        <p id="face-drawn" class="where-note" hidden>From a photo. Pick a part to switch to parts.</p>
         <div id="face-options" class="fm-options"></div>
       </div>
 
@@ -429,7 +403,7 @@
       </div>
 
       <div data-face-panel="draw" hidden>
-        <p class="where-note">Touch it up. Your touches stay on top when you change the photo, the screen or the parts. Keys: arrows move, space paints.</p>
+        <p class="where-note">Touch it up. Arrows move, space paints.</p>
         <div class="fm-pens"><div id="face-pens" class="fm-seg" role="group" aria-label="Pen"></div><button id="face-undo" class="quiet" type="button">Undo</button><button id="face-clear" class="quiet" type="button">Clear touches</button></div>
       </div>
 
@@ -445,7 +419,22 @@
 
   <!-- SETTINGS -->
   <section id="s-settings" class="screen column settings" hidden>
-    <p class="label">Settings</p>
+    <h1 class="headline settings-title">Settings</h1>
+    <section id="account" class="account" hidden>
+      <p class="label">Account</p>
+      <div id="acct-out">
+        <p class="acct-line">Only needed to publish your profile.</p>
+        <div class="actions"><button id="acct-in" class="cta">Continue with Google</button></div>
+      </div>
+      <div id="acct-on" hidden>
+        <p id="acct-name" class="acct-line"></p>
+        <p id="acct-mail" class="machine"></p>
+        <p id="acct-as" class="where-note"></p>
+        <div class="actions"><button id="acct-publish" class="cta">Share your Twin</button><button id="acct-unshare" class="quiet" hidden>Stop sharing</button><button id="acct-off" class="quiet">Sign out</button></div>
+        <p id="acct-pub" class="machine" aria-live="polite"></p>
+      </div>
+      <p id="acct-notice" class="notice" role="alert" hidden></p>
+    </section>
     <section data-desktop>
       <p class="label">Sources</p>
       <div id="set-accounts"></div>
@@ -468,7 +457,7 @@
         <button data-speed="auto">Auto</button><button data-speed="lite">Quick</button><button data-speed="standard">Balanced</button><button data-speed="deep">Thorough</button>
       </div>
       <p id="set-depth-machine" class="machine" style="margin-top:10px"></p>
-      <p class="note">Auto chooses a depth based on how many dated games you have. A different depth reads your training games again on the next build.</p>
+      <p class="note">Auto picks by how many games you have.</p>
     </section>
     <section data-desktop>
       <p class="label">Hardware</p>
@@ -503,7 +492,7 @@
     </section>
     <section>
       <p class="label">Privacy</p>
-      <p class="body" id="set-privacy">Everything stays on your device. Chess.com and Lichess are contacted only when you add a source or look for new games, and only to read public games. The model and a move checker (Stockfish) come with the app; a source install fetches them once, from GitHub. The app can also ask GitHub whether a newer version exists; that sends nothing about you.</p>
+      <p class="body" id="set-privacy">Everything stays on this device. Chess.com and Lichess are only read, and only for public games.</p>
       <div class="row" data-desktop><span class="body">Check for new versions</span><div class="seg" id="set-updates"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
       <p id="set-home" class="machine" style="margin-top:10px"></p>
     </section>
@@ -528,7 +517,7 @@
         <div class="row"><span class="body">Temperature</span><span id="set-temp-out" class="mono"></span></div>
         <input id="set-temp" type="range" min="0.3" max="1.3" step="0.05" aria-label="Temperature">
         <div class="actions"><button id="set-temp-reset" class="quiet">Use the fitted value</button></div>
-        <p class="note">Lower plays your likeliest moves; higher lets rarer ones through. The fitted value matched the quality of your own moves.</p>
+        <p class="note">Lower: your likeliest moves. Higher: rarer ones too.</p>
         <div id="set-players" class="row" style="margin-top:18px" hidden><span class="body">Player</span><div class="seg" id="set-player"></div></div>
         <dl class="facts" id="set-model" style="margin-top:18px"></dl>
         <div class="actions" style="margin-top:12px"><a class="quiet" href="/api/pgn">Last game as PGN</a> <a class="quiet" href="/api/twin.json">Your Twin, for the phone</a></div>
@@ -549,12 +538,11 @@
       <button id="import-go" class="cta" type="submit">Build</button>
     </form>
     <p id="import-note" class="machine" style="margin-top:14px"></p>
-    <p id="import-expect" class="first-note" hidden>You will see how long it takes as soon as the games are counted.</p>
-    <p id="import-notice" class="notice" hidden></p>
+        <p id="import-notice" class="notice" hidden></p>
     <section id="pair-phone" class="pair" data-phone>
       <div id="pair-form">
         <p class="where-name">Pair with your computer</p>
-        <p class="where-note">Bots are built on your computer and come to this phone. On the computer: You vs. You, then +, then Pair a phone. Both on the same Wi-Fi.</p>
+        <p class="where-note">Bots build on your computer. There: + then Pair a phone, and scan its code.</p>
         <div class="pair-fields">
           <input id="pair-address" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.0.5:8766" aria-label="The computer's address">
           <input id="pair-code-in" type="text" autocomplete="off" spellcheck="false" autocapitalize="characters" maxlength="6" placeholder="CODE" aria-label="The code on the computer">
@@ -563,7 +551,7 @@
       </div>
       <div id="pair-done" hidden>
         <p class="where-name">Paired <span id="pair-with" class="machine"></span></p>
-        <p class="where-note">Build a bot above, or take one the computer already has.</p>
+        
         <ul id="pair-bots" class="bot-list"></ul>
         <button id="pair-forget" class="quiet" type="button">Unpair</button>
       </div>
@@ -576,8 +564,9 @@
       </div>
       <div class="where-row" data-desktop id="pair-desk">
         <p class="where-name">Your phone</p>
-        <p class="where-note">Build bots here, play them on your phone, offline. Both on the same Wi-Fi.</p>
+        <p class="where-note">Play them on your phone, offline. Same Wi-Fi.</p>
         <div id="pair-open" hidden>
+          <div id="pair-qr" class="pair-qr" role="img" aria-label="Scan with your phone's camera to pair"></div>
           <p id="pair-code" class="pair-code" aria-live="polite"></p>
           <p id="pair-addr" class="machine"></p>
         </div>
@@ -600,7 +589,7 @@
     <p id="build-first" class="first-note" hidden></p>
     <ol id="stages" class="stages"></ol>
     <div id="fragments" class="fragments"></div>
-    <p id="build-leave" class="leave" hidden>You can leave this page. It keeps going, and it will be here when you come back.</p>
+    <p id="build-leave" class="leave" hidden>It keeps going if you leave.</p>
     <div id="build-done" class="actions" style="margin-top:36px" hidden><button class="cta" id="build-meet">Meet your Twin</button><a id="build-drill" class="quiet" href="#/practice/drill">Try your first drill</a></div>
     <div id="build-failed" hidden><p id="build-error" class="machine" style="color:var(--check)"></p>
       <div class="actions" style="margin-top:20px"><button class="quiet" data-go="">Back</button></div></div>

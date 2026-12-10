@@ -538,6 +538,7 @@ function botRow({ faceKey, name, meta, side, onOpen }) {
   b.addEventListener("click", onOpen);
   li.append(b);
   li.dataset.name = name.toLowerCase();
+  if (!faceKey.startsWith("bot:")) li.dataset.person = "";  // a person: named in pixels
   return li;
 }
 // A bot's taste: its commonest first move as White, from its own book.
@@ -684,7 +685,19 @@ $("find").addEventListener("keydown", e => {
   if (first) { e.preventDefault(); first.click(); }
 });
 // App links: the system hands the app a tapped link to PROJECT.web.app/b/ID.
-const openLink = url => { const id = Cloud.botIdOf(url); if (id && /\/b\//.test(url)) go("link", id); };
+const openLink = url => {
+  const pairing = /\/pair#/.test(url) && new URLSearchParams(url.split("#")[1]);
+  if (pairing) return pairFrom(pairing.get("a"), pairing.get("c"));
+  const id = Cloud.botIdOf(url);
+  if (id && /\/b\//.test(url)) go("link", id);
+};
+// A scanned pairing code: pair at once, then show what the computer has.
+async function pairFrom(address, code) {
+  go("new");
+  const r = await request("/api/pair", { address: address || "", code: code || "" });
+  pairNotice(r.ok ? null : r.data.error);
+  renderPairing();
+}
 const AppLinks = globalThis.Capacitor?.Plugins?.App;
 if (AppLinks) AppLinks.addListener("appUrlOpen", e => openLink(e.url));
 // Once a day, ask whether anyone you follow rebuilt their bot (one request for all of them).
@@ -729,7 +742,7 @@ function renderHome() {
   }
   if (gl) {
     $("home-prompt").textContent = "What would you play here?";
-    $("home-sig").innerHTML = `YOU HAVE BEEN HERE ${n(gl.seen)} TIMES · TAP THE BOARD TO ANSWER`;
+    $("home-sig").innerHTML = `BEEN HERE ${n(gl.seen)}×`;
     $("home-board").setAttribute("aria-label", `A position from your games, ${gl.orientation} to move. Activate to answer.`);
     homeBoard.render({ pieces: parseBoard(gl.fen), orientation: gl.orientation, arrows: [] });
   } else if (sig) {
@@ -1111,8 +1124,16 @@ function renderProfileGrid() {
 for (const b of document.querySelectorAll(".pf-tabs [role=tab]"))
   b.addEventListener("click", () => { ui.pfTab = b.dataset.tab; renderProfileGrid(); });
 const SPEED = { bullet: "Bullet", blitz: "Blitz", rapid: "Rapid", classical: "Classical" };
+// Your face's three colours dress your page: its ground behind the plate, its accent on the
+// rules. Text keeps the room's ink, so contrast never depends on a face.
+function faceTint(el, face) {
+  el.style.setProperty("--f-ground", face.ground);
+  el.style.setProperty("--f-ink", face.ink);
+  el.style.setProperty("--f-accent", face.accent);
+}
 function renderProfile() {
   const h = home || {}, twin = !!h.has_twin, st = h.style || { replies: [], speeds: {} };
+  faceTint($("s-you"), faceFor("you"));
   $("pf-name").textContent = (h.player || "you").toUpperCase();
   $("pf-handle").textContent = h.player ? `@${h.player}` : "";
   $("pf-games").textContent = twin && h.games ? n(h.games) : "–";
@@ -1227,18 +1248,12 @@ const ENTER = {
     await loadHome();
     renderProfile();
     renderAccount();
-    $("you-face").replaceChildren(faceEl("you"), Object.assign(document.createElement("span"), { className: "you-face-l", textContent: "Change your face" }));
+    $("you-face").replaceChildren(faceEl("you"));
     const r = await request("/api/twin");
     $("twin-body").hidden = !r.ok; $("twin-none").hidden = r.ok;
     if (r.ok) renderPortrait(r.data);
     // your openings are told once, in Your style above
     for (const li of $("observations").children) if (/^(As White, you begin|Against 1\.)/.test(li.textContent.trim())) li.hidden = true;
-    if (r.ok && PHONE) {  // a bot file carries no decision counts or years: say only what it knows
-      const t = r.data;
-      $("twin-counts").textContent = `${n(t.games)} GAMES${t.last_game ? " · UP TO " + dmy(t.last_game) : ""}`;
-      $("twin-machine").textContent = `BUILT ${dmy(t.built)} ON YOUR COMPUTER · RATING ${t.model.rating} · TEMPERATURE ${t.model.temperature}`;
-    }
-    document.querySelector(".you-links .rl-meta").textContent = PHONE ? "APPEARANCE · DATA" : "SOURCES · APPEARANCE · DATA";
     const a = home && home.games ? await request("/api/archive") : { ok: false };
     ui.years = a.ok ? a.data.years : [];
     renderYears(ui.years);
@@ -1272,6 +1287,7 @@ const ENTER = {
   },
   async settings() {
     await loadHome();
+    renderAccount();
     if (PHONE) { renderPhoneSettings(); return; }
     const r = await request("/api/settings");
     if (r.ok) { ui.settings = r.data; renderSettings(r.data); }
@@ -1355,9 +1371,11 @@ $("you-play").addEventListener("click", () => go("meet"));
 /* the account: phone only, and only once Firebase is wired (cloud.js) */
 let me = null;
 const acctNotice = (t, ok = false) => {
-  $("acct-notice").hidden = !t; $("acct-notice").textContent = t || "";
-  $("acct-notice").classList.toggle("ok", ok);
-  $("acct-notice").setAttribute("role", ok ? "status" : "alert");
+  for (const id of ["acct-notice", "pf-notice"]) {  // said where you tapped: Settings or your profile
+    $(id).hidden = !t; $(id).textContent = t || "";
+    $(id).classList.toggle("ok", ok);
+    $(id).setAttribute("role", ok ? "status" : "alert");
+  }
 };
 // A destructive button asks once more: the first tap says what will happen, a second within
 // four seconds does it. No dialog, nothing to dismiss.
@@ -1383,19 +1401,20 @@ async function renderAccount() {
   const twin = !!(home && home.has_twin);
   if (!(await Cloud.available())) {
     $("account").hidden = true;
-    profileState(twin ? (PHONE ? "PRIVATE · ONLY YOU SEE THIS" : "PRIVATE · SHARE IT FROM THE PHONE APP") : "", false);
+    profileState(twin ? "Private" : "", false);
     return;
   }
   $("account").hidden = false;
   try { me = await Cloud.currentUser(); } catch { me = null; }
   $("acct-out").hidden = !!me; $("acct-on").hidden = !me;
-  if (!me) { profileState(twin ? "PRIVATE · ONLY YOU SEE THIS" : "", twin); return; }
+  if (!me) { profileState(twin ? "Private" : "", twin); return; }
   $("acct-name").textContent = `Signed in as ${me.name || "you"}.`;
   $("acct-mail").textContent = me.email.toUpperCase();
   $("acct-publish").hidden = !twin;
   let mine = null;
   if (twin) try { mine = await Cloud.botInfo(`twin-${me.uid}`); } catch { mine = null; }
-  profileState(!twin ? "" : mine ? "PUBLIC · ANYONE WITH YOUR LINK SEES THIS PAGE" : "PRIVATE · ONLY YOU SEE THIS", twin);
+  profileState(!twin ? "" : mine ? "Public" : "Private", twin);
+  $("pf-state").classList.toggle("public", !!mine);
   $("pf-share").textContent = mine ? "Share your profile" : "Publish your profile";
   if (mine) Cloud.downloads(mine.id).then(d => { $("pf-downloads").textContent = n(d); }).catch(() => {});
   $("acct-unshare").hidden = !mine;
@@ -1416,12 +1435,14 @@ $("acct-off").addEventListener("click", () => acctDo($("acct-off"), () => Cloud.
 // Followers re-download only when the version changes, so an unchanged Twin is never re-published:
 // the link is shared again as it is.
 $("acct-publish").addEventListener("click", () => acctDo($("acct-publish"), async () => {
-  const built = `${(home && home.built) || ""}|${store.get("bio", "")}`, id = `twin-${me.uid}`;
+  const fc = faceFor("you");
+  const built = `${(home && home.built) || ""}|${store.get("bio", "")}|${F.encode(F.grid(fc))}|${fc.ink}${fc.ground}${fc.accent}`, id = `twin-${me.uid}`;
   if (store.get("shared-built", "") === built && (await Cloud.botInfo(id).catch(() => null))) return shareLink(Cloud.shareUrl(id));
   const t = await request("/api/twinfile");
   if (!t.ok) throw new Error(t.data.error);
   const st = (home && home.style) || {};
-  const r = await Cloud.publishTwin(me, t.data, null, home && home.signature, { bio: store.get("bio", ""), speeds: st.speeds || {} });
+  const f = faceFor("you"), face = { ink: f.ink, ground: f.ground, accent: f.accent, px: F.encode(F.grid(f)) };
+  const r = await Cloud.publishTwin(me, t.data, null, home && home.signature, { bio: store.get("bio", ""), speeds: st.speeds || {}, face });
   store.set("shared-built", built);
   await shareLink(Cloud.shareUrl(r.id));
 }));
@@ -1509,18 +1530,12 @@ $("replay-last").addEventListener("click", () => stepReplay(reflection.moves.len
 /* you: a portrait, your years */
 /* the twin: a portrait */
 function renderPortrait(t) {
-  $("twin-year").textContent = `/ ${(t.last_game || t.built || "").slice(0, 4)}`;
-  $("twin-counts").textContent = `${n(t.games)} GAMES · ${n(t.decisions)} DECISIONS · ${(t.years || []).length} YEARS · ${t.versions.length} VERSIONS`;
   $("observations").replaceChildren(...t.observations.map(o => {
     const li = document.createElement("li");
     const p = document.createElement("p"); p.textContent = o.text;
     const m = document.createElement("p"); m.className = "machine"; m.textContent = o.machine;
     li.append(p, m); return li;
   }));
-  $("twin-thin").hidden = t.model.has_covariance;
-  const m = t.model;
-  $("twin-machine").textContent = `BUILT ${dmy(t.built)} · ${n(t.built_games)} GAMES · ${n(m.decisions)} DECISIONS · DEPTH ${(SPEEDS[m.depth] || "CUSTOM").toUpperCase()}`
-    + ` · RATING ${m.rating} · TEMPERATURE ${m.temperature}`;
 }
 
 /* your years, on the home: oldest to newest, each playable */
@@ -1613,7 +1628,7 @@ function renderPhoneSettings() {
   renderBoardChoice();
   seg($("set-whispers"), ui.whispers ? "on" : "off", "v");
   seg($("set-sound"), ui.sound ? "on" : "off", "v");
-  $("set-privacy").textContent = "Everything stays on this phone. Bots play here, with no network. Bots are built on your computer and come over as a file or, paired, over your Wi-Fi.";
+  $("set-privacy").textContent = "Everything stays on this phone. Bots play here with no network.";
   $("set-home").textContent = "ON THIS PHONE";
   $("set-storage").innerHTML = `<dt>Your Twin</dt><dd>${home && home.has_twin ? esc(home.player) : "none yet"}</dd>`;
 }
@@ -1648,12 +1663,7 @@ function renderBoardChoice() {
     if (on) chosen = b;
   }
   if (!chosen) return;
-  const theme = document.documentElement.dataset.theme;
-  const night = theme === "dark"
-    || (!theme && !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches));
-  const st = chosen.style;
-  const tones = night ? [st.getPropertyValue("--ln"), st.getPropertyValue("--dn")] : [st.getPropertyValue("--l"), st.getPropertyValue("--d")];
-  $("set-board-name").textContent = [chosen.dataset.name, ...tones.map(t => t.trim())].join(" · ").toUpperCase();
+  $("set-board-name").textContent = chosen.dataset.name.toUpperCase();
 }
 for (const b of $("set-board").children) b.addEventListener("click", () => {
   ui.board = b.dataset.board; store.set("board", ui.board); applyAppearance(); renderBoardChoice();
@@ -1722,7 +1732,6 @@ function renderImport() {
   $("import-note").textContent = pgn ? "THE FILE IS READ HERE AND NEVER LEAVES YOUR DEVICE"
     : li ? "ANY PUBLIC LICHESS PLAYER · ONLY PUBLIC GAMES ARE READ"
     : cc ? "YOUR OWN ACCOUNT ONLY · ONLY PUBLIC GAMES ARE READ" : "";
-  $("import-expect").hidden = !ui.source;
   $("plus-price").textContent = PLUS_PRICE;
   $("notify").setAttribute("aria-pressed", String(store.get("notify-cloud", "") === "yes"));
   $("notify").textContent = store.get("notify-cloud", "") === "yes" ? "We'll tell you here" : "Tell me when it's ready";
@@ -1758,6 +1767,7 @@ async function renderPairing() {
   $("pair-start").textContent = v.open ? "Stop pairing" : "Pair a phone";
   if (v.open) {
     $("pair-code").textContent = v.paired ? "PAIRED" : v.code;
+    $("pair-qr").innerHTML = v.qr || "";  // our own server's SVG; the phone's camera opens the app on it
     $("pair-addr").textContent = `ADDRESS ${v.address} · CLOSES IN ${Math.ceil(v.seconds_left / 60)} MIN`;
     pairTimer = setTimeout(() => { if (ui.route === "new") renderPairing(); }, 3000);
   }

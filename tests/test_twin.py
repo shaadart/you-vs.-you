@@ -88,7 +88,9 @@ def test_twin_uses_latest_rating_in_each_format(twin):
     assert twin.summary()["rating"] == 1750
     style = twin.summary()["style"]  # the profile's speeds and answers as Black
     assert style["speeds"] == {"bullet": 1000, "blitz": 1480, "rapid": 1750}
-    assert all(r["after"] in ("1.e4", "1.d4") and r["move"].startswith("1...") for r in style["replies"])
+    assert all(
+        r["after"] in ("1.e4", "1.d4") and r["move"].startswith("1...") for r in style["replies"]
+    )
     assert twin.opponent("current", None, random.Random(0)).profile.elo == 1750
     assert twin.opponent("tempo-blitz", None, random.Random(0)).profile.elo == 1480
     exported = twin.profile.phone_twin(twin.current_ratings())

@@ -12,6 +12,7 @@ Wi-Fi who is watching, which is why the listener is short-lived and opt-in.
 from __future__ import annotations
 
 import hmac
+import io
 import json
 import logging
 import re
@@ -23,9 +24,25 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+import segno
+
 from pco.play.session import SessionError
 
 log = logging.getLogger(__name__)
+
+# The phone's camera reads this and the app opens already pairing (an app link: the fragment
+# never reaches the web server). mobile/android AndroidManifest claims /pair; hosting/ serves it.
+PAIR_URL = "https://you-vs-you-chess.web.app/pair#a={address}&c={code}"
+
+
+def pair_qr(address: str, code: str) -> str:
+    """The pairing link as an inline SVG QR code, drawn in currentColor."""
+    out = io.BytesIO()
+    segno.make(PAIR_URL.format(address=address, code=code), error="m").save(
+        out, kind="svg", xmldecl=False, svgns=True, border=2, scale=1, omitsize=True
+    )
+    return out.getvalue().decode().replace('stroke="#000"', 'stroke="currentColor"')
+
 
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I/L: read off a screen, typed on a phone
 LIFETIME_S = 30 * 60
@@ -60,11 +77,14 @@ class Pairing:
         live = self.server is not None and time.time() < self.expires
         if self.server is not None and not live:
             self.stop()
+        code = self.code if live and self.token is None else None
+        address = f"{lan_address()}:{self.server.server_address[1]}" if live else None
         return {
             "open": live,
-            "code": self.code if live and self.token is None else None,
+            "code": code,
+            "qr": pair_qr(address, code) if code else None,
             "paired": live and self.token is not None,
-            "address": f"{lan_address()}:{self.server.server_address[1]}" if live else None,
+            "address": address,
             "seconds_left": max(0, int(self.expires - time.time())) if live else 0,
         }
 

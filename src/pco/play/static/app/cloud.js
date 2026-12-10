@@ -107,6 +107,9 @@ export async function publishTwin(me, twin, idToken = null, opens = null, profil
       games: int(games), rating: int(twin.elo || 0), parts: int(parts.length),
       ...(opens ? { opens: str(String(opens.move).slice(0, 12)), opens_share: int(Math.max(0, Math.min(100, opens.share * 100))) } : {}),
       ...(profile.bio ? { bio: str(String(profile.bio).slice(0, 160)) } : {}),
+      // your face: three colours and its 32 x 32 pixels (face.js encode), drawn on your page
+      ...(profile.face ? { face: { mapValue: { fields: { ink: str(profile.face.ink), ground: str(profile.face.ground),
+        accent: str(profile.face.accent), px: str(profile.face.px) } } } } : {}),
       ...(profile.speeds && Object.keys(profile.speeds).length ? { speeds: { mapValue: { fields: Object.fromEntries(
         Object.entries(profile.speeds).filter(([k]) => SPEEDS.includes(k)).map(([k, v]) => [k, int(v)])) } } } : {}) } } },
     ...parts.map((p, n) => ({ update: { name: `${name}/parts/${n}`, fields: { data: { bytesValue: base64(p) } } } })),

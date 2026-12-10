@@ -34,7 +34,7 @@ body { min-height: 100dvh; background: var(--bg); color: var(--ink); font: 400 1
 .skip { position: absolute; left: 16px; top: -60px; padding: 10px 14px; background: var(--ink); color: var(--bg); z-index: 2; }
 .skip:focus { top: 12px; }
 
-.top { padding: 22px clamp(16px, 5vw, 64px); }
+.top { width: 100%; max-width: 1180px; margin: 0 auto; padding: 22px clamp(16px, 5vw, 64px); }
 .mark { font: 500 18px/1 var(--mono); color: var(--ink); text-decoration: none; letter-spacing: .01em;
   display: inline-flex; align-items: center; min-height: 44px; }
 .mark .px { font-family: var(--pixel); font-size: 20px; margin-left: .32em; }
@@ -48,6 +48,14 @@ body { min-height: 100dvh; background: var(--bg); color: var(--ink); font: 400 1
 h1 { margin: 18px 0 0; font: 400 clamp(40px, 6.2vw, 76px)/1.02 var(--serif); letter-spacing: -.02em; text-wrap: balance; }
 h1 .who { color: var(--human); font-style: italic; }
 h1 .who.plain { color: inherit; font-style: normal; }
+/* a person's name is set in pixels, as in the app */
+h1 .who.px-name { font: 500 .92em/1 var(--pixel); font-style: normal; color: var(--ink); letter-spacing: -.03em;
+  text-decoration: underline; text-decoration-color: var(--f-accent, var(--human)); text-decoration-thickness: .06em; text-underline-offset: .14em; }
+/* their face, on a plate in its own ground */
+.plate { display: inline-block; padding: 8px; margin-bottom: 22px; background: var(--f-ground, var(--surface));
+  box-shadow: 0 0 0 1px var(--rule), 0 0 0 6px var(--bg), 0 0 0 7px color-mix(in srgb, var(--f-accent, var(--human)) 55%, var(--rule)), 0 34px 60px -44px rgba(40, 32, 18, .45); }
+.plate svg { display: block; width: clamp(88px, 12vw, 120px); height: auto; }
+@media (prefers-reduced-motion: no-preference) { .plate:not([hidden]) { animation: settle .8s var(--ease) both; } }
 .facts { margin-top: 18px; }
 .bio { margin: 18px 0 0; max-width: 36ch; font: italic 400 clamp(20px, 2vw, 24px)/1.4 var(--serif); color: var(--ink); }
 .counts { display: flex; gap: clamp(24px, 4vw, 48px); margin: 24px 0 0; padding: 0; list-style: none; }

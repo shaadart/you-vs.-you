@@ -20,6 +20,7 @@ dependencies = [
   "PyQt6>=6.7,<7; sys_platform == 'linux'",
   "PyQt6-WebEngine>=6.7,<7; sys_platform == 'linux'",
   "qtpy>=2.4,<3; sys_platform == 'linux'",
+  "segno>=1.6.6",
 ]
 
 [project.scripts]

@@ -16,6 +16,7 @@ from homes import make_library, synthetic_pgn_text
 
 from pco.decisions.cache import AnalysisCache
 from pco.importers.normalize import NormalizationError, normalize_pgn
+from pco.play import pairing
 from pco.play.opponent import MoveChoice, OpponentError, PriorOpponent
 from pco.play.server import PlayApp, make_server
 from pco.play.session import GENERATED_TAG, GameSession, SessionError
@@ -521,6 +522,11 @@ def test_pairing_is_off_until_started_and_exposes_only_bots(server):
     assert wait_job(srv)["status"] == "done"
     assert call(srv, "GET", "/api/pairing")[1]["open"] is False
     view = call(srv, "POST", "/api/pairing", {"open": True})[1]
+    # the phone's camera pairs from a QR of the app link; the code rides in the fragment
+    assert view["qr"].startswith("<svg") and 'stroke="currentColor"' in view["qr"]
+    assert f"#a={view['address']}&c={view['code']}" in pairing.PAIR_URL.format(
+        address=view["address"], code=view["code"]
+    )
     assert view["open"] and len(view["code"]) == 6
     port = app.pairing.server.server_address[1]
 
