@@ -1,0 +1,13 @@
+{
+  "id": "P001",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I would try the free Twin maybe, but I post my games on r/chess for advice anyway and $3 for drills from my own mistakes is not something I miss. A bot that plays like me is fun once, then I go back to Lichess.",
+  "objection": "A profile with no followers or feed is a page I would look at once. My friends will not install an app to play my Twin, so what do I pay for?",
+  "would_change_my_mind": "Seeing my friends in the group chat actually play my Twin and talk about it, or a free first week of the drills that shows me a real repeated mistake.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 3,
+  "price_too_expensive": 6
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P018",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "Chessiverse already makes a bot of me for free and a Lichess bot can copy anyone's style by username, so I don't see what the $2.99 adds. The free Twin is fine to try, but I'd skip the paid pass.",
+  "objection": "I'm a private person and I don't want my games or my style sitting on a public link for strangers to play. For the paid part, I can already find my own repeated mistakes by looking at my losses on Lichess for free.",
+  "would_change_my_mind": "Proof that the weekly drills find a mistake I keep making that Lichess's own analysis misses, plus a clear promise that nothing gets published unless I turn it on.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 3,
+  "price_too_expensive": 6
+}

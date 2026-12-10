@@ -1,0 +1,13 @@
+{
+  "id": "P013",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "I don't pay for chess software, ever. Lichess gives me my profile, explorer and analysis free, and Chessiverse already makes a bot of me for free. The free Twin sounds fine, but I'd never pay for the pass.",
+  "objection": "Why pay when Lichess already shows my mistakes for free? $2.99 is a lot when I earn $1,000 a year, and I can find my own repeated blunders in analysis.",
+  "would_change_my_mind": "",
+  "price_too_cheap": 0.2,
+  "price_cheap": 0.5,
+  "price_expensive": 1.5,
+  "price_too_expensive": 2.5
+}

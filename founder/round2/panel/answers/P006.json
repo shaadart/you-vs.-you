@@ -1,0 +1,13 @@
+{
+  "id": "P006",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "values",
+  "reason": "I use Lichess free and I don't pay for chess software, and the free Twin already covers what I'd try. Putting my games and weaknesses on a public page feels exposing, and I'd never pay to have my mistakes drilled back at me.",
+  "objection": "A page about my chess exposes my games and weaknesses, and I won't pay for something Lichess analysis already half does for free.",
+  "would_change_my_mind": "Proof the profile stays private by default, and the weekly drills being free or built into Lichess.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 2,
+  "price_too_expensive": 3
+}

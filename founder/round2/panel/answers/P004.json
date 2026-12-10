@@ -1,0 +1,13 @@
+{
+  "id": "P004",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I'd try the free Twin and send the link to my Discord, but I wouldn't pay. Lichess already has a free 'learn from your mistakes' tool and Chessiverse already makes a bot of me, so I can't see what the pass adds.",
+  "objection": "Chessiverse already builds a bot of me for free, and Lichess already shows my repeated mistakes. I don't believe five drills a week would fix my rating, and I'd have to wait an hour for my computer to build the Twin before I knew if it was any good.",
+  "would_change_my_mind": "A sample of the weekly drills from my own games, showing one repeated mistake I didn't already know about, before I pay.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 5,
+  "price_too_expensive": 9
+}

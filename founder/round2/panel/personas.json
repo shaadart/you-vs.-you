@@ -1,0 +1,222 @@
+[
+ {
+  "id": "P001",
+  "name": "Mei",
+  "age": 49,
+  "segment": "Student or early-career player in a chess group chat (India, SE Asia, LatAm)",
+  "income": 12000,
+  "behaviour": "Shares games with friends",
+  "behaviour_how": "Posts games and screenshots in a Discord or WhatsApp chess group and challenges friends.",
+  "objection": "A profile with no followers or feed is a page I would look at once",
+  "habit": "you post your games on r/chess for advice now and then"
+ },
+ {
+  "id": "P002",
+  "name": "Isla",
+  "age": 51,
+  "segment": "Club or school-team player with a local circle",
+  "income": 74000,
+  "behaviour": "Already pays for Chess.com",
+  "behaviour_how": "Has a Chess.com Gold or Diamond membership; uses Game Review and the bots there.",
+  "objection": "Another thing to pay for, no thanks",
+  "habit": "you lost 40 rating points this month and are frustrated"
+ },
+ {
+  "id": "P003",
+  "name": "Zara",
+  "age": 36,
+  "segment": "Working adult who plays daily online (US, UK, EU)",
+  "income": 76000,
+  "behaviour": "Shares games with friends",
+  "behaviour_how": "Posts games and screenshots in a Discord or WhatsApp chess group and challenges friends.",
+  "objection": "Another thing to pay for, no thanks",
+  "habit": "you play 10-minute games on your phone during your commute"
+ },
+ {
+  "id": "P004",
+  "name": "Ada",
+  "age": 23,
+  "segment": "Working adult who plays daily online (US, UK, EU)",
+  "income": 96000,
+  "behaviour": "Shares games with friends",
+  "behaviour_how": "Posts games and screenshots in a Discord or WhatsApp chess group and challenges friends.",
+  "objection": "Chessiverse already builds a bot of me for free, and a Lichess bot plays anyone's style by username",
+  "habit": "you lost 40 rating points this month and are frustrated"
+ },
+ {
+  "id": "P005",
+  "name": "Sofia",
+  "age": 41,
+  "segment": "Student or early-career player in a chess group chat (India, SE Asia, LatAm)",
+  "income": 1000,
+  "behaviour": "Shares games with friends",
+  "behaviour_how": "Posts games and screenshots in a Discord or WhatsApp chess group and challenges friends.",
+  "objection": "Nobody is going to want to play a bot of me; I am not famous",
+  "habit": "you play 10-minute games on your phone during your commute"
+ },
+ {
+  "id": "P006",
+  "name": "Olivia",
+  "age": 18,
+  "segment": "Club or school-team player with a local circle",
+  "income": 67000,
+  "behaviour": "Free-only Lichess loyalist",
+  "behaviour_how": "Refuses to pay for chess software; uses Lichess profiles, explorer and analysis.",
+  "objection": "Publishing a page about my chess feels like exposing my games and my weaknesses",
+  "habit": "you play on a laptop at weekends"
+ },
+ {
+  "id": "P007",
+  "name": "Mason",
+  "age": 25,
+  "segment": "Working adult who plays daily online (US, UK, EU)",
+  "income": 101000,
+  "behaviour": "Coach or club organiser",
+  "behaviour_how": "Runs a small club, class or Discord and looks for things to give members.",
+  "objection": "Chessiverse already builds a bot of me for free, and a Lichess bot plays anyone's style by username",
+  "habit": "you are in a chess Discord or WhatsApp group with friends from school or work"
+ },
+ {
+  "id": "P008",
+  "name": "Rosa",
+  "age": 39,
+  "segment": "Hobby chess content maker with a small following (under 1,000)",
+  "income": 23000,
+  "behaviour": "Free-only Lichess loyalist",
+  "behaviour_how": "Refuses to pay for chess software; uses Lichess profiles, explorer and analysis.",
+  "objection": "A profile with no followers or feed is a page I would look at once",
+  "habit": "you post your games on r/chess for advice now and then"
+ },
+ {
+  "id": "P009",
+  "name": "Sienna",
+  "age": 33,
+  "segment": "Working adult who plays daily online (US, UK, EU)",
+  "income": 62000,
+  "behaviour": "Data nerd about own play",
+  "behaviour_how": "Exports PGNs, checks the Lichess opening explorer on their own name, likes numbers about themselves.",
+  "objection": "Lichess and Chess.com already have my profile, ratings and openings",
+  "habit": "you post your games on r/chess for advice now and then"
+ },
+ {
+  "id": "P010",
+  "name": "Jonah",
+  "age": 38,
+  "segment": "Student or early-career player in a chess group chat (India, SE Asia, LatAm)",
+  "income": 8000,
+  "behaviour": "Private person",
+  "behaviour_how": "Keeps a plain profile, rarely posts, does not like strangers seeing their games.",
+  "objection": "Publishing a page about my chess feels like exposing my games and my weaknesses",
+  "habit": "you play on a laptop at weekends"
+ },
+ {
+  "id": "P011",
+  "name": "Ethan",
+  "age": 29,
+  "segment": "Student or early-career player in a chess group chat (India, SE Asia, LatAm)",
+  "income": 5000,
+  "behaviour": "Already pays for Chess.com",
+  "behaviour_how": "Has a Chess.com Gold or Diamond membership; uses Game Review and the bots there.",
+  "objection": "Chessiverse already builds a bot of me for free, and a Lichess bot plays anyone's style by username",
+  "habit": "you lost 40 rating points this month and are frustrated"
+ },
+ {
+  "id": "P012",
+  "name": "Emma",
+  "age": 30,
+  "segment": "Working adult who plays daily online (US, UK, EU)",
+  "income": 81000,
+  "behaviour": "Already pays for Chess.com",
+  "behaviour_how": "Has a Chess.com Gold or Diamond membership; uses Game Review and the bots there.",
+  "objection": "I only play on my phone and the Twin has to be built on a computer",
+  "habit": "you play 10-minute games on your phone during your commute"
+ },
+ {
+  "id": "P013",
+  "name": "Esme",
+  "age": 33,
+  "segment": "Student or early-career player in a chess group chat (India, SE Asia, LatAm)",
+  "income": 1000,
+  "behaviour": "Free-only Lichess loyalist",
+  "behaviour_how": "Refuses to pay for chess software; uses Lichess profiles, explorer and analysis.",
+  "objection": "Chessiverse already builds a bot of me for free, and a Lichess bot plays anyone's style by username",
+  "habit": "you watch chess YouTube most evenings"
+ },
+ {
+  "id": "P014",
+  "name": "Kira",
+  "age": 20,
+  "segment": "Club or school-team player with a local circle",
+  "income": 35000,
+  "behaviour": "Tries every new chess app",
+  "behaviour_how": "Installs new chess tools from Reddit or YouTube and drops most within a week.",
+  "objection": "Another thing to pay for, no thanks",
+  "habit": "you lost 40 rating points this month and are frustrated"
+ },
+ {
+  "id": "P015",
+  "name": "Rhys",
+  "age": 38,
+  "segment": "Student or early-career player in a chess group chat (India, SE Asia, LatAm)",
+  "income": 5000,
+  "behaviour": "Tries every new chess app",
+  "behaviour_how": "Installs new chess tools from Reddit or YouTube and drops most within a week.",
+  "objection": "A profile with no followers or feed is a page I would look at once",
+  "habit": "you play 10-minute games on your phone during your commute"
+ },
+ {
+  "id": "P016",
+  "name": "Hana",
+  "age": 35,
+  "segment": "Working adult who plays daily online (US, UK, EU)",
+  "income": 42000,
+  "behaviour": "Coach or club organiser",
+  "behaviour_how": "Runs a small club, class or Discord and looks for things to give members.",
+  "objection": "I only play on my phone and the Twin has to be built on a computer",
+  "habit": "you play 10-minute games on your phone during your commute"
+ },
+ {
+  "id": "P017",
+  "name": "Owen",
+  "age": 20,
+  "segment": "Working adult who plays daily online (US, UK, EU)",
+  "income": 82000,
+  "behaviour": "Data nerd about own play",
+  "behaviour_how": "Exports PGNs, checks the Lichess opening explorer on their own name, likes numbers about themselves.",
+  "objection": "Is it really me, or just a generic bot at my rating with my openings?",
+  "habit": "you play on a laptop at weekends"
+ },
+ {
+  "id": "P018",
+  "name": "Victor",
+  "age": 45,
+  "segment": "Club or school-team player with a local circle",
+  "income": 35000,
+  "behaviour": "Private person",
+  "behaviour_how": "Keeps a plain profile, rarely posts, does not like strangers seeing their games.",
+  "objection": "Chessiverse already builds a bot of me for free, and a Lichess bot plays anyone's style by username",
+  "habit": "you watch chess YouTube most evenings"
+ },
+ {
+  "id": "P019",
+  "name": "Elle",
+  "age": 27,
+  "segment": "Hobby chess content maker with a small following (under 1,000)",
+  "income": 46000,
+  "behaviour": "Already pays for Chess.com",
+  "behaviour_how": "Has a Chess.com Gold or Diamond membership; uses Game Review and the bots there.",
+  "objection": "Chessiverse already builds a bot of me for free, and a Lichess bot plays anyone's style by username",
+  "habit": "you watch chess YouTube most evenings"
+ },
+ {
+  "id": "P020",
+  "name": "Ruby",
+  "age": 29,
+  "segment": "Hobby chess content maker with a small following (under 1,000)",
+  "income": 41000,
+  "behaviour": "Free-only Lichess loyalist",
+  "behaviour_how": "Refuses to pay for chess software; uses Lichess profiles, explorer and analysis.",
+  "objection": "Nobody is going to want to play a bot of me; I am not famous",
+  "habit": "you are in a chess Discord or WhatsApp group with friends from school or work"
+ }
+]

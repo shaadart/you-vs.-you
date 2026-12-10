@@ -1,0 +1,13 @@
+{
+  "id": "P012",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "convenience",
+  "reason": "I play on my phone on my commute and this builds the Twin on a computer, so it doesn't fit how I play. I already pay for Chess.com Gold and use Game Review, so I don't need a second tool.",
+  "objection": "I only play on my phone and the Twin has to be built on a computer. An hour of processing and a desktop setup for a $3 drill pass is more effort than I'll bother with. Chess.com already gives me game review.",
+  "would_change_my_mind": "Build the Twin from my phone, or inside the Chess.com app, with no computer step.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 5,
+  "price_too_expensive": 9
+}

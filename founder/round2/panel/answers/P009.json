@@ -1,0 +1,13 @@
+{
+  "id": "P009",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I'd probably make the free Twin just to see my own numbers, I like that stuff. But I already get openings and ratings from Lichess and my own PGN exports, and I don't have a pile of mistakes I can't find myself.",
+  "objection": "Lichess already shows me my openings and where I blunder. I don't believe five drills a week from last week's games will tell me something I don't already know, and I'm not paying to find out.",
+  "would_change_my_mind": "A free sample week of drills built from my own games that shows one repeated mistake I really hadn't noticed.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 4,
+  "price_too_expensive": 8
+}

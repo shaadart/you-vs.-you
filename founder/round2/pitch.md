@@ -1,0 +1,6 @@
+You vs. You: a chess profile that plays like you.
+Type your Lichess or Chess.com username. Your computer studies your past games (about an hour for 2,000 games) and builds your Twin: it plays the moves you would play, your habits and usual mistakes included. Your games stay on your computer.
+Your profile shows who you are as a player: your usual first moves as White and Black, your rating at each speed, your games, a position from your own games, and how often your Twin played your real move on recent games it never saw, next to a generic opponent of your rating. You choose whether to publish it. If you do, anyone with the link can play you on their Android phone, even offline, and you see how many games people played against you and how they went.
+Famous players get bots because they are famous. This is one for you.
+Free, for good: your Twin, your profile and link, the bots of Morphy, Capablanca and Tal, and a daily "what would you play here?" from your own games.
+The 30-day pass, ₹149 in India or US$2.99 elsewhere, paid once, no auto-renewal: every week, five positions from your own last week's games where you went wrong, replayed against your Twin, your Twin rebuilt from your newest games, and this month compared with last month. If in 30 days the drills have not shown you one decision you keep repeating, ask and get your money back.

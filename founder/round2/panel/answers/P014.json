@@ -1,0 +1,13 @@
+{
+  "id": "P014",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'd probably install the free Twin just to see it, since I try everything, but I'd drop it in a week like the rest. I just lost 40 points, and paying for drills from my own games feels like another thing to pay for.",
+  "objection": "I don't believe five drills a week will fix my rating. I'd pay once, use it twice, then forget it. A free Lichess analysis already shows my mistakes.",
+  "would_change_my_mind": "A free first week of the drills, or proof that they fixed a real player's repeated mistake.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

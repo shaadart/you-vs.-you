@@ -1,0 +1,13 @@
+{
+  "id": "P019",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already pay for Chess.com and use Game Review and the bots there. Chessiverse already builds a bot of me for free, and a Lichess bot plays anyone's style by username, so I would use the free Twin and profile and skip the pass.",
+  "objection": "The free Twin does the fun part. The pass is a weekly drill on my own mistakes, and Game Review already shows my mistakes and I never do drills anyway. I am not paying $2.99 to get told what I already half know.",
+  "would_change_my_mind": "Seeing the drills find a real repeating mistake in my own games, free, before I pay. A sample of five positions from my last week would do it.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 4,
+  "price_too_expensive": 7
+}

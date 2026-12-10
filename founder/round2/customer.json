@@ -1,0 +1,39 @@
+{
+  "business": "You vs. You: a chess app that builds your Twin (a reconstruction of how you play, from your own Lichess or Chess.com games) and lets you publish a profile page with a 'Play me' link, so friends can play you",
+  "target": "Ordinary online chess players rated roughly 800-2000, with a few hundred or more games on Lichess or Chess.com, who will never be famous but like the idea of their chess style existing somewhere and being played by people they know",
+  "where": "online, worldwide (English-speaking; India, US, UK, Europe)",
+  "age": [16, 55],
+  "segments": [
+    {"name": "Student or early-career player in a chess group chat (India, SE Asia, LatAm)", "share": 0.30, "income": [0, 12000]},
+    {"name": "Working adult who plays daily online (US, UK, EU)", "share": 0.35, "income": [40000, 120000]},
+    {"name": "Club or school-team player with a local circle", "share": 0.20, "income": [15000, 90000]},
+    {"name": "Hobby chess content maker with a small following (under 1,000)", "share": 0.15, "income": [10000, 80000]}
+  ],
+  "behaviours": [
+    {"name": "Shares games with friends", "share": 0.20, "how": "Posts games and screenshots in a Discord or WhatsApp chess group and challenges friends."},
+    {"name": "Already pays for Chess.com", "share": 0.18, "how": "Has a Chess.com Gold or Diamond membership; uses Game Review and the bots there."},
+    {"name": "Free-only Lichess loyalist", "share": 0.18, "how": "Refuses to pay for chess software; uses Lichess profiles, explorer and analysis."},
+    {"name": "Tries every new chess app", "share": 0.12, "how": "Installs new chess tools from Reddit or YouTube and drops most within a week."},
+    {"name": "Data nerd about own play", "share": 0.12, "how": "Exports PGNs, checks the Lichess opening explorer on their own name, likes numbers about themselves."},
+    {"name": "Private person", "share": 0.10, "how": "Keeps a plain profile, rarely posts, does not like strangers seeing their games."},
+    {"name": "Coach or club organiser", "share": 0.10, "how": "Runs a small club, class or Discord and looks for things to give members."}
+  ],
+  "objections": [
+    "Lichess and Chess.com already have my profile, ratings and openings",
+    "Nobody is going to want to play a bot of me; I am not famous",
+    "Chessiverse already builds a bot of me for free, and a Lichess bot plays anyone's style by username",
+    "Publishing a page about my chess feels like exposing my games and my weaknesses",
+    "I only play on my phone and the Twin has to be built on a computer",
+    "Is it really me, or just a generic bot at my rating with my openings?",
+    "A profile with no followers or feed is a page I would look at once",
+    "Another thing to pay for, no thanks"
+  ],
+  "habits": [
+    "you play 10-minute games on your phone during your commute",
+    "you are in a chess Discord or WhatsApp group with friends from school or work",
+    "you watch chess YouTube most evenings",
+    "you lost 40 rating points this month and are frustrated",
+    "you post your games on r/chess for advice now and then",
+    "you play on a laptop at weekends"
+  ]
+}

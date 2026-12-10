@@ -1,0 +1,13 @@
+{
+  "id": "P011",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already pay for Chess.com Gold and use Game Review and the bots there. Chessiverse and Lichess bots already do the 'plays like me' thing for free, so I would try the free Twin and stop there.",
+  "objection": "I can't tell what the pass gives me that Chess.com's Game Review doesn't. An hour of my laptop to build a Twin, then $2.99 for five drills a week, when I'm already paying for Chess.com. My money is tight.",
+  "would_change_my_mind": "A free week where the drills find one mistake I keep repeating, and Chess.com's review hasn't already flagged it. I'd pay if it showed me that before I paid.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

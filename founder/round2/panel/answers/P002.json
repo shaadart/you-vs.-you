@@ -1,0 +1,13 @@
+{
+  "id": "P002",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already pay for Chess.com Gold and use Game Review and the bots there. Another thing to pay for, and I'd have to run something on my computer for an hour just to find out if it works.",
+  "objection": "Chess.com already shows me my mistakes. I don't see why a Twin of me would teach me more than Game Review does, and I lost 40 points this month, so I don't trust a tool that copies my own bad habits.",
+  "would_change_my_mind": "Seeing the free drills from my own games catch a repeated mistake that Chess.com Game Review missed, and my club friends putting their own Twins up to play.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 4,
+  "price_too_expensive": 8
+}

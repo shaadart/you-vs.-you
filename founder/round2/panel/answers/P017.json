@@ -1,0 +1,13 @@
+{
+  "id": "P017",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "need",
+  "reason": "I like numbers about my own play, and the hit-rate against a generic bot of my rating is exactly the proof I want. $2.99 once with no auto-renewal and a refund promise is cheap enough to try for the weekly mistake positions.",
+  "objection": "Is it really me, or just a generic bot at my rating with my openings? Only the hit-rate on unseen games tells me, and one hour of local compute may not capture my blunder patterns. I'd also hate to see five drills a week that just repeat things I already know.",
+  "would_change_my_mind": "Seeing the Twin-vs-generic match-rate on my own games before paying, with the method explained, and a PGN or CSV export of the weekly mistake data.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 2.0,
+  "price_expensive": 5,
+  "price_too_expensive": 10
+}

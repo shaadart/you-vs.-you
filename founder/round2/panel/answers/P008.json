@@ -1,0 +1,13 @@
+{
+  "id": "P008",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "values",
+  "reason": "I only use free Lichess tools and I don't pay for chess software, full stop. The free Twin and profile are tempting to try once, but a profile nobody follows is a page I'd look at once.",
+  "objection": "A profile with no followers or feed is a page I would look at once, and Lichess already gives me my games, explorer and analysis for free. Why pay for drills when I can find my own mistakes there?",
+  "would_change_my_mind": "",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 2,
+  "price_too_expensive": 3
+}
