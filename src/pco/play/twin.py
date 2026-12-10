@@ -26,6 +26,7 @@ from typing import Any
 import chess
 import numpy as np
 
+from pco.analysis.stockfish import EngineError, UnsupportedPosition
 from pco.decisions.analysis import cached_search
 from pco.decisions.features import clip_cp, phase
 from pco.evaluation.predictors import position_key
@@ -467,23 +468,28 @@ class TwinService:
                     self._memo[key] = value
             return value
 
+    def _snapshot(self) -> tuple[str | None, PersonalProfile | None, Callable[[], list[GameRow]]]:
+        with self._lock:
+            return self.player, self.profile, self._load_games
+
     def games(self) -> list[GameRow]:
-        return self._get("games", self._load_games)
+        _, _, loader = self._snapshot()
+        return self._get("games", loader)
 
     def current_ratings(self) -> dict[str, int]:
         return self._get("current_ratings", lambda: latest_format_ratings(self.games()))
 
     @property
     def has_twin(self) -> bool:
-        return self.profile is not None
+        return self._snapshot()[1] is not None
 
     def summary(self) -> dict[str, Any]:
+        player, p, _ = self._snapshot()
         games = self.games()
-        p = self.profile
         last_built = (p.data.get("last_game") or "") if p else ""
         return {
-            "player": self.player,
-            "has_twin": self.has_twin,
+            "player": player,
+            "has_twin": p is not None,
             "games": len(games),
             "decisions": sum(g.own_moves() for g in games),
             "years": sorted({g.year for g in games if g.year}),
@@ -494,27 +500,33 @@ class TwinService:
             "rating": self.rating_for("current") if p else None,
             "versions": len(self.versions()),
             "signature": self._signature(p.book.get(position_key(chess.Board()))) if p else None,
-            "style": self.style() if p else None,
+            "style": self.style(p) if p else None,
             "traits": traits(p, games, self.current_ratings()) if p else [],
         }
 
     def phone_file(self) -> dict[str, Any]:
         """Your Twin for the phone, with what was measured about you (traits) for your page."""
+        _, p, _ = self._snapshot()
+        if p is None:
+            raise ValueError("there is no Twin yet")
         ratings = self.current_ratings()
         return {
-            **self.profile.phone_twin(ratings),
-            "traits": traits(self.profile, self.games(), ratings),
+            **p.phone_twin(ratings),
+            "traits": traits(p, self.games(), ratings),
         }
 
-    def style(self) -> dict[str, Any]:
+    def style(self, profile: PersonalProfile | None = None) -> dict[str, Any]:
         """What makes the profile read as you: your usual answers to 1.e4 and 1.d4 as Black,
         from your own book, and your latest rating at each speed."""
+        p = profile or self._snapshot()[1]
         out: dict[str, Any] = {"replies": [], "speeds": {}}
+        if p is None:
+            return out
         for first in ("e2e4", "d2d4"):
             board = chess.Board()
             opening = board.san(chess.Move.from_uci(first))
             board.push_uci(first)
-            counts = self.profile.book.get(position_key(board))
+            counts = p.book.get(position_key(board))
             if counts:
                 uci, n = max(counts.items(), key=lambda kv: kv[1])
                 reply = board.san(chess.Move.from_uci(uci))
@@ -564,7 +576,10 @@ class TwinService:
         return self._get("versions", self._versions)
 
     def _versions(self) -> list[dict[str, Any]]:
-        p, style = self.profile, self.style_year
+        _, p, _ = self._snapshot()
+        if p is None:
+            return []
+        style = (p.data.get("last_game") or p.created_at)[:4]
         out = [
             {
                 "id": "current",
@@ -708,7 +723,10 @@ class TwinService:
         return self._get("glimpse", self._glimpse_positions)
 
     def _glimpse_positions(self) -> list[tuple[GameRow, int, int]]:
-        book, found = self.profile.book, {}
+        _, p, _ = self._snapshot()
+        if p is None:
+            return []
+        book, found = p.book, {}
         for i, g in enumerate(self.recent_games()):
             if i % 20 == 0:
                 time.sleep(0)
@@ -775,7 +793,7 @@ class TwinService:
         Only weights (or piece contrasts) with |z| >= OBSERVATION_Z under the fitted
         covariance; a profile built before covariances were recorded gives none. Opening
         facts come from your own move counts."""
-        p = self.profile
+        _, p, _ = self._snapshot()
         if p is None:
             return []
         out = []
@@ -799,11 +817,14 @@ class TwinService:
                         "machine": f"{name.upper()} {value:+.2f} · Z {z:.1f}",
                     }
                 )
-        out.extend(self._opening_facts())
+        out.extend(self._opening_facts(p))
         return out
 
-    def _opening_facts(self) -> list[dict[str, Any]]:
-        book, start = self.profile.book, chess.Board()
+    def _opening_facts(self, profile: PersonalProfile | None = None) -> list[dict[str, Any]]:
+        p = profile or self._snapshot()[1]
+        if p is None:
+            return []
+        book, start = p.book, chess.Board()
         facts = []
         counts = book.get(position_key(start))
         first = self._signature(counts)
@@ -838,7 +859,12 @@ class TwinService:
             return None
         ev = engine.evals.get(uci)
         if ev is None:  # outside the live set: scored on its own, as in training
-            ev = cached_search(opp.evaluator, opp.cache, board.fen(), opp.config.nodes, (uci,))[0]
+            try:
+                ev = cached_search(opp.evaluator, opp.cache, board.fen(), opp.config.nodes, (uci,))[
+                    0
+                ]
+            except (UnsupportedPosition, EngineError):
+                return None
         return clip_cp(ev.cp)
 
     def reflection(self, session, analyses: dict[int, tuple]) -> dict[str, Any]:

@@ -158,7 +158,13 @@ class DecisionBuilder:
     ):
         self.prior, self.cache, self.chunk = prior, cache, chunk
         self.config = config or AnalysisConfig()
-        self.evaluators = [make_evaluator() for _ in range(max(1, workers))]
+        self.evaluators: list[Evaluator] = []
+        try:
+            for _ in range(max(1, workers)):
+                self.evaluators.append(make_evaluator())
+        except BaseException:
+            self.close()
+            raise
 
     def close(self) -> None:
         for ev in self.evaluators:

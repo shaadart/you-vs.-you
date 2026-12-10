@@ -100,7 +100,7 @@ async function main() {
   }
   const f = doc.fields || {};
   const name = (f.name && f.name.stringValue) || "Someone";
-  const first = name.split(/\s+/)[0];
+  const first = name.trim().split(/\s+/)[0] || "Someone";
   document.title = `${first}'s bot · You vs. You`;
   document.querySelector('meta[property="og:title"]').content = `${first} sent you a chess bot that plays like them`;
   $("who").textContent = first;
@@ -119,7 +119,11 @@ async function main() {
   $("c-rating").textContent = rating ? String(rating) : "–";
   $("counts").hidden = false;
   fetch(`${DOCS}/counts/${id}`).then(r => (r.ok ? r.json() : null))
-    .then(c => { $("c-played").textContent = c ? Number(c.fields.downloads.integerValue).toLocaleString("en-US") : "0"; })
+    .then(c => {
+      const raw = c && c.fields && c.fields.downloads && (c.fields.downloads.integerValue ?? c.fields.downloads.doubleValue);
+      const count = Number(raw);
+      $("c-played").textContent = Number.isFinite(count) ? Math.floor(count).toLocaleString("en-US") : "0";
+    })
     .catch(() => {});
   $("facts").replaceChildren();
   const sp = (f.speeds && f.speeds.mapValue && f.speeds.mapValue.fields) || {};

@@ -124,16 +124,29 @@ export class UciEngine {
     this.waiters = [];
     this.multipv = 1;
     this.name = "stockfish";
+    this._queue = Promise.resolve();
+  }
+  fail(err) {
+    const e = err instanceof Error ? err : new Error(String(err || "engine failed"));
+    for (const w of [...this.waiters]) w(null, e);
+    this.waiters = [];
   }
   feed(line) {
-    for (const w of [...this.waiters]) w(line);
+    for (const w of [...this.waiters]) w(line, null);
   }
   until(prefix, onLine) {
-    return new Promise((resolve) => {
-      const w = (line) => {
+    return new Promise((resolve, reject) => {
+      const w = (line, err) => {
+        if (err) {
+          const i = this.waiters.indexOf(w);
+          if (i >= 0) this.waiters.splice(i, 1);
+          reject(err);
+          return;
+        }
         if (onLine) onLine(line);
         if (line.startsWith(prefix)) {
-          this.waiters.splice(this.waiters.indexOf(w), 1);
+          const i = this.waiters.indexOf(w);
+          if (i >= 0) this.waiters.splice(i, 1);
           resolve();
         }
       };
@@ -156,23 +169,29 @@ export class UciEngine {
     this.send("isready");
     await done;
   }
-  async search(fen, nodes, moves, multipv) {
-    this.send("ucinewgame");
-    if (multipv !== this.multipv) {
-      this.send(`setoption name MultiPV value ${multipv}`);
-      this.multipv = multipv;
-    }
-    await this.ready();
-    const last = {};
-    const done = this.until("bestmove", (l) => {
-      const p = parseInfo(l);
-      if (p) last[p[0]] = p[1];
-    });
-    this.send(`position fen ${fen}`);
-    this.send(`go nodes ${nodes}${moves.length ? " searchmoves " + moves.join(" ") : ""}`);
-    await done;
-    if (!Object.keys(last).length) throw new Error(`no evaluation returned for ${fen}`);
-    return last;
+  search(fen, nodes, moves, multipv) {
+    // Serialize searches so concurrent calls never interleave UCI commands on one worker.
+    const run = async () => {
+      this.send("ucinewgame");
+      if (multipv !== this.multipv) {
+        this.send(`setoption name MultiPV value ${multipv}`);
+        this.multipv = multipv;
+      }
+      await this.ready();
+      const last = {};
+      const done = this.until("bestmove", (l) => {
+        const p = parseInfo(l);
+        if (p) last[p[0]] = p[1];
+      });
+      this.send(`position fen ${fen}`);
+      this.send(`go nodes ${nodes}${moves.length ? " searchmoves " + moves.join(" ") : ""}`);
+      await done;
+      if (!Object.keys(last).length) throw new Error(`no evaluation returned for ${fen}`);
+      return last;
+    };
+    const next = this._queue.then(run, run);
+    this._queue = next.catch(() => {});
+    return next;
   }
   async best(fen, nodes) {
     return (await this.search(fen, nodes, [], 1))[1];

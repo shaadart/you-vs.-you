@@ -22,6 +22,7 @@ import secrets
 import statistics
 import threading
 import time
+import urllib.error
 import urllib.request
 from base64 import b64encode
 from collections import Counter
@@ -38,6 +39,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import chess
 
+from pco.analysis.stockfish import EngineError
+from pco.assets import AssetError
 from pco.evaluation.predictors import position_key
 from pco.personal.opponent import PersonalOpponent
 from pco.play import legends
@@ -49,7 +52,7 @@ from pco.play.practice import Practice
 from pco.play.session import GameSession, SessionError
 from pco.play.twin import TwinService, numbered, position_id
 from pco.presets import PRESETS
-from pco.priors.base import PriorRequest
+from pco.priors.base import PriorError, PriorRequest
 
 log = logging.getLogger("pco")
 SESSION_COOKIE = "pco_session"
@@ -64,8 +67,31 @@ def preset_name(config: dict[str, Any]) -> str | None:
 
 
 AVATAR_HOSTS = ("images.chesscom.com",)  # where Chess.com keeps profile pictures
+AVATAR_API_HOSTS = ("api.chess.com",)
 AVATAR_TYPES = ("image/jpeg", "image/png", "image/gif", "image/webp")
 AVATAR_BYTES = 2 * 1024 * 1024
+
+
+def _safe_avatar_opener(req: urllib.request.Request, *, timeout: float):
+    """HTTPS-only opener that enforces Chess.com's host allowlist on every redirect hop."""
+    allowed = AVATAR_HOSTS + AVATAR_API_HOSTS
+
+    class _AllowlistRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            parts = urlsplit(newurl)
+            if parts.scheme != "https" or parts.hostname not in allowed or parts.port is not None:
+                raise urllib.error.URLError("refused redirect outside Chess.com")
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+    opener = urllib.request.OpenerDirector()
+    for h in (
+        urllib.request.HTTPSHandler(),
+        _AllowlistRedirect(),
+        urllib.request.HTTPErrorProcessor(),
+        urllib.request.HTTPDefaultErrorHandler(),
+    ):
+        opener.add_handler(h)
+    return opener.open(req, timeout=timeout)
 
 
 def fetch_avatar(username: str, opener) -> str:
@@ -73,10 +99,13 @@ def fetch_avatar(username: str, opener) -> str:
     from pco.importers.http import USER_AGENT
     from pco.importers.sources import CHESSCOM_API
 
-    def get(url: str, limit: int):
+    def get(url: str, limit: int, hosts: tuple[str, ...]):
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
             with opener(req, timeout=20) as resp:
+                final = urlsplit(resp.geturl()) if hasattr(resp, "geturl") else urlsplit(url)
+                if final.scheme != "https" or final.hostname not in hosts or final.port is not None:
+                    raise SessionError("Chess.com returned an unexpected picture host")
                 ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
                 data = resp.read(limit + 1)
         except OSError as exc:
@@ -86,15 +115,22 @@ def fetch_avatar(username: str, opener) -> str:
         return ctype, data
 
     name = re.sub(r"[^A-Za-z0-9_-]", "", username).lower()
-    _, body = get(f"{CHESSCOM_API}/player/{name}", 256 * 1024)
+    if not name:
+        raise SessionError("there is no picture on that Chess.com account")
+    _, body = get(f"{CHESSCOM_API}/player/{name}", 256 * 1024, AVATAR_API_HOSTS)
     try:
         url = json.loads(body.decode("utf-8")).get("avatar")
     except (ValueError, AttributeError):
         url = None
     parts = urlsplit(url) if isinstance(url, str) else None
-    if not parts or parts.scheme != "https" or parts.hostname not in AVATAR_HOSTS:
+    if (
+        not parts
+        or parts.scheme != "https"
+        or parts.hostname not in AVATAR_HOSTS
+        or parts.port is not None
+    ):
         raise SessionError("there is no picture on that Chess.com account")
-    ctype, data = get(url, AVATAR_BYTES)
+    ctype, data = get(url, AVATAR_BYTES, AVATAR_HOSTS)
     if ctype not in AVATAR_TYPES:
         raise SessionError("that picture is not an image this app can read")
     return f"data:{ctype};base64,{b64encode(data).decode('ascii')}"
@@ -128,7 +164,7 @@ class PlayApp:
         self.twin = TwinService(None, None, list, prior, evaluator, cache)
         self.pairing = Pairing(self)  # off until you start it
         self.session: GameSession | None = None
-        self.avatar_opener = urllib.request.urlopen  # tests replace it; nothing else goes out
+        self.avatar_opener = _safe_avatar_opener  # tests replace it; nothing else goes out
         self.api_calls = 0  # page requests that carried the session (the window test reads it)
         self._glimpses: dict[int, chess.Board] = {}
         self._glimpse_id = 0
@@ -297,8 +333,17 @@ class PlayApp:
         if s.over is None:
             raise SessionError("the game is not over")
         if self._reflection is None:
-            future = self.inference.submit(self.twin.reflection, s, self.analyses)
-            self._reflection = {**future.result(), "version": self.version, "san": s.san_moves()}
+            try:
+                future = self.inference.submit(self.twin.reflection, s, self.analyses)
+                self._reflection = {
+                    **future.result(),
+                    "version": self.version,
+                    "san": s.san_moves(),
+                }
+            except (OpponentError, EngineError, PriorError, AssetError) as exc:
+                raise SessionError(str(exc)) from exc
+            finally:
+                self.cache.commit()
         return self._reflection
 
     def state(self) -> dict[str, Any]:
@@ -549,8 +594,11 @@ class PlayApp:
 
     def _build(self, job, say, player: str):
         plan = self.library.build_plan(player, self.library.load_games(player))
-        job.plan = plan["stages"]
-        job.meta.update({k: plan[k] for k in ("first", "rereads", "depth", "basis", "decisions")})
+        self.jobs.update(
+            job,
+            plan=plan["stages"],
+            meta={k: plan[k] for k in ("first", "rereads", "depth", "basis", "decisions")},
+        )
         return self.library.build(say, player, self.cache, speed=plan["depth"])
 
     def open_update(self) -> dict[str, Any]:
@@ -605,6 +653,8 @@ class PlayApp:
             self._need_assets()
         player = self.twin.player
         if as_player is not None:
+            if not isinstance(as_player, str):
+                raise SessionError("that is not a Lichess username")
             as_player = as_player.strip()
             if not re.fullmatch(r"[A-Za-z0-9_-]{2,30}", as_player):
                 raise SessionError("that is not a Lichess username")
@@ -614,7 +664,7 @@ class PlayApp:
 
         def work(job, say):
             result = self.library.import_games(say, player, source, username, pgn)
-            job.result.update(result)  # "4,862 games found." while the build runs
+            self.jobs.update(job, result=result)  # "4,862 games found." while the build runs
             if as_player is not None:  # their bot is built; you stay you
                 result["someone"] = as_player
                 if build and (result["new"] > 0 or self.library.latest_profile(as_player) is None):
@@ -671,6 +721,7 @@ class PlayApp:
         }
 
     def glimpse_answer(self, gid: int, uci: str) -> dict[str, Any]:
+        self._need_assets()
         with self.lock:
             board = self._glimpses.get(gid)
         if board is None:
@@ -691,10 +742,13 @@ class PlayApp:
 
         you = {"uci": uci, "san": board.san(move)}
         if self.twin.has_twin and board.move_stack:
-            opp = self.twin.opponent("current", None, self.rng)
-            logprobs, _ = self.inference.submit(opp.analyze, board.copy()).result()
-            self.cache.commit()
-            here = self.twin.profile.book.get(position_key(board), {})
+            try:
+                opp = self.twin.opponent("current", None, self.rng)
+                logprobs, _ = self.inference.submit(opp.analyze, board.copy()).result()
+                self.cache.commit()
+            except (OpponentError, EngineError, PriorError, AssetError) as exc:
+                raise SessionError(str(exc)) from exc
+            here = opp.profile.book.get(position_key(board), {})
             usual = max(here, key=here.__getitem__) if here else None
             return {
                 "mode": "yours",
@@ -710,7 +764,10 @@ class PlayApp:
                 "twin": top(logprobs),
             }
         request = PriorRequest(board.copy(), GLIMPSE_RATING, GLIMPSE_RATING)
-        dist = self.inference.submit(lambda: self.twin.prior.predict([request])[0]).result()
+        try:
+            dist = self.inference.submit(lambda: self.twin.prior.predict([request])[0]).result()
+        except (OpponentError, PriorError, AssetError) as exc:
+            raise SessionError(str(exc)) from exc
         return {
             "mode": "people",
             "you": {**you, "p": math.exp(dist.logprobs[uci])},
@@ -721,22 +778,25 @@ class PlayApp:
     def forget(self, what: str, confirm: str) -> None:
         if confirm != FORGET_WORD:
             raise SessionError(f"type {FORGET_WORD} to confirm")
-        if self.jobs.busy:
-            raise SessionError("wait for the current work to finish")
-        with self.lock:
-            self.session = None
-            self._reset_game()
-        player = self.twin.player
-        self.library.forget(what, player, self.cache)
-        self.select(player if what == "twin" else None)
+
+        def _do():
+            with self.lock:
+                self.session = None
+                self._reset_game()
+            player = self.twin.player
+            self.library.forget(what, player, self.cache)
+            self.select(player if what == "twin" else None)
+
+        self.jobs.exclusive(_do)
 
     def switch_player(self, name: str) -> None:
-        if self.jobs.busy:
-            raise SessionError("wait for the current work to finish")
-        with self.lock:
-            self.session = None
-            self._reset_game()
-        self.select(self.library.pick_player(name))
+        def _do():
+            with self.lock:
+                self.session = None
+                self._reset_game()
+            self.select(self.library.pick_player(name))
+
+        self.jobs.exclusive(_do)
 
     def close(self) -> None:
         self.pairing.stop()
@@ -837,6 +897,7 @@ def make_handler(
     self_origins = {f"http://{host}" for host in allowed_hosts}
     session = secrets.token_urlsafe(32) if launch_token else None
     launch = {"token": launch_token, "open": launch_token is not None}  # a link works once
+    launch_lock = threading.Lock()
     csp = content_security_policy(_page())
 
     class Handler(BaseHTTPRequestHandler):
@@ -883,11 +944,14 @@ def make_handler(
         def _redeem(self, query: str) -> bool:
             """`/?t=<launch token>` once: set the session cookie and go to `/`."""
             given = (parse_qs(query).get("t") or [""])[0]
-            if not (launch["open"] and hmac.compare_digest(given, launch["token"])):
+            with launch_lock:
+                ok = launch["open"] and hmac.compare_digest(given, launch["token"] or "")
+                if ok:
+                    launch["open"] = False
+            if not ok:
                 log.info("refused a launch link that was already used or wrong")
                 self._json(HTTPStatus.FORBIDDEN, {"error": "this link was already used"})
                 return True
-            launch["open"] = False
             self.send_response(HTTPStatus.FOUND)
             self.send_header("Location", "/")
             self.send_header(
@@ -1007,12 +1071,12 @@ def make_handler(
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if length > MAX_BODY:
-                    raise ValueError("body too large")
+                if not 0 <= length <= MAX_BODY:
+                    raise ValueError("invalid Content-Length")
                 body = json.loads(self.rfile.read(length) or b"{}")
                 if not isinstance(body, dict):
                     raise ValueError("body must be a JSON object")
-            except ValueError as exc:
+            except (ValueError, UnicodeDecodeError) as exc:
                 self._json(HTTPStatus.BAD_REQUEST, {"error": f"bad request: {exc}"})
                 return
 
@@ -1022,7 +1086,17 @@ def make_handler(
 
             def temperature():
                 t = body.get("temperature")
-                return None if t is None else float(t)
+                if t is None:
+                    return None
+                if isinstance(t, bool) or not isinstance(t, int | float):
+                    raise ValueError("temperature must be a number")
+                return float(t)
+
+            def glimpse_id():
+                raw = body.get("id", 0)
+                if isinstance(raw, bool) or not isinstance(raw, int):
+                    raise ValueError("id must be an integer")
+                return raw
 
             game_actions = {
                 "/api/new": lambda: app.new_game(
@@ -1055,9 +1129,7 @@ def make_handler(
                 "/api/faces": lambda: {"faces": app.save_faces(body.get("faces"))},
                 "/api/setup": lambda: job_view(app.start_setup()),
                 "/api/open-update": app.open_update,
-                "/api/glimpse": lambda: app.glimpse_answer(
-                    int(body.get("id", 0)), str(body.get("uci", ""))
-                ),
+                "/api/glimpse": lambda: app.glimpse_answer(glimpse_id(), str(body.get("uci", ""))),
                 "/api/forget": lambda: (
                     app.forget(str(body.get("what", "")), str(body.get("confirm", ""))),
                     app.home(),
@@ -1076,8 +1148,9 @@ def make_handler(
 
     def issue_launch() -> str:
         """A fresh single-use link token (e.g. to reopen the page in a browser)."""
-        launch.update(token=secrets.token_urlsafe(24), open=True)
-        return launch["token"]
+        with launch_lock:
+            launch.update(token=secrets.token_urlsafe(24), open=True)
+            return launch["token"]
 
     Handler.issue_launch = staticmethod(issue_launch)
     return Handler

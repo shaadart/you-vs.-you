@@ -61,13 +61,19 @@ def pgn_text_records(text: str) -> Iterator[RawRecord]:
             yield RawRecord("pgn", chunk)
 
 
+def _safe_username(username: str) -> str:
+    if not isinstance(username, str) or not re.fullmatch(r"[A-Za-z0-9_-]{2,30}", username):
+        raise SourceError(f"invalid username {username!r}")
+    return urllib.parse.quote(username, safe="")
+
+
 def lichess_game_count(http: Http, username: str) -> int | None:
     """The account's total number of games (all variants), or None when unavailable.
     Only used to tell how far along an import is."""
     try:
-        data = http.get_json(f"{LICHESS_API}/api/user/{urllib.parse.quote(username)}")
+        data = http.get_json(f"{LICHESS_API}/api/user/{_safe_username(username)}")
         return int(data["count"]["all"])
-    except (HttpError, KeyError, TypeError, ValueError):
+    except (SourceError, HttpError, KeyError, TypeError, ValueError):
         return None
 
 
@@ -90,7 +96,7 @@ def lichess_records(
         params["since"] = str(since_ms)
     if max_games is not None:
         params["max"] = str(max_games)
-    url = f"{LICHESS_API}/api/games/user/{urllib.parse.quote(username)}?" + urllib.parse.urlencode(
+    url = f"{LICHESS_API}/api/games/user/{_safe_username(username)}?" + urllib.parse.urlencode(
         params
     )
     headers = {"Accept": "application/x-ndjson"}
@@ -111,7 +117,17 @@ def lichess_records(
         raise SourceError(str(exc)) from exc
 
 
-_ARCHIVE_MONTH = re.compile(r"/games/(\d{4})/(\d{2})$")
+_ARCHIVE_PATH = re.compile(r"^/pub/player/[A-Za-z0-9_-]+/games/(\d{4})/(\d{2})$")
+
+
+def _valid_archive_month(url: str) -> str | None:
+    if not isinstance(url, str):
+        return None
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or parts.hostname != "api.chess.com" or parts.port is not None:
+        return None
+    m = _ARCHIVE_PATH.fullmatch(parts.path)
+    return f"{m.group(1)}-{m.group(2)}" if m else None
 
 
 def chesscom_records(
@@ -123,19 +139,24 @@ def chesscom_records(
 ) -> Iterator[RawRecord]:
     """Walk monthly archives oldest first; skip months before `since_month` ('YYYY-MM').
     `on_month(done, total)` is called as each month to read is started."""
-    user = urllib.parse.quote(username.lower())
+    user = _safe_username(username.lower())
     try:
         archives = http.get_json(f"{CHESSCOM_API}/player/{user}/games/archives")["archives"]
     except HttpError as exc:
         if exc.status == 404:
             raise SourceError(f"chess.com user {username!r} not found") from exc
         raise SourceError(str(exc)) from exc
+    except (KeyError, TypeError) as exc:
+        raise SourceError("unexpected chess.com archives response") from exc
 
-    def wanted(url: str) -> bool:
-        m = _ARCHIVE_MONTH.search(url)
-        return not (m and since_month and f"{m.group(1)}-{m.group(2)}" < since_month)
-
-    months = [url for url in archives if wanted(url)]
+    months = []
+    for url in archives if isinstance(archives, list) else []:
+        ym = _valid_archive_month(url)
+        if ym is None:
+            continue
+        if since_month and ym < since_month:
+            continue
+        months.append(url)
     for done, url in enumerate(months):
         if on_month:
             on_month(done, len(months))

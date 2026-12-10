@@ -10,7 +10,7 @@ from itertools import zip_longest
 
 import chess
 
-from pco.analysis.stockfish import UnsupportedPosition
+from pco.analysis.stockfish import EngineError, UnsupportedPosition
 from pco.decisions.analysis import cached_search
 from pco.evaluation.predictors import position_key
 from pco.play.opponent import PriorOpponent
@@ -48,7 +48,15 @@ def recent_positions(twin) -> list[Position]:
     games = twin.recent_games()
     if not games:
         return []
-    cutoff = (date.fromisoformat(games[-1].played_at[:10]) - timedelta(days=6)).isoformat()
+    cutoff = None
+    for game in reversed(games):
+        try:
+            cutoff = (date.fromisoformat(game.played_at[:10]) - timedelta(days=6)).isoformat()
+            break
+        except (TypeError, ValueError, OverflowError):
+            continue
+    if cutoff is None:
+        return []
     by_game = []
     for game in reversed(games[-12:]):
         if game.played_at < cutoff:
@@ -87,7 +95,7 @@ def score_drill(twin, positions: list[Position]) -> dict[str, int]:
             scored = cached_search(
                 twin.evaluator, twin.cache, fen, SEARCH_NODES, (played, best.uci)
             )
-        except UnsupportedPosition:
+        except (UnsupportedPosition, EngineError):
             continue
         scores = {m.uci: m.cp for m in scored}
         if best.uci not in scores or played not in scores:

@@ -7,42 +7,54 @@ service cloud.firestore {
 
     // Who you are. Only you read or write it; nobody lists users.
     match /users/{uid} {
-      allow get, create, update, delete: if signedIn() && request.auth.uid == uid
-        && (request.method == 'delete' || request.method == 'get'
-            || request.resource.data.keys().hasOnly(['name', 'created', 'updated'])
-               && request.resource.data.name is string && request.resource.data.name.size() <= 100);
+      allow get, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'created', 'updated'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.created is timestamp
+        && request.resource.data.updated is timestamp;
       allow list: if false;
     }
 
     // How many phones downloaded a bot ("played by" on its profile). Anyone may add exactly
-    // one at a time; nobody sets it, lowers it or deletes it.
+    // one integer at a time for an existing bot; nobody sets it, lowers it, poisons it with a
+    // float, or deletes it.
     match /counts/{id} {
       allow get: if true;
       allow list: if false;
-      allow create: if request.resource.data.keys().hasOnly(['downloads']) && request.resource.data.downloads == 1;
+      allow create: if request.resource.data.keys().hasOnly(['downloads'])
+        && request.resource.data.downloads is int && request.resource.data.downloads == 1
+        && exists(/databases/$(database)/documents/bots/$(id));
       allow update: if request.resource.data.keys().hasOnly(['downloads'])
+        && request.resource.data.downloads is int
         && request.resource.data.downloads == resource.data.downloads + 1;
     }
 
     // A bot: anyone with its id may open it (unlisted bots travel by link), but nobody can
-    // enumerate unlisted bots. Only its owner writes it, and the owner never changes.
-    // Listing publicly is for the verified player only (iteration 4), so `listed` stays false.
+    // enumerate unlisted bots. Each user may only own bots/twin-{uid}, preventing squatting or
+    // hijacking another player's link.
     match /bots/{id} {
       function validBot() {
         let d = request.resource.data;
         return d.keys().hasOnly(['owner', 'name', 'source', 'listed', 'version', 'updated', 'games', 'rating', 'parts', 'opens', 'opens_share', 'bio', 'speeds', 'face', 'styles'])
           && d.owner == request.auth.uid && d.listed == false
           && d.name is string && d.name.size() <= 100 && d.source is string && d.source.size() <= 100
-          && d.version is int && d.games is int && d.rating is int && d.updated is timestamp
+          && d.version is int && d.version >= 1
+          && d.games is int && d.games >= 0 && d.games <= 10000000
+          && d.rating is int && d.rating >= 0 && d.rating <= 4000
+          && d.updated is timestamp
           && d.parts is int && d.parts >= 1 && d.parts <= 8
           // its taste, shown on a link before anyone downloads it: "1.e4", 62 (percent)
           && (!('opens' in d) || d.opens is string && d.opens.size() <= 12)
           && (!('opens_share' in d) || d.opens_share is int && d.opens_share >= 0 && d.opens_share <= 100)
-          // the profile: a line the owner wrote, and a rating per speed
+          // the profile: a line the owner wrote, and a bounded integer rating per speed
           && (!('bio' in d) || d.bio is string && d.bio.size() <= 160)
           && (!('speeds' in d) || d.speeds is map
               && d.speeds.keys().hasOnly(['bullet', 'blitz', 'rapid', 'classical'])
-              && d.speeds.values().size() <= 4)
+              && (!('bullet' in d.speeds) || d.speeds.bullet is int && d.speeds.bullet >= 0 && d.speeds.bullet <= 4000)
+              && (!('blitz' in d.speeds) || d.speeds.blitz is int && d.speeds.blitz >= 0 && d.speeds.blitz <= 4000)
+              && (!('rapid' in d.speeds) || d.speeds.rapid is int && d.speeds.rapid >= 0 && d.speeds.rapid <= 4000)
+              && (!('classical' in d.speeds) || d.speeds.classical is int && d.speeds.classical >= 0 && d.speeds.classical <= 4000))
           // the three or four styles you pinned from your measured traits
           && (!('styles' in d) || d.styles is list && d.styles.size() <= 4
               && (d.styles.size() < 1 || d.styles[0] is string && d.styles[0].size() <= 40)
@@ -56,21 +68,23 @@ service cloud.firestore {
       }
       allow get: if true;
       allow list: if resource.data.listed == true;
-      allow create: if signedIn() && validBot();
-      allow update: if signedIn() && resource.data.owner == request.auth.uid && validBot();
+      allow create: if signedIn() && id == 'twin-' + request.auth.uid && validBot();
+      allow update: if signedIn() && id == 'twin-' + request.auth.uid && resource.data.owner == request.auth.uid && validBot();
       allow delete: if signedIn() && resource.data.owner == request.auth.uid;
 
-      // Its gzip parts, read by index (the bot says how many). Written in the same commit as
-      // the bot, so ownership is checked on the bot as it is after (or, deleting, before) it.
+      // Its gzip parts, indexed 0..(parts-1) up to 8 parts. Written in the same commit as the bot.
       match /parts/{n} {
         allow get: if true;
         allow list: if false;
-        allow write: if signedIn()
-          && (getAfter(/databases/$(database)/documents/bots/$(id)).data.owner == request.auth.uid
-              || get(/databases/$(database)/documents/bots/$(id)).data.owner == request.auth.uid)
-          && (request.method == 'delete'
-              || request.resource.data.keys().hasOnly(['data']) && request.resource.data.data is bytes
-                 && request.resource.data.data.size() <= 950000);
+        allow create, update: if signedIn()
+          && n.matches('[0-7]')
+          && getAfter(/databases/$(database)/documents/bots/$(id)).data.owner == request.auth.uid
+          && int(n) < getAfter(/databases/$(database)/documents/bots/$(id)).data.parts
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 950000;
+        allow delete: if signedIn()
+          && get(/databases/$(database)/documents/bots/$(id)).data.owner == request.auth.uid;
       }
     }
   }

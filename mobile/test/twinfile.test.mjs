@@ -40,6 +40,11 @@ test("everything the Twin reads is checked", () => {
     (t) => (t.book = []),
     (t) => (t.book["x"] = { e2e4: -1 }),
     (t) => (t.book["x"] = null),
+    (t) => (t.book["x"] = [1]),
+    (t) => (t.book["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -"] = { xxxx: 1 }),
+    (t) => (t.book["constructor"] = { e2e4: 1 }),
+    (t) => (t.last_game = 2026),
+    (t) => (t.games = { chesscom: "10" }),
   ];
   for (const breakIt of broken) {
     const t = good();

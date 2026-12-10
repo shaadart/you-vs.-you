@@ -58,8 +58,10 @@ await C.countDownload("twin-alice");
 await C.countDownload("twin-alice");
 assert.equal(await C.downloads("twin-alice"), 2);
 await refuses(req("PATCH", "/counts/twin-alice", undefined, { fields: { downloads: { integerValue: "999" } } }));
+await refuses(req("PATCH", "/counts/twin-alice", undefined, { fields: { downloads: { doubleValue: 3.0 } } }));  // float poisoning
 await refuses(req("PATCH", "/counts/twin-alice", "bob", { fields: { downloads: { integerValue: "1" } } }));
 await refuses(req("PATCH", "/counts/twin-new", undefined, { fields: { downloads: { integerValue: "50" } } }));
+await refuses(req("PATCH", "/counts/twin-nonexistent", undefined, { fields: { downloads: { integerValue: "1" } } }));  // orphan count spam
 await refuses(req("DELETE", "/counts/twin-alice", "alice"));
 await refuses(req("GET", "/counts"));
 const vs = await C.versions(["twin-alice", "twin-nobody"]);
@@ -69,7 +71,13 @@ await assert.rejects(C.botInfo("twin-nobody"), /isn't shared/);
 assert.equal(C.botIdOf("https://x.web.app/b/twin-alice"), "twin-alice");
 assert.equal(C.botIdOf(" twin-alice "), "twin-alice");
 assert.equal(C.botIdOf("https://x.web.app/b/twin-alice?ref=1"), "twin-alice");
+assert.equal(C.botIdOf("https://x.web.app/b/constructor"), null);
 assert.equal(C.botIdOf("hello world"), null);
+assert.deepEqual(C.parseAppLink(`https://${PROJECT}.web.app/pair#a=192.168.1.5&c=ABCDEF`), { kind: "pair", address: "192.168.1.5", code: "ABCDEF" });
+assert.equal(C.parseAppLink("https://evil.example/pair#a=1.2.3.4&c=ABCDEF"), null);
+assert.equal(C.parseAppLink(`http://${PROJECT}.web.app/pair#a=192.168.1.5&c=ABCDEF`), null);
+assert.deepEqual(C.parseAppLink(`https://${PROJECT}.web.app/b/twin-alice`), { kind: "bot", id: "twin-alice" });
+assert.equal(C.parseAppLink(`https://${PROJECT}.web.app/b/constructor`), null);
 await refuses(req("GET", "/bots"));
 await refuses(req("GET", "/bots", "alice"));
 await refuses(req("GET", "/bots/twin-alice/parts", "alice"));
@@ -92,8 +100,15 @@ await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, styles
 const badFace = { ink: { stringValue: "red;}" }, ground: { stringValue: "#eeddcc" }, accent: { stringValue: "#cc3344" }, px: { stringValue: "A".repeat(344) } };
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, face: { mapValue: { fields: badFace } } } }));
 await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, speeds: { mapValue: { fields: { daily: { integerValue: "1" } } } } } }));
+await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, speeds: { mapValue: { fields: { blitz: { stringValue: "x".repeat(500) } } } } } }));
+await refuses(req("PATCH", "/bots/twin-alice", "alice", { fields: { ...f, rating: { integerValue: "-10" } } }));
+await refuses(req("PATCH", "/bots/twin-alice/parts/1", "alice", { fields: { data: { bytesValue: "AA==" } } }));  // index >= parts
+await refuses(req("PATCH", "/bots/twin-alice/parts/99", "alice", { fields: { data: { bytesValue: "AA==" } } }));  // unconstrained part id
+await refuses(req("PATCH", "/bots/twin-bob", "alice", { fields: f }));  // squatting another user's twin-{uid}
+await refuses(req("PATCH", "/bots/constructor", "alice", { fields: f }));  // arbitrary bot id
 await refuses(req("PATCH", "/bots/stolen", "bob", { fields: f }));  // a bot claiming someone else
 await refuses(req("PATCH", "/bots/twin-x", undefined, { fields: f }));  // signed out
+await refuses(req("PATCH", "/users/alice", "alice", { fields: { name: { stringValue: "A" }, created: { stringValue: "bad" }, updated: { stringValue: "bad" } } }));
 
 // taking it down takes its parts too
 await C.unpublishTwin(A, tok("alice"));

@@ -103,16 +103,20 @@ class StockfishEvaluator:
             )
         except OSError as exc:
             raise EngineError(f"cannot start {binary}: {exc}") from exc
-        self._send("uci")
-        name = "stockfish"
-        for line in self._until("uciok"):
-            if line.startswith("id name "):
-                name = line[len("id name ") :].strip()
-        self._send(f"setoption name Threads value {threads}")
-        self._send(f"setoption name Hash value {hash_mb}")
-        self._ready()
-        self.name = name
-        self._multipv = 1
+        try:
+            self._send("uci")
+            name = "stockfish"
+            for line in self._until("uciok"):
+                if line.startswith("id name "):
+                    name = line[len("id name ") :].strip()
+            self._send(f"setoption name Threads value {threads}")
+            self._send(f"setoption name Hash value {hash_mb}")
+            self._ready()
+            self.name = name
+            self._multipv = 1
+        except BaseException:
+            self.close()
+            raise
 
     def _send(self, command: str) -> None:
         try:
@@ -146,6 +150,7 @@ class StockfishEvaluator:
         try:
             return self._search_once(fen, nodes, moves, multipv)
         except EngineExited as exc:
+            self.close()
             self._start()  # the engine died on this input: restart for the next position
             raise UnsupportedPosition(f"engine exited on {fen}: {exc}") from exc
 
@@ -191,12 +196,24 @@ class StockfishEvaluator:
         return self._search(board.fen(), limit.nodes, (), 1)[1]
 
     def close(self) -> None:
-        if self.proc.poll() is None:
-            try:
-                self._send("quit")
-                self.proc.wait(timeout=5)
-            except (EngineError, subprocess.TimeoutExpired):
-                self.proc.kill()
+        proc = getattr(self, "proc", None)
+        if proc is None:
+            return
+        try:
+            if proc.poll() is None:
+                try:
+                    self._send("quit")
+                    proc.wait(timeout=5)
+                except (EngineError, subprocess.TimeoutExpired):
+                    proc.kill()
+                    proc.wait()
+        finally:
+            for stream in (proc.stdin, proc.stdout):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
 
     def __enter__(self) -> StockfishEvaluator:
         return self

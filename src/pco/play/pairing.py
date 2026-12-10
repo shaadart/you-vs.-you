@@ -26,6 +26,8 @@ from typing import Any
 
 import segno
 
+from pco.play.jobs import JobBusy
+from pco.play.library import LibraryError
 from pco.play.session import SessionError
 
 log = logging.getLogger(__name__)
@@ -70,26 +72,39 @@ class Pairing:
         self.token: str | None = None
         self.attempts = 0
         self.expires = 0.0
+        self._timer: threading.Timer | None = None
         self.lock = threading.Lock()
 
     # ------------------------------------------------------------- the desktop's side
     def view(self) -> dict[str, Any]:
-        live = self.server is not None and time.time() < self.expires
-        if self.server is not None and not live:
-            self.stop()
-        code = self.code if live and self.token is None else None
-        address = f"{lan_address()}:{self.server.server_address[1]}" if live else None
+        expired = False
+        with self.lock:
+            now = time.time()
+            server = self.server
+            live = server is not None and now < self.expires
+            if server is not None and not live:
+                expired = True
+            code = self.code if live and self.token is None else None
+            paired = live and self.token is not None
+            port = server.server_address[1] if live and server is not None else None
+            seconds_left = max(0, int(self.expires - now)) if live else 0
+        if expired:
+            return self.stop()
+        address = f"{lan_address()}:{port}" if port is not None else None
         return {
             "open": live,
             "code": code,
-            "qr": pair_qr(address, code) if code else None,
-            "paired": live and self.token is not None,
+            "qr": pair_qr(address, code) if code and address else None,
+            "paired": paired,
             "address": address,
-            "seconds_left": max(0, int(self.expires - time.time())) if live else 0,
+            "seconds_left": seconds_left,
         }
 
     def start(self, port: int = PORT) -> dict[str, Any]:
         with self.lock:
+            if self._timer is not None:
+                self._timer.cancel()
+                self._timer = None
             if self.server is None:
                 try:
                     self.server = ThreadingHTTPServer(("0.0.0.0", port), _handler(self))
@@ -100,13 +115,22 @@ class Pairing:
             self.token = None
             self.attempts = 0
             self.expires = time.time() + LIFETIME_S
-        log.info("pairing open on port %s", self.server.server_address[1])
+            bound_port = self.server.server_address[1]
+            timer = threading.Timer(LIFETIME_S, self.stop)
+            timer.daemon = True
+            timer.start()
+            self._timer = timer
+        log.info("pairing open on port %s", bound_port)
         return self.view()
 
     def stop(self) -> dict[str, Any]:
         with self.lock:
             server, self.server = self.server, None
+            timer, self._timer = self._timer, None
             self.code = self.token = None
+            self.expires = 0.0
+        if timer is not None:
+            timer.cancel()
         if server is not None:
             threading.Thread(
                 target=lambda: (server.shutdown(), server.server_close()), daemon=True
@@ -160,7 +184,10 @@ class Pairing:
             return app.twin.phone_file()
         if name not in [o["name"] for o in app.others()]:
             raise LookupError("there is no such bot here")
-        return app.library.latest_profile(name).phone_twin()
+        profile = app.library.latest_profile(name)
+        if profile is None:
+            raise LookupError("there is no such bot here")
+        return profile.phone_twin()
 
     def build(self, body: dict[str, Any]) -> dict[str, Any]:
         source, username = body.get("source"), str(body.get("username") or "").strip()
@@ -178,6 +205,7 @@ class Pairing:
 def _handler(pairing: Pairing) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         server_version = "pco-pair"
+        timeout = 10.0
 
         def log_message(self, format: str, *args: Any) -> None:
             pass
@@ -198,6 +226,10 @@ def _handler(pairing: Pairing) -> type[BaseHTTPRequestHandler]:
             return False
 
         def do_GET(self) -> None:
+            if self.headers.get("Origin"):
+                return self._json(
+                    HTTPStatus.FORBIDDEN, {"error": "browser requests are not allowed"}
+                )
             if not self._authorized():
                 return
             try:
@@ -210,17 +242,31 @@ def _handler(pairing: Pairing) -> type[BaseHTTPRequestHandler]:
                     return self._json(HTTPStatus.OK, pairing.bot_file(m.group(1)))
             except LookupError as exc:
                 return self._json(HTTPStatus.NOT_FOUND, {"error": str(exc)})
+            except Exception:
+                log.exception("pairing GET %s failed", self.path)
+                return self._json(
+                    HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "something went wrong"}
+                )
             self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
         def do_POST(self) -> None:
+            if self.headers.get("Origin"):
+                return self._json(
+                    HTTPStatus.FORBIDDEN, {"error": "browser requests are not allowed"}
+                )
+            ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if ctype != "application/json":
+                return self._json(
+                    HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "JSON request required"}
+                )
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if length > MAX_BODY:
-                    raise ValueError("body too large")
+                if not 0 <= length <= MAX_BODY:
+                    raise ValueError("invalid Content-Length")
                 body = json.loads(self.rfile.read(length) or b"{}")
                 if not isinstance(body, dict):
                     raise ValueError("body must be a JSON object")
-            except ValueError as exc:
+            except (ValueError, UnicodeDecodeError) as exc:
                 return self._json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             if self.path == "/pair":
                 try:
@@ -233,14 +279,24 @@ def _handler(pairing: Pairing) -> type[BaseHTTPRequestHandler]:
                 if self._authorized():
                     try:
                         return self._json(HTTPStatus.OK, pairing.app.practice_request(body))
-                    except (ValueError, SessionError) as exc:
+                    except (ValueError, SessionError, LibraryError) as exc:
                         return self._json(HTTPStatus.CONFLICT, {"error": str(exc)})
+                    except Exception:
+                        log.exception("pairing POST /pair/practice failed")
+                        return self._json(
+                            HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "something went wrong"}
+                        )
                 return
             if self.path == "/pair/build" and self._authorized():
                 try:
                     return self._json(HTTPStatus.OK, pairing.build(body))
-                except Exception as exc:  # the app's own refusals (busy, bad name) become a message
+                except (ValueError, SessionError, LibraryError, JobBusy) as exc:
                     return self._json(HTTPStatus.CONFLICT, {"error": str(exc)})
+                except Exception:
+                    log.exception("pairing POST /pair/build failed")
+                    return self._json(
+                        HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "something went wrong"}
+                    )
             if self.path != "/pair/build":
                 self._json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 

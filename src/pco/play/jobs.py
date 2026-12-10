@@ -110,21 +110,52 @@ class JobRunner:
         self._lock = threading.Lock()
         self._ids = itertools.count(1)
         self.current: Job | None = None
+        self._exclusive = False
 
     @property
     def busy(self) -> bool:
         with self._lock:
-            return self.current is not None and self.current.status == "running"
+            return self._exclusive or (
+                self.current is not None and self.current.status == "running"
+            )
 
     def running(self) -> Job | None:
         with self._lock:
             job = self.current
             return job if job is not None and job.status == "running" else None
 
+    def update(
+        self,
+        job: Job,
+        *,
+        plan: dict[str, float] | None = None,
+        meta: dict[str, Any] | None = None,
+        result: dict[str, Any] | None = None,
+    ) -> None:
+        with self._lock:
+            if plan is not None:
+                job.plan = dict(plan)
+            if meta is not None:
+                job.meta.update(meta)
+            if result is not None:
+                job.result.update(result)
+
+    def exclusive(self, fn: Callable[[], Any]) -> Any:
+        """Run `fn` only while no background job is running, blocking new starts until done."""
+        with self._lock:
+            if self._exclusive or (self.current is not None and self.current.status == "running"):
+                raise JobBusy("wait for the current work to finish")
+            self._exclusive = True
+        try:
+            return fn()
+        finally:
+            with self._lock:
+                self._exclusive = False
+
     def start(self, kind: str, work: Callable[[Job, Report], dict[str, Any] | None]) -> Job:
         """Run `work(job, report)` in the background; its return value becomes the result."""
         with self._lock:
-            if self.current is not None and self.current.status == "running":
+            if self._exclusive or (self.current is not None and self.current.status == "running"):
                 raise JobBusy("already working on something; wait for it to finish")
             job = self.current = Job(next(self._ids), kind)
 

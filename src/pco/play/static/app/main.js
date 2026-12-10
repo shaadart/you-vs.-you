@@ -95,7 +95,9 @@ function parseRoute() {
   const h = (window.location && window.location.hash) || "";
   const [raw, param] = h.replace(/^#\/?/, "").split("/");
   const name = raw in ALIASES ? ALIASES[raw] : raw;
-  return { name: SCREENS.includes(name) ? name : "today", param: param ? decodeURIComponent(param) : null };
+  let decoded = null;
+  if (param) { try { decoded = decodeURIComponent(param); } catch { decoded = null; } }
+  return { name: SCREENS.includes(name) ? name : "today", param: decoded };
 }
 function go(name, param) {
   const hash = "#/" + (name || "") + (param ? "/" + encodeURIComponent(param) : "");
@@ -194,9 +196,12 @@ async function yourPositions(k = L.LESSON_SIZE) {
   }
   return out;
 }
+let lessonReq = 0;
 async function startLesson(slug) {
+  const req = ++lessonReq;
   if (slug === "you") {
     const items = canGuessYourself() ? await yourPositions() : [];
+    if (req !== lessonReq) return;
     if (!items.length) {  // no position of yours seen often enough yet: back to a legend
       ui.youOk = false; ui.lessonSlug = null;
       return startLesson(L.legendOfDay(LEGENDS.map(l => l.slug)));
@@ -204,6 +209,7 @@ async function startLesson(slug) {
     lesson = { slug, bank: items, items, i: 0, answers: [], selected: null, done: false, seeing: null };
   } else {
     const b = await bank(slug).catch(() => []);
+    if (req !== lessonReq) return;
     lesson = { slug, bank: b, items: L.nextLesson(b, progress, slug), i: 0, answers: [], selected: null, done: false, seeing: null };
   }
   renderLesson();
@@ -372,6 +378,7 @@ $("lesson-cmd").addEventListener("keydown", async e => {
   }
 });
 $("lesson-next").addEventListener("click", async () => {
+  if (!lesson || lesson.done) return;
   lesson.seeing = null;
   if (lesson.i < lesson.items.length - 1) { lesson.i += 1; renderLesson(); return; }
   lesson.done = true;
@@ -616,8 +623,9 @@ $("bots-open").addEventListener("change", async e => {
 // "9 DEC 2026": a date no reader can turn around (09.12 reads two ways)
 const dayMonth = iso => { const d = new Date(iso); return isNaN(d) ? "" : `${d.getDate()} ${MONTH[d.getMonth()]} ${d.getFullYear()}`; };
 // Arrives by an app link (PROJECT.web.app/b/ID, see hosting/), or pasted on Bots.
-let linked = null;
+let linked = null, linkReq = 0;
 async function renderLink(id) {
+  const req = ++linkReq;
   linked = null;
   $("link-notice").hidden = true;
   $("link-follow").hidden = true;
@@ -629,6 +637,7 @@ async function renderLink(id) {
   $("link-face").hidden = true;
   $("s-link").setAttribute("aria-busy", "true");
   const r = await request("/api/shared/peek", { link: id });
+  if (req !== linkReq || ui.route !== "link") return;
   $("s-link").setAttribute("aria-busy", "false");
   if (!r.ok) {
     $("link-bio").textContent = r.data.error;
@@ -723,23 +732,22 @@ $("find").addEventListener("keydown", e => {
   const first = $("find-actions").querySelector("button") || document.querySelector("#s-bots .bot-list li:not([hidden]) .bot");
   if (first) { e.preventDefault(); first.click(); }
 });
-// App links: the system hands the app a tapped link to PROJECT.web.app/b/ID.
-// A cold start delivers the same link twice (launch URL and appUrlOpen); a pairing code works once.
+// App links: the system hands the app a tapped link to the hosting origin (/b/ID or /pair#...).
+// A cold start delivers the same link twice (launch URL and appUrlOpen); a pairing link always
+// asks for a tap to confirm before pairing or replacing an existing computer.
 let opened = { url: "", at: 0 };
 const openLink = url => {
-  if (url === opened.url && Date.now() - opened.at < 5000) return;
+  if (!url || (url === opened.url && Date.now() - opened.at < 5000)) return;
   opened = { url, at: Date.now() };
-  const pairing = /\/pair#/.test(url) && new URLSearchParams(url.split("#")[1]);
-  if (pairing) return pairFrom(pairing.get("a"), pairing.get("c"));
-  const id = Cloud.botIdOf(url);
-  if (id && /\/b\//.test(url)) go("link", id);
+  const parsed = Cloud.parseAppLink(url);
+  if (!parsed) return;
+  if (parsed.kind === "pair") return pairFrom(parsed.address, parsed.code);
+  if (parsed.kind === "bot") go("link", parsed.id);
 };
-// A scanned pairing code: pair at once, then show what the computer has.
-async function pairFrom(address, code) {
+// A scanned pairing code: prefill the form and ask for confirmation instead of auto-pairing.
+function pairFrom(address, code) {
+  ui.pendingPair = { address: (address || "").trim(), code: (code || "").trim() };
   go("new");
-  const r = await request("/api/pair", { address: address || "", code: code || "" });
-  pairNotice(r.ok ? null : r.data.error);
-  renderPairing();
 }
 const AppLinks = globalThis.Capacitor?.Plugins?.App;
 if (AppLinks) AppLinks.addListener("appUrlOpen", e => openLink(e.url));
@@ -994,7 +1002,8 @@ function renderPromo() {
 }
 
 async function playMove(uci) {
-  if (!state || !state.human_to_move || ui.busy) return;
+  if (!state || !state.human_to_move || ui.busy || ui.pending) return;
+  const gen = ui.gameGen || 0;
   const capture = !!parseBoard(state.fen)[uci.slice(2, 4)];
   ui.selected = null; ui.promo = null;
   if (!ui.dropped) ui.anim = uci;
@@ -1004,12 +1013,14 @@ async function playMove(uci) {
   renderBoard(); renderPromo();
   tick(capture);
   if (await api("/api/move", { uci })) {
+    if ((ui.gameGen || 0) !== gen) return;
     if (state.whisper && state.whisper.ply !== ui.whisperPly) { ui.whisperPly = state.whisper.ply; showWhisper(state.whisper); }
     await opponentTurn();
   }
 }
 async function opponentTurn() {
   if (!state || !state.opponent_to_move || ui.busy) return;
+  const gen = ui.gameGen || 0;
   ui.busy = true; ui.notice = null; renderAside();
   const before = state.fen, t0 = performance.now();
   const r = await request("/api/opponent", {});
@@ -1019,6 +1030,7 @@ async function opponentTurn() {
     if (wait > 0) await sleep(wait);
   }
   ui.busy = false;
+  if ((ui.gameGen || 0) !== gen) return;
   if (c) ui.anim = c.uci;
   applyGame(r);
   if (c) tick(!!parseBoard(before)[c.uci.slice(2, 4)]);
@@ -1094,7 +1106,7 @@ $("cmd").addEventListener("input", () => {
 $("cmd").addEventListener("keydown", e => {
   if (e.key === "Enter") {
     const { match } = resolveTyped($("cmd").value);
-    if (match && state.human_to_move && ui.viewPly === null) { $("cmd").value = ""; $("cmd-hint").textContent = ""; playMove(match.uci); }
+    if (match && state.human_to_move && !ui.busy && !ui.pending && ui.viewPly === null) { $("cmd").value = ""; $("cmd-hint").textContent = ""; playMove(match.uci); }
   } else if (e.key === "Escape") { $("cmd").value = ""; $("cmd-hint").textContent = ""; $("cmd").blur(); }
 });
 $("retry").addEventListener("click", opponentTurn);
@@ -1104,6 +1116,7 @@ $("resign").addEventListener("click", async () => {
     renderAside(); return;
   }
   clearTimeout(ui.resignArmed); ui.resignArmed = null;
+  ui.gameGen = (ui.gameGen || 0) + 1; ui.busy = false;
   await api("/api/resign", {});
 });
 $("toggle-moves").addEventListener("click", () => {
@@ -1351,6 +1364,7 @@ const ENTER = {
       return;
     }
     const r = await request("/api/versions");
+    if (ui.route !== "meet") return;
     versions = r.ok ? r.data.versions : [];
     if (!versions.length) { go("new"); return; }
     const years = versions.filter(v => v.kind === "year");
@@ -1359,7 +1373,7 @@ const ENTER = {
     renderVersions();
   },
   game() {
-    if (!state || !state.game) { request("/api/state").then(r => { applyGame(r); if (!state || !state.game) go(""); }); return; }
+    if (!state || !state.game) { request("/api/state").then(r => { if (ui.route !== "game") return; applyGame(r); if (!state || !state.game) go(""); }); return; }
     renderGame();
   },
   async reflection() {
@@ -1464,19 +1478,26 @@ for (const b of $("sides").children) b.addEventListener("click", () => {
   ui.side = b.dataset.side; store.set("side", ui.side); renderSides();
 });
 async function meet() {
-  const color = ui.side === "either" ? (Math.random() < 0.5 ? "white" : "black") : ui.side;
-  const r = await request("/api/new", ui.bot ? { bot: ui.bot, color } : { version: ui.version, color });
-  if (!r.ok) { $("meet-notice").hidden = false; $("meet-notice").textContent = r.data.error; return false; }
-  const key = !ui.bot ? "you" : /^(player|shared):/.test(ui.bot) ? ui.bot : "bot:" + ui.bot;
-  keep("plays", { ...kept("plays", {}), [key]: (kept("plays", {})[key] || 0) + 1 });
-  ui.overSeen = false; ui.flipped = false; ui.selected = null; ui.promo = null; ui.whisperPly = null; ui.viewPly = null;
-  reflection = null; clearWhisper();
-  applyGame(r);
-  $("ritual").classList.add("converge");
-  await sleep(reducedMotion || ui.noPace ? 0 : 650);
-  go("game");
-  await opponentTurn();
-  return true;
+  if (ui.startingGame) return false;
+  ui.startingGame = true; $("meet-play").disabled = true;
+  try {
+    const color = ui.side === "either" ? (Math.random() < 0.5 ? "white" : "black") : ui.side;
+    const r = await request("/api/new", ui.bot ? { bot: ui.bot, color } : { version: ui.version, color });
+    if (!r.ok) { $("meet-notice").hidden = false; $("meet-notice").textContent = r.data.error; return false; }
+    const key = !ui.bot ? "you" : /^(player|shared):/.test(ui.bot) ? ui.bot : "bot:" + ui.bot;
+    keep("plays", { ...kept("plays", {}), [key]: (kept("plays", {})[key] || 0) + 1 });
+    ui.gameGen = (ui.gameGen || 0) + 1; ui.busy = false; ui.pending = null;
+    ui.overSeen = false; ui.flipped = false; ui.selected = null; ui.promo = null; ui.whisperPly = null; ui.viewPly = null;
+    reflection = null; clearWhisper();
+    applyGame(r);
+    $("ritual").classList.add("converge");
+    await sleep(reducedMotion || ui.noPace ? 0 : 650);
+    go("game");
+    await opponentTurn();
+    return true;
+  } finally {
+    ui.startingGame = false; $("meet-play").disabled = false;
+  }
 }
 $("meet-play").addEventListener("click", meet);
 // Favourites: any bot but your own Twin, kept on this device for your profile.
@@ -1622,7 +1643,12 @@ async function renderReflection(r) {
 }
 $("ref-difference").addEventListener("click", () => go("review", "difference"));
 $("ref-replay").addEventListener("click", () => go("review", "replay"));
-$("ref-another").addEventListener("click", () => go("meet", ui.bot ? "bot:" + ui.bot : undefined));
+$("ref-another").addEventListener("click", () => {
+  const vid = reflection && reflection.version && reflection.version.id;
+  const target = vid && /^(bot|player|shared):/.test(vid) ? vid
+    : ui.bot ? (/^(player|shared):/.test(ui.bot) ? ui.bot : "bot:" + ui.bot) : undefined;
+  go("meet", target);
+});
 $("ref-done").addEventListener("click", () => go(""));
 for (const b of document.querySelectorAll("[data-back]")) b.addEventListener("click", () => go("reflection"));
 for (const b of document.querySelectorAll("[data-go]")) b.addEventListener("click", () => go(b.dataset.go));
@@ -1885,7 +1911,15 @@ async function renderPairing() {
   if (PHONE) {
     const r = await request("/api/pair");
     const paired = r.ok && r.data.paired;
-    $("pair-form").hidden = paired; $("pair-done").hidden = !paired;
+    const pending = ui.pendingPair;
+    $("pair-form").hidden = paired && !pending; $("pair-done").hidden = !paired;
+    if (pending) {
+      $("pair-address").value = pending.address;
+      $("pair-code-in").value = pending.code;
+      pairNotice(paired
+        ? `Already paired with ${r.data.address}. Tap Pair below to switch to ${pending.address || "this computer"}.`
+        : `Ready to pair with ${pending.address || "your computer"}. Tap Pair below to confirm.`, true);
+    }
     if (paired) {
       $("pair-with").textContent = r.data.address;
       const b = await request("/api/pair/bots");
@@ -1898,7 +1932,7 @@ async function renderPairing() {
           pairNotice(t.ok ? `${bot.kind === "you" ? "Your Twin" : bot.name + "'s bot"} is on this phone now.` : t.data.error, t.ok);
         },
       })));
-      if (!b.ok) pairNotice(b.data.error);
+      if (!b.ok && !pending) pairNotice(b.data.error);
     }
     return;
   }
@@ -1920,9 +1954,13 @@ $("pair-start").addEventListener("click", async () => {
   renderPairing();
 });
 $("pair-go").addEventListener("click", async () => {
-  const r = await request("/api/pair", { address: $("pair-address").value.trim(), code: $("pair-code-in").value.trim() });
-  pairNotice(r.ok ? null : r.data.error);
-  renderPairing();
+  $("pair-go").disabled = true;
+  try {
+    const r = await request("/api/pair", { address: $("pair-address").value.trim(), code: $("pair-code-in").value.trim() });
+    if (r.ok) ui.pendingPair = null;
+    pairNotice(r.ok ? null : r.data.error);
+    renderPairing();
+  } finally { $("pair-go").disabled = false; }
 });
 $("pair-forget").addEventListener("click", async () => { await request("/api/unpair", {}); pairNotice(null); renderPairing(); });
 $("build-meet").addEventListener("click", () => {

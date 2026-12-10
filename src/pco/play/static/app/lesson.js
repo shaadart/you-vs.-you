@@ -21,7 +21,7 @@ export function normalize(p) {
   if (!p || typeof p !== "object") return out;
   if (Array.isArray(p.days)) out.days = p.days.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).slice(-400);
   for (const [slug, l] of Object.entries(p.legends || {})) {
-    if (!/^[a-z0-9_-]{1,40}$/.test(slug) || !l) continue;
+    if (!/^[a-z0-9_-]{1,40}$/.test(slug) || slug === "__proto__" || slug === "constructor" || slug === "prototype" || !l) continue;
     out.legends[slug] = {
       answers: (Array.isArray(l.answers) ? l.answers : []).map(Number).filter(x => x === 0 || x === 0.5 || x === 1).slice(-MATCH_WINDOW),
       next: Number.isInteger(l.next) && l.next >= 0 ? l.next : 0,

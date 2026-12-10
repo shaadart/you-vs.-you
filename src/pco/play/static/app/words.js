@@ -103,7 +103,8 @@ export function glimpseCopy(g, a) {
     };
   }
   const usual = a.usual, mine = a.you;
-  const you = usual && mine.uci === usual.uci ? `That's your move here: ${n(mine.count)} of ${n(a.seen)} times.`
+  const you = !usual ? `You played ${mine.san} here.`
+    : mine.uci === usual.uci ? `That's your move here: ${n(mine.count)} of ${n(a.seen)} times.`
     : mine.count > 0 ? `You've played ${mine.san} here ${times(mine.count)}. Usually ${usual.san}: ${n(usual.count)} of ${n(a.seen)}.`
     : `You've never played ${mine.san} here. Usually ${usual.san}: ${n(usual.count)} of ${n(a.seen)} times.`;
   const top = a.twin[0];

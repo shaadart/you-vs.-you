@@ -13,6 +13,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 from collections import Counter
 from collections.abc import Callable
@@ -291,10 +292,18 @@ class Library:
             ):
                 raise LibraryError(f"unknown analysis depth {value!r}")
             if key == "workers" and value is not None:
-                if not isinstance(value, int) or not 1 <= value <= (os.cpu_count() or 1):
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, int)
+                    or not 1 <= value <= (os.cpu_count() or 1)
+                ):
                     raise LibraryError("workers must be between 1 and the number of cores")
             if key == "temperature" and value is not None:
-                if not isinstance(value, int | float) or not 0.1 <= value <= 1.5:
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, int | float)
+                    or not 0.1 <= value <= 1.5
+                ):
                     raise LibraryError("temperature must be between 0.1 and 1.5")
             if key not in DEFAULT_PREFS:
                 raise LibraryError(f"unknown preference {key!r}")
@@ -338,9 +347,11 @@ class Library:
                         self._import_account(conn, say, a["platform"], a["username"], player, part)
                     )
             elif source in ("chesscom", "lichess"):
-                if not username or not username.strip():
+                if not isinstance(username, str) or not username.strip():
                     raise LibraryError("which username?")
                 username = username.strip()
+                if not re.fullmatch(r"[A-Za-z0-9_-]{2,30}", username):
+                    raise LibraryError(f"invalid username {username!r}")
                 report = self._import_account(conn, say, source, username, player, (0, 1))
                 reports.append(report)
                 if (
@@ -369,7 +380,7 @@ class Library:
                 reports.append(report)
                 if report.involving_player == 0:
                     raise LibraryError(f"{username!r} does not play in these games")
-                player = player or username
+                player = player or report.player or username
             else:
                 raise LibraryError(f"unknown source {source!r}")
         except (SourceError, repo.AccountConflict) as exc:

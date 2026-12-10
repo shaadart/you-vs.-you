@@ -13,17 +13,30 @@ import * as Cloud from "./cloud.js";
 const MAX_TWIN_BYTES = 64 * 1024 * 1024;
 
 /* ------------------------------------------------------------------ storage */
-function idb(mode, fn) {
-  return new Promise((resolve, reject) => {
+let dbPromise = null;
+function openDb() {
+  return (dbPromise ||= new Promise((resolve, reject) => {
     const open = indexedDB.open("you-vs-you", 1);
-    open.onupgradeneeded = () => open.result.createObjectStore("kv");
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const tx = open.result.transaction("kv", mode);
-      const req = fn(tx.objectStore("kv"));
-      tx.oncomplete = () => resolve(req.result);
-      tx.onerror = () => reject(tx.error);
+    open.onupgradeneeded = () => {
+      if (!open.result.objectStoreNames.contains("kv")) open.result.createObjectStore("kv");
     };
+    open.onerror = () => { dbPromise = null; reject(open.error); };
+    open.onsuccess = () => {
+      const db = open.result;
+      db.onversionchange = () => { db.close(); dbPromise = null; };
+      db.onclose = () => { dbPromise = null; };
+      resolve(db);
+    };
+  }));
+}
+async function idb(mode, fn) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("kv", mode);
+    const req = fn(tx.objectStore("kv"));
+    tx.oncomplete = () => resolve(req.result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("storage transaction aborted"));
   });
 }
 const kv = {
@@ -31,6 +44,7 @@ const kv = {
   put: (k, v) => idb("readwrite", (s) => s.put(v, k)),
   del: (k) => idb("readwrite", (s) => s.delete(k)),
 };
+const own = (obj, k) => (obj && Object.hasOwn(obj, k) ? obj[k] : undefined);
 
 /* ------------------------------------------------------------------ model and engine, on first use */
 let readyPromise = null;
@@ -43,8 +57,12 @@ function ready() {
     const worker = new Worker("vendor/stockfish-19-single.js");
     const engine = new UciEngine((cmd) => worker.postMessage(cmd));
     worker.onmessage = (e) => engine.feed(String(e.data));
+    worker.onerror = (e) => engine.fail(new Error(e.message || "chess engine worker failed"));
     const [session] = await Promise.all([
-      fetch("maia3-5m.onnx").then((r) => r.arrayBuffer()).then((b) => ort.InferenceSession.create(b)),
+      fetch("maia3-5m.onnx").then((r) => {
+        if (!r.ok) throw new Error(`model load failed (${r.status})`);
+        return r.arrayBuffer();
+      }).then((b) => ort.InferenceSession.create(b)),
       engine.start(),
     ]);
     const runPrior = async (tokens, selfElo, oppoElo) => {
@@ -57,17 +75,30 @@ function ready() {
     };
     console.log(`pco-ready ${((performance.now() - started) / 1000).toFixed(1)}s`);  // CI waits for this line (.github/workflows/mobile.yml)
     return { engine, runPrior };
-  })());
+  })().catch((e) => { readyPromise = null; throw e; }));
 }
 
 /* ------------------------------------------------------------------ the paired computer */
-// Plain HTTP on the LAN, through the native HTTP layer (a WebView fetch from the app's
-// https origin to http://192.168… is blocked as mixed content).
-async function remote(method, path, body) {
-  const pair = await kv.get("pair");
-  if (!pair) throw new Error("pair with your computer first");
-  const url = `http://${pair.address}${path}`;
-  const headers = { "Content-Type": "application/json", ...(pair.token ? { Authorization: `Bearer ${pair.token}` } : {}) };
+// Plain HTTP on the LAN only (RFC1918 private IPv4), through the native HTTP layer (a WebView
+// fetch from the app's https origin to http://192.168… is blocked as mixed content).
+function parseLanAddress(raw) {
+  const cleaned = String(raw || "").trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
+  const m = cleaned.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::(\d{1,5}))?$/);
+  if (!m) throw new Error("Type the local Wi-Fi IP address shown on the computer (e.g. 192.168.1.5:8766).");
+  const octets = m.slice(1, 5).map(Number);
+  if (octets.some((o) => o < 0 || o > 255)) throw new Error("That is not a valid local network address.");
+  const [a, b] = octets;
+  const isPrivate = a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+  if (!isPrivate) throw new Error("Pairing only connects to a computer on your local Wi-Fi network.");
+  const port = m[5] ? Number(m[5]) : 8766;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("That port number is not valid.");
+  return `${octets.join(".")}:${port}`;
+}
+async function remote(method, path, body, pairOverride = null) {
+  const pairInfo = pairOverride || (await kv.get("pair"));
+  if (!pairInfo || !pairInfo.address) throw new Error("pair with your computer first");
+  const url = `http://${pairInfo.address}${path}`;
+  const headers = { "Content-Type": "application/json", ...(pairInfo.token ? { Authorization: `Bearer ${pairInfo.token}` } : {}) };
   let status, data;
   try {
     const native = globalThis.Capacitor && globalThis.Capacitor.Plugins && globalThis.Capacitor.Plugins.CapacitorHttp;
@@ -86,15 +117,12 @@ async function remote(method, path, body) {
   return data;
 }
 async function pair(b) {
-  const address = String(b.address || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  if (!/^[0-9a-zA-Z.-]+(:\d{1,5})?$/.test(address)) throw new Error("Type the address shown on the computer.");
-  const withPort = /:\d+$/.test(address) ? address : `${address}:8766`;
-  const old = await kv.get("pair");  // a failed try must not forget the computer you already had
-  await kv.put("pair", { address: withPort, token: null });
-  try {
-    const r = await remote("POST", "/pair", { code: String(b.code || "") });
-    await kv.put("pair", { address: withPort, token: r.token });
-  } catch (e) { await (old ? kv.put("pair", old) : kv.del("pair")); throw e; }
+  const withPort = parseLanAddress(b.address);
+  const r = await remote("POST", "/pair", { code: String(b.code || "") }, { address: withPort, token: null });
+  if (!r || typeof r.token !== "string" || !r.token) {
+    throw new Error("The computer did not return a valid pairing token.");
+  }
+  await kv.put("pair", { address: withPort, token: r.token });
   return { paired: true, address: withPort };
 }
 async function take(name, kind) {
@@ -118,13 +146,13 @@ async function botProfile(id) {
     }));
   }
   if (id.startsWith("shared:")) {
-    const s = ((await kv.get("shared")) || {})[id.slice(7)];
+    const s = own(await kv.get("shared"), id.slice(7));
     if (!s) throw new Error("you no longer follow that bot");
     sharedNames[id] = s.name;
     return s.twin;
   }
   if (id.startsWith("player:")) {
-    const t = ((await kv.get("others")) || {})[id.slice(7)];
+    const t = own(await kv.get("others"), id.slice(7));
     if (!t) throw new Error("that bot is not on this phone");
     return t;
   }
@@ -143,7 +171,7 @@ function viewOf(id, t) {
   if (id.startsWith("player:")) return { id, kind: "player", label: id.slice(7), rating: t.elo, games: gamesOf(t), basis: `${id.slice(7).toUpperCase()}'S BOT`, signature: null };
   return l
     ? { id, kind: "legend", label: l.short, rating: t.elo, games: gamesOf(t), basis: `${l.short.toUpperCase()}'S BOT`, signature: null }
-    : { id: "current", kind: "current", label: "Current You", rating: t.elo, games: gamesOf(t), basis: "YOUR GAMES UP TO " + (t.last_game || "").slice(0, 10), signature: null };
+    : { id: "current", kind: "current", label: "Current You", rating: t.elo, games: gamesOf(t), basis: "YOUR GAMES UP TO " + String(t.last_game || "").slice(0, 10), signature: null };
 }
 function versionsOf(t) {
   return [
@@ -183,8 +211,10 @@ async function loadGame() {
   const saved = await kv.get("game");
   if (!saved) return null;
   if (!saved.view || !["white", "black"].includes(saved.color)) { await kv.del("game"); return null; }  // the old phone page's format
-  // against a shared bot you have since unfollowed: nothing left to play
-  if (saved.id.startsWith("shared:") && !((await kv.get("shared")) || {})[saved.id.slice(7)]) { await kv.del("game"); return null; }
+  // against a bot that is no longer on this phone: nothing left to play
+  if (saved.id.startsWith("shared:") && !own(await kv.get("shared"), saved.id.slice(7))) { await kv.del("game"); return null; }
+  if (saved.id.startsWith("player:") && !own(await kv.get("others"), saved.id.slice(7))) { await kv.del("game"); return null; }
+  if (!/^(bot|player|shared):/.test(saved.id) && !(await kv.get("twin"))) { await kv.del("game"); return null; }
   try { chess = replay(saved.moves); g = saved; } catch { await kv.del("game"); }
   return g;
 }
@@ -234,25 +264,35 @@ async function newGame(body) {
   await save();
   return state();
 }
+function finishGame(over) {
+  if (!g || !over) return;
+  g.elapsed = (g.elapsed || 0) + (Date.now() - (g.resumed || Date.now())) / 1000;
+  g.over = over;
+}
 async function humanMove(uci) {
   if (!g || g.over || chess.turn() !== g.color[0]) throw new Error("it is not your move");
-  const before = new Chess(chess.fen());
-  const san = numbered(before, before.move(toMove(uci)).san);
+  const cur = g, fen = chess.fen();
+  const before = new Chess(fen);
+  const hadChoice = before.moves().length > 1;
+  const san = numbered(before, new Chess(fen).move(toMove(uci)).san);
   // the move itself, at once; the Twin's view of the position you faced is for the reflection
-  const fen = chess.fen();
   chess.move(toMove(uci));
-  g.moves.push(uci);
-  g.over = overOf(chess);
+  cur.moves.push(uci);
+  const plyAfter = cur.moves.length;
+  const over = overOf(chess);
+  if (over) finishGame(over);
   lastChoice = null; error = null;
   await save();
-  if (before.moves().length > 1) {
+  if (hadChoice) {
     try {
       const p = await bind();
-      const pos = new Chess(); for (const u of g.moves.slice(0, -1)) pos.move(toMove(u));
+      if (g !== cur || cur.moves.length !== plyAfter) return state();
+      const pos = new Chess(); for (const u of cur.moves.slice(0, -1)) pos.move(toMove(u));
       const r = await p.analyze(pos);
+      if (g !== cur) return state();
       const top = Object.keys(r.final).reduce((a, b) => (r.final[b] > r.final[a] ? b : a));
       const twinSan = numbered(new Chess(fen), new Chess(fen).move(toMove(top)).san);
-      g.decisions.push({ ply: g.moves.length - 1, fen, human: uci, twin: top, human_san: san, twin_san: twinSan,
+      cur.decisions.push({ ply: plyAfter - 1, fen, human: uci, twin: top, human_san: san, twin_san: twinSan,
         p_human: Math.exp(r.final[uci] ?? -30), p_twin: Math.exp(r.final[top]) });
       await save();
     } catch { /* no reflection for this move; the game goes on */ }
@@ -261,17 +301,22 @@ async function humanMove(uci) {
 }
 async function opponentMove() {
   if (!g || g.over || chess.turn() === g.color[0]) return state();
+  const cur = g, ply = cur.moves.length;
   try {
     const p = await bind();
-    const r = await p.analyze(chess);
+    if (g !== cur || cur.over || cur.moves.length !== ply) return state();
+    const r = await p.analyze(new Chess(chess.fen()));
+    if (g !== cur || cur.over || cur.moves.length !== ply) return state();
     const uci = p.sample(r.final);
     chess.move(toMove(uci));
-    g.moves.push(uci);
-    g.over = overOf(chess);
+    cur.moves.push(uci);
+    const over = overOf(chess);
+    if (over) finishGame(over);
     lastChoice = { uci, probability: Math.exp(r.final[uci]) };
     error = null;
     await save();
   } catch (e) {
+    if (g !== cur || cur.over) return state();
     console.error(e);
     error = "No answer came for this position.";
   }
@@ -308,12 +353,15 @@ const fail = (error) => ({ ok: false, data: { error, state: g ? state() : { game
 // The commonest first move as White in a bot's book, as the desktop's TwinService._signature.
 const START_KEY = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -";
 function signatureOf(t) {
-  const b = t && t.book && t.book[START_KEY];
-  if (!b || !Object.keys(b).length) return null;
+  const b = t && t.book && own(t.book, START_KEY);
+  if (!b || typeof b !== "object" || Array.isArray(b) || !Object.keys(b).length) return null;
   const [uci, c] = Object.entries(b).reduce((a, x) => (x[1] > a[1] ? x : a));
   const total = Object.values(b).reduce((s, x) => s + x, 0);
-  const m = new Chess().move({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
-  return { move: "1." + m.san, uci, share: c / total };
+  if (!total) return null;
+  try {
+    const m = new Chess().move(toMove(uci));
+    return { move: "1." + m.san, uci, share: c / total };
+  } catch { return null; }
 }
 
 // Your answers to 1.e4 and 1.d4 as Black and your rating at each speed (the desktop's
@@ -322,13 +370,16 @@ function styleOf(t) {
   if (!t) return null;
   const replies = [];
   for (const first of ["e2e4", "d2d4"]) {
-    const c = new Chess();
-    const opening = c.move({ from: first.slice(0, 2), to: first.slice(2, 4) }).san;
-    const counts = t.book && t.book[c.fen().split(" ").slice(0, 3).join(" ") + " -"];
-    if (!counts || !Object.keys(counts).length) continue;
-    const [uci, n] = Object.entries(counts).reduce((a, x) => (x[1] > a[1] ? x : a));
-    const total = Object.values(counts).reduce((s, x) => s + x, 0);
-    replies.push({ after: "1." + opening, move: "1..." + c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san, share: n / total });
+    try {
+      const c = new Chess();
+      const opening = c.move(toMove(first)).san;
+      const counts = t.book && own(t.book, c.fen().split(" ").slice(0, 3).join(" ") + " -");
+      if (!counts || typeof counts !== "object" || Array.isArray(counts) || !Object.keys(counts).length) continue;
+      const [uci, n] = Object.entries(counts).reduce((a, x) => (x[1] > a[1] ? x : a));
+      const total = Object.values(counts).reduce((s, x) => s + x, 0);
+      if (!total) continue;
+      replies.push({ after: "1." + opening, move: "1..." + c.move(toMove(uci)).san, share: n / total });
+    } catch { /* skip malformed book entry */ }
   }
   const speeds = {};
   for (const [k, r] of Object.entries(t.tempo_ratings || {})) speeds[k.slice(6)] = r;
@@ -349,22 +400,26 @@ function traitsOf(t) {
   if (!t) return [];
   if (Array.isArray(t.traits) && t.traits.length) return t.traits;
   const out = [];
-  const first = (t.book && t.book[START_KEY]) || {};
+  const first = (t.book && own(t.book, START_KEY)) || {};
   const total = Object.values(first).reduce((s, x) => s + x, 0);
   if (total >= 20) {
-    const [uci, n] = Object.entries(first).reduce((a, x) => (x[1] > a[1] ? x : a));
-    const san = new Chess().move({ from: uci.slice(0, 2), to: uci.slice(2, 4) }).san;
-    if (n / total >= 0.6) out.push({ id: "loyal", title: `1.${san} loyalist`, line: `As White you open ${san}, game after game.`, fact: `${Math.round(n / total * 100)}% OF ${total.toLocaleString("en-US")} GAMES AS WHITE` });
-    else if (n / total < 0.4) out.push({ id: "shapeshifter", title: "Shapeshifter", line: "Nobody can prepare for your first move.", fact: `${Object.keys(first).length} FIRST MOVES · NONE OVER 40%` });
+    try {
+      const [uci, n] = Object.entries(first).reduce((a, x) => (x[1] > a[1] ? x : a));
+      const san = new Chess().move(toMove(uci)).san;
+      if (n / total >= 0.6) out.push({ id: "loyal", title: `1.${san} loyalist`, line: `As White you open ${san}, game after game.`, fact: `${Math.round(n / total * 100)}% OF ${total.toLocaleString("en-US")} GAMES AS WHITE` });
+      else if (n / total < 0.4) out.push({ id: "shapeshifter", title: "Shapeshifter", line: "Nobody can prepare for your first move.", fact: `${Object.keys(first).length} FIRST MOVES · NONE OVER 40%` });
+    } catch { /* ignore invalid move */ }
   }
   const replyOf = (firstUci) => {
-    const c = new Chess(); c.move({ from: firstUci.slice(0, 2), to: firstUci.slice(2, 4) });
-    const counts = t.book && t.book[c.fen().split(" ").slice(0, 3).join(" ") + " -"];
-    if (!counts) return null;
-    const tot = Object.values(counts).reduce((s, x) => s + x, 0);
-    if (tot < 20) return null;
-    const [uci, n] = Object.entries(counts).reduce((a, x) => (x[1] > a[1] ? x : a));
-    return { san: c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san, n, tot };
+    try {
+      const c = new Chess(); c.move(toMove(firstUci));
+      const counts = t.book && own(t.book, c.fen().split(" ").slice(0, 3).join(" ") + " -");
+      if (!counts || typeof counts !== "object" || Array.isArray(counts)) return null;
+      const tot = Object.values(counts).reduce((s, x) => s + x, 0);
+      if (tot < 20) return null;
+      const [uci, n] = Object.entries(counts).reduce((a, x) => (x[1] > a[1] ? x : a));
+      return { san: c.move(toMove(uci)).san, n, tot };
+    } catch { return null; }
   };
   const e4 = replyOf("e2e4"), d4 = replyOf("d2d4");
   if (e4 && DEFENCES_E4[e4.san] && e4.n / e4.tot >= 0.4) {
@@ -406,22 +461,29 @@ function glimpsePositions(t) {
 async function glimpse() {
   const t = await kv.get("twin");
   const all = glimpsePositions(t);
-  if (!all.length) return { mode: "none" };
-  const { fen, seen } = all[Math.floor(Math.random() * all.length)];
-  const c = new Chess(fen), id = ++glimpseId;
-  glimpses[id] = fen;
-  return { id, mode: "yours", fen, orientation: c.turn() === "w" ? "white" : "black", last_move: null, seen,
-    legal: c.moves({ verbose: true }).map((m) => ({ uci: uciOf(m), san: m.san })),
-    position: String(Math.abs([...fen].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7)) % 1e6).padStart(6, "0"),
-    number: "" };
+  while (all.length) {
+    const idx = Math.floor(Math.random() * all.length);
+    const { fen, seen } = all.splice(idx, 1)[0];
+    try {
+      const c = new Chess(fen), id = ++glimpseId;
+      glimpses[id] = fen;
+      return { id, mode: "yours", fen, orientation: c.turn() === "w" ? "white" : "black", last_move: null, seen,
+        legal: c.moves({ verbose: true }).map((m) => ({ uci: uciOf(m), san: m.san })),
+        position: String(Math.abs([...fen].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7)) % 1e6).padStart(6, "0"),
+        number: "" };
+    } catch { /* skip invalid FEN */ }
+  }
+  return { mode: "none" };
 }
 async function glimpseAnswer(b) {
   const fen = glimpses[b.id];
   if (!fen) throw new Error("that position has gone; take another");
-  const t = await kv.get("twin"), c = new Chess(fen);
+  const t = await kv.get("twin");
+  if (!t) throw new Error("there is no Twin on this phone yet");
+  const c = new Chess(fen);
   const m = c.moves({ verbose: true }).find((x) => uciOf(x) === b.uci);
   if (!m) throw new Error(`illegal move ${b.uci}`);
-  const here = t.book[fen.split(" ").slice(0, 4).join(" ")] || {};
+  const here = own(t.book, fen.split(" ").slice(0, 4).join(" ")) || {};
   const seen = Object.values(here).reduce((s, x) => s + x, 0);
   const usual = Object.keys(here).reduce((a, u) => (a === null || here[u] > here[a] ? u : a), null);
   const san = (u) => new Chess(fen).move(toMove(u)).san;
@@ -461,30 +523,39 @@ async function follow(id) {
   const problem = validateTwin(twin);
   if (problem) throw new Error(problem);
   const all = (await kv.get("shared")) || {};
-  const first = !all[id];
-  all[id] = { ...info, twin, followed: (all[id] && all[id].followed) || Date.now(), changed: false, gone: false };
+  const existing = own(all, id);
+  const first = !existing;
+  all[id] = { ...info, twin, followed: (existing && existing.followed) || Date.now(), changed: false, gone: false };
   await kv.put("shared", all);
   if (first) Cloud.countDownload(id).catch(() => {});  // its "played by": once per phone
   return { followed: id, name: info.name };
 }
 async function checkShared(force) {
-  const all = (await kv.get("shared")) || {}, ids = Object.keys(all);
+  const snapshot = (await kv.get("shared")) || {}, ids = Object.keys(snapshot);
   if (!ids.length || !(await Cloud.configured())) return { checked: false, updated: [] };
   if (!force && Date.now() - ((await kv.get("shared-checked")) || 0) < DAY) return { checked: false, updated: [] };
-  const now = await Cloud.versions(ids), updated = [];
+  const now = await Cloud.versions(ids), updated = [], changes = Object.create(null);
   for (const id of ids) {
-    const was = all[id], is = now[id];
-    if (!is) { was.gone = true; continue; }  // taken down: keep playing the copy you have
-    was.gone = false;
-    if (is.version === was.version) continue;
+    const was = own(snapshot, id), is = own(now, id);
+    if (!was) continue;
+    if (!is) { changes[id] = { ...was, gone: true }; continue; }  // taken down: keep playing the copy you have
+    if (is.version === was.version) {
+      if (was.gone) changes[id] = { ...was, gone: false };
+      continue;
+    }
     try {
       const { info, twin } = await Cloud.fetchBot(id);
       if (validateTwin(twin)) continue;
-      all[id] = { ...was, ...info, twin, changed: true };
+      changes[id] = { ...was, ...info, twin, gone: false, changed: true };
       updated.push(id);
     } catch { /* offline or mid-update: try again tomorrow */ }
   }
-  await kv.put("shared", all);
+  // Re-read current map so concurrent follow/unfollow during network fetch is never clobbered.
+  const latest = (await kv.get("shared")) || {};
+  for (const [id, next] of Object.entries(changes)) {
+    if (Object.hasOwn(latest, id)) latest[id] = next;
+  }
+  await kv.put("shared", latest);
   await kv.put("shared-checked", Date.now());
   return { checked: true, updated };
 }
@@ -498,18 +569,18 @@ const routes = {
     if (!id) throw new Error("That isn't a You vs. You link.");
     if (!(await Cloud.configured())) throw new Error("Opening shared bots needs the phone app.");
     const info = await Cloud.botInfo(id);
-    return { ...info, following: !!((await kv.get("shared")) || {})[id] };
+    return { ...info, following: !!own(await kv.get("shared"), id) };
   },
   "POST /api/shared/follow": async (b) => follow(String(b.id || "")),
   "POST /api/shared/unfollow": async (b) => {
     const all = (await kv.get("shared")) || {}, id = String(b.id || "");
-    delete all[id];
+    if (Object.hasOwn(all, id)) delete all[id];
     await kv.put("shared", all);
-    if (g && g.id === "shared:" + id) g = null;  // its game ends with it (loadGame drops the saved copy)
+    if (g && g.id === "shared:" + id) { g = null; await kv.del("game"); }
     return home();
   },
   "POST /api/shared/seen": async (b) => {
-    const all = (await kv.get("shared")) || {}, x = all[String(b.id || "")];
+    const all = (await kv.get("shared")) || {}, x = own(all, String(b.id || ""));
     if (x && x.changed) { x.changed = false; await kv.put("shared", all); }
     return { ok: true };
   },
@@ -571,14 +642,22 @@ const routes = {
   "POST /api/opponent": async () => { await loadGame(); return opponentMove(); },
   "POST /api/resign": async () => {
     await loadGame();
-    if (g && !g.over) { g.over = { result: g.color === "white" ? "0-1" : "1-0", reason: "resignation" }; await save(); }
+    if (g && !g.over) { finishGame({ result: g.color === "white" ? "0-1" : "1-0", reason: "resignation" }); await save(); }
     return state();
   },
   "POST /api/forget": async (b) => {
     if (b.confirm !== "FORGET") throw new Error("type FORGET to confirm");
+    await loadGame();
     await kv.del("twin");
-    if (b.what === "everything") { await kv.del("progress"); await kv.del("faces"); }
-    if (g && g.id === "current") { g = null; await kv.del("game"); }
+    if (b.what === "everything") {
+      for (const k of ["progress", "faces", "others", "shared", "pair", "shared-checked", "taken-job", "game"]) {
+        await kv.del(k);
+      }
+      g = null;
+    } else if (g && !/^(bot|player|shared):/.test(g.id)) {
+      g = null;
+      await kv.del("game");
+    }
     return home();
   },
   "POST /api/import": async (b) => {
@@ -601,7 +680,7 @@ export async function openTwinFile(file) {
 }
 
 export function open() {
-  ready();  // warm the model and the engine in the background: the first game starts sooner
+  ready().catch(() => {});  // warm the model and the engine in the background: the first game starts sooner
   return {
     async request(path, body) {
       const fn = routes[`${body === undefined ? "GET" : "POST"} ${path}`];

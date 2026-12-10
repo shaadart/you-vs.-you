@@ -33,6 +33,11 @@ def newer_release(http: Http, current: str = __version__) -> dict[str, Any] | No
     url = data.get("html_url")
     if latest is None or have is None or latest <= have or not isinstance(url, str):
         return None
-    if not url.startswith("https://github.com/shaadart/you-vs.-you/"):
+    if (
+        not re.fullmatch(
+            r"https://github\.com/shaadart/you-vs\.-you/releases/tag/[A-Za-z0-9._-]+", url
+        )
+        or ".." in url
+    ):
         return None
     return {"version": ".".join(map(str, latest)), "url": url}

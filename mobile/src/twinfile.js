@@ -9,13 +9,20 @@ export const TEMPO_LABELS = {
 
 const finite = (x) => typeof x === "number" && Number.isFinite(x);
 const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 export function validateTwin(t) {
-  if (!t || typeof t !== "object") return "This is not a Twin file.";
+  if (!t || typeof t !== "object" || Array.isArray(t)) return "This is not a Twin file.";
   if (t.format !== TWIN_FORMAT) return "This is not a Twin file from You vs. You.";
   if (t.prior_model !== MODEL_ID || t.engine_id !== ENGINE_ID)
     return "This Twin was built with an older You vs. You. On your computer, update the app, rebuild your Twin in Settings, then export it again.";
   if (typeof t.player !== "string" || !t.player || t.player.length > 200) return "The Twin has no name.";
+  if (t.last_game !== undefined && t.last_game !== null && (typeof t.last_game !== "string" || t.last_game.length > 64))
+    return "This Twin file is damaged.";
+  if (t.games !== undefined && (!t.games || typeof t.games !== "object" || Array.isArray(t.games) ||
+      !Object.entries(t.games).every(([k, v]) => !BAD_KEYS.has(k) && k.length <= 40 && int(v, 0, 1e7))))
+    return "This Twin file is damaged.";
   if (!Array.isArray(t.feature_groups) || t.feature_groups.length)
     return "This Twin uses settings the phone app cannot play yet.";
   if (!Array.isArray(t.weights) || t.weights.length !== 23 || !t.weights.every(finite))
@@ -37,9 +44,12 @@ export function validateTwin(t) {
   const str = (x) => typeof x === "string" && x.length > 0 && x.length <= 120;
   if (t.traits !== undefined && (!Array.isArray(t.traits) || t.traits.length > 24 ||
       !t.traits.every((x) => x && str(x.id) && str(x.title) && str(x.line) && str(x.fact)))) return "This Twin file is damaged.";
-  for (const counts of Object.values(t.book)) {
-    if (!counts || typeof counts !== "object") return "This Twin file is damaged.";
-    for (const n of Object.values(counts)) if (!int(n, 0, 1e7)) return "This Twin file is damaged.";
+  for (const [fen, counts] of Object.entries(t.book)) {
+    if (BAD_KEYS.has(fen) || !counts || typeof counts !== "object" || Array.isArray(counts))
+      return "This Twin file is damaged.";
+    for (const [uci, n] of Object.entries(counts)) {
+      if (!UCI.test(uci) || !int(n, 0, 1e7)) return "This Twin file is damaged.";
+    }
   }
   return null;
 }

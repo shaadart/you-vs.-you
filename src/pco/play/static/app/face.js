@@ -366,12 +366,13 @@ const hex = /^#[\da-f]{6}$/i;
 export function portraitPhoto(value) {
   return typeof value === "string" && value.length <= 24_000 && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(value) ? value : undefined;
 }
+const isHex = x => typeof x === "string" && hex.test(x);
 // A face read from storage or a file: keep only what is known, fall back to the defaults.
 export function normalize(f, seed = "") {
   const base = seeded(seed);
   if (!f || typeof f !== "object") return base;
-  const out = { v: 1, ink: hex.test(f.ink) ? f.ink : base.ink, ground: hex.test(f.ground) ? f.ground : base.ground,
-    accent: hex.test(f.accent) ? f.accent : base.accent, parts: { ...base.parts } };
+  const out = { v: 1, ink: isHex(f.ink) ? f.ink : base.ink, ground: isHex(f.ground) ? f.ground : base.ground,
+    accent: isHex(f.accent) ? f.accent : base.accent, parts: { ...base.parts } };
   if (f.parts && typeof f.parts === "object") {
     for (const [k, opts] of Object.entries(PARTS)) if (opts.some(o => o[0] === f.parts[k])) out.parts[k] = f.parts[k];
   }
@@ -450,9 +451,12 @@ export function svg(face, { title = "" } = {}) {
       x = e;
     }
   }
+  const ground = isHex(face.ground) ? face.ground : GROUNDS[0][1];
+  const ink = isHex(face.ink) ? face.ink : INKS[0][1];
+  const accent = isHex(face.accent) ? face.accent : ACCENTS[0][1];
   const t = title ? `<title>${title.replace(/[<&>"]/g, "")}</title>` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges"${title ? ' role="img"' : ' aria-hidden="true"'}>${t}`
-    + `<rect width="${N}" height="${N}" fill="${face.ground}"/><path fill="${face.ink}" d="${d[1]}"/><path fill="${face.accent}" d="${d[2]}"/></svg>`;
+    + `<rect width="${N}" height="${N}" fill="${ground}"/><path fill="${ink}" d="${d[1]}"/><path fill="${accent}" d="${d[2]}"/></svg>`;
 }
 
 /* ------------------------------------------------------------ from a picture */

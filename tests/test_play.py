@@ -533,6 +533,8 @@ def test_pairing_is_off_until_started_and_exposes_only_bots(server):
     def lan(method, path, body=None, token=None):
         conn = hc.HTTPConnection("127.0.0.1", port, timeout=10)
         headers = {"Authorization": f"Bearer {token}"} if token else {}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
         conn.request(method, path, None if body is None else json.dumps(body), headers)
         r = conn.getresponse()
         out = (r.status, json.loads(r.read()))

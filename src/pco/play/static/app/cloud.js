@@ -133,9 +133,25 @@ export async function unpublishTwin(me, idToken = null) {
 /* ------------------------------------------------------------------ shared bots */
 // A link carries a bot's id: https://PROJECT.web.app/b/ID (the hosting/ page), or the bare id.
 export const shareUrl = id => `https://${config.projectId}.web.app/b/${id}`;
+const BAD_KEYS = new Set(["__proto__", "constructor", "prototype", "toString", "valueOf", "hasOwnProperty"]);
 export function botIdOf(text) {
   const m = String(text || "").trim().match(/(?:^|\/b\/)([A-Za-z0-9_-]{6,128})\/?(?:[?#].*)?$/);
-  return m ? m[1] : null;
+  return m && !BAD_KEYS.has(m[1]) ? m[1] : null;
+}
+export function parseAppLink(url) {
+  let u;
+  try { u = new URL(String(url || "")); } catch { return null; }
+  const host = `${(config && config.projectId) || "you-vs-you-chess"}.web.app`;
+  if (u.protocol !== "https:" || u.hostname !== host || u.port) return null;
+  if (u.pathname === "/pair" && u.hash.length > 1) {
+    const p = new URLSearchParams(u.hash.slice(1));
+    return { kind: "pair", address: p.get("a") || "", code: p.get("c") || "" };
+  }
+  if (u.pathname.startsWith("/b/")) {
+    const id = botIdOf(url);
+    return id ? { kind: "bot", id } : null;
+  }
+  return null;
 }
 const field = (f, k) => (f[k] ? f[k].stringValue ?? (f[k].integerValue !== undefined ? Number(f[k].integerValue) : f[k].timestampValue) : undefined);
 function infoOf(id, doc) {
@@ -144,7 +160,8 @@ function infoOf(id, doc) {
   return { id, name: field(f, "name") || "", version: field(f, "version") || 0, updated: field(f, "updated") || null,
     games: field(f, "games") || 0, rating: field(f, "rating") || 0, parts: field(f, "parts") || 1,
     opens: f.opens ? { move: f.opens.stringValue, share: Number((f.opens_share || {}).integerValue || 0) / 100 } : null,
-    bio: field(f, "bio") || "", styles: ((f.styles && f.styles.arrayValue && f.styles.arrayValue.values) || []).map(v => v.stringValue), speeds: Object.fromEntries(Object.entries(sp).map(([k, v]) => [k, Number(v.integerValue)])) };
+    bio: field(f, "bio") || "", styles: ((f.styles && f.styles.arrayValue && f.styles.arrayValue.values) || []).map(v => v.stringValue).filter(Boolean),
+    speeds: Object.fromEntries(Object.entries(sp).filter(([k, v]) => SPEEDS.includes(k) && v && v.integerValue !== undefined).map(([k, v]) => [k, Number(v.integerValue)])) };
 }
 // What a link points at, without downloading the bot.
 export async function botInfo(id) {
@@ -181,8 +198,11 @@ export async function versions(ids) {
   const root = docs().replace(/^.*?\/v1\//, "");
   const res = await call("POST", `${docs()}:batchGet`, null,
     { documents: ids.map(id => `${root}/bots/${id}`), mask: { fieldPaths: ["version", "name", "updated", "games", "rating", "opens", "opens_share"] } });
-  const out = {};
-  for (const r of Array.isArray(res) ? res : []) if (r.found) out[r.found.name.split("/").pop()] = infoOf(r.found.name.split("/").pop(), r.found);
+  const out = Object.create(null);
+  for (const r of Array.isArray(res) ? res : []) if (r.found) {
+    const id = r.found.name.split("/").pop();
+    if (!BAD_KEYS.has(id)) out[id] = infoOf(id, r.found);
+  }
   return out;
 }
 
@@ -196,5 +216,7 @@ export async function countDownload(id) {
 }
 export async function downloads(id) {
   const doc = await call("GET", `${docs()}/counts/${id}`, null);
-  return doc ? Number(doc.fields.downloads.integerValue) : 0;
+  const raw = doc && doc.fields && doc.fields.downloads && (doc.fields.downloads.integerValue ?? doc.fields.downloads.doubleValue);
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.floor(n) : 0;
 }

@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pairing talks plain HTTP to your own computer on the local network (src/pco/play/pairing.py).
-     A domain-config cannot name "every private address", so cleartext is allowed app-wide;
-     the app contacts nothing else over the network. -->
+<!-- Pairing talks plain HTTP only to RFC1918 LAN IPv4 addresses (enforced in local.js);
+     all cloud, auth, hosting, and release domains strictly require TLS. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">googleapis.com</domain>
+        <domain includeSubdomains="true">google.com</domain>
+        <domain includeSubdomains="true">firebaseapp.com</domain>
+        <domain includeSubdomains="true">web.app</domain>
+        <domain includeSubdomains="true">github.com</domain>
+    </domain-config>
 </network-security-config>

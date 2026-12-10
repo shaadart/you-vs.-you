@@ -27,6 +27,7 @@ class ImportReport:
     duplicate: int = 0
     rejected: int = 0
     involving_player: int = 0  # valid games where the importing account played
+    player: str | None = None  # resolved canonical player name in the database
     errors: list[str] = field(default_factory=list)
 
     def counts(self) -> dict[str, int]:
@@ -76,6 +77,10 @@ def import_records(
                     if side:
                         report.involving_player += 1
                         repo.ensure_account(conn, player, game.platform, side)
+                        if report.player is None:
+                            report.player = (
+                                player or repo.account_owner(conn, game.platform, side) or side
+                            )
             if report.seen % COMMIT_EVERY == 0:
                 conn.commit()
                 if progress:
