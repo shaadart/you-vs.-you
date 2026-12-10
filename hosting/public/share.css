@@ -47,6 +47,7 @@ body { min-height: 100dvh; background: var(--bg); color: var(--ink); font: 400 1
 .kicker { color: var(--ink-3); }
 h1 { margin: 18px 0 0; font: 400 clamp(40px, 6.2vw, 76px)/1.02 var(--serif); letter-spacing: -.02em; text-wrap: balance; }
 h1 .who { color: var(--human); font-style: italic; }
+h1 .who.plain { color: inherit; font-style: normal; }
 .facts { margin-top: 22px; }
 .lede { margin: 18px 0 0; max-width: 40ch; font-size: clamp(18px, 1.6vw, 21px); color: var(--ink-2); text-wrap: pretty; }
 

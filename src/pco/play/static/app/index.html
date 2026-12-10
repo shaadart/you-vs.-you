@@ -140,7 +140,7 @@
     <p class="label section-label" data-group="bots-shared">Shared with you</p>
     <ul id="bots-shared" class="bot-list"></ul>
     <div id="shared-empty" class="shared-empty">
-      <p class="where-note">When a friend sends you their Twin, it lands here and stays up to date as they rebuild it.</p>
+      <p class="where-note">A friend’s bot lands here when they send you its link. It updates itself each time they rebuild it.</p>
     </div>
     <label class="row-link file-link" id="bots-open-label"><span class="plus-mark" aria-hidden="true">↥</span><span class="rl-main">Open a bot file</span><span class="rl-meta">.JSON FROM YOU VS. YOU</span><input id="bots-open" type="file" accept=".json,application/json"></label>
     <p id="bots-notice" class="notice" hidden></p>
@@ -152,8 +152,9 @@
   <section id="s-link" class="screen column" hidden>
     <div class="ritual">
       <span id="link-face" class="meet-face"></span>
-      <div id="link-name" class="you second legend" aria-live="polite"></div>
-      <p id="link-bio" class="bio"></p>
+      <div id="link-name" class="you second legend"></div>
+      <p id="link-bio" class="bio" aria-live="polite"></p>
+      <a id="link-back" class="quiet" href="#/bots" hidden>Back to Bots</a>
       <button id="link-follow" class="cta" hidden>Follow and play</button>
       <p id="link-facts" class="machine basis"></p>
       <p id="link-notice" class="notice" role="alert" hidden></p>

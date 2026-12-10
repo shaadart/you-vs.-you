@@ -327,7 +327,7 @@ async function home() {
 // cloud for every followed bot's version, and only a changed bot is downloaded again.
 const DAY = 24 * 60 * 60 * 1000;
 async function follow(id) {
-  if (!(await Cloud.configured())) throw new Error("Shared bots need the app from the store.");
+  if (!(await Cloud.configured())) throw new Error("Opening shared bots needs the phone app.");
   const { info, twin } = await Cloud.fetchBot(id);
   const problem = validateTwin(twin);
   if (problem) throw new Error(problem);
@@ -363,7 +363,7 @@ const routes = {
   "POST /api/shared/peek": async (b) => {
     const id = Cloud.botIdOf(b.link);
     if (!id) throw new Error("That isn't a You vs. You link.");
-    if (!(await Cloud.configured())) throw new Error("Shared bots need the app from the store.");
+    if (!(await Cloud.configured())) throw new Error("Opening shared bots needs the phone app.");
     const info = await Cloud.botInfo(id);
     return { ...info, following: !!((await kv.get("shared")) || {})[id] };
   },

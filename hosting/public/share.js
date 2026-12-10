@@ -51,10 +51,11 @@ function drawBoard(move) {
     points: `${tipX},${tipY} ${baseX - uy * 26},${baseY + ux * 26} ${baseX + uy * 26},${baseY - ux * 26}` }));
 }
 
-function gone(text) {
+function gone(text, lede) {
   $("who").textContent = "This bot";
+  $("who").classList.add("plain");
   $("line").textContent = text;
-  $("lede").textContent = "Ask whoever sent it for a new link. Or build a bot of yourself from your own games.";
+  $("lede").textContent = lede;
   $("kicker").hidden = true;
   $("fine").hidden = true;
   $("get").className = "cta";
@@ -62,20 +63,22 @@ function gone(text) {
 }
 
 async function main() {
-  if (!id) return gone("isn’t here. The link looks cut short.");
+  const NEW_LINK = "Ask whoever sent it for a new link. Or build your own Twin: it plays the moves you would play.";
+  if (!id) return gone("isn’t here. The link looks cut short.", NEW_LINK);
   let doc;
   try {
     const res = await fetch(`${DOCS}/bots/${id}`);
-    if (res.status === 404) return gone("isn’t shared any more.");
+    if (res.status === 404) return gone("isn’t shared any more.", NEW_LINK);
     if (!res.ok) throw new Error(String(res.status));
     doc = await res.json();
   } catch {
-    return gone("didn’t load. Check your connection and reload.");
+    return gone("didn’t load.", "Check your connection, then reload this page.");
   }
   const f = doc.fields || {};
   const name = (f.name && f.name.stringValue) || "Someone";
   const first = name.split(/\s+/)[0];
   document.title = `${first}'s bot · You vs. You`;
+  document.querySelector('meta[property="og:title"]').content = `${first} sent you a chess bot that plays like them`;
   $("who").textContent = first;
   const games = num(f.games), rating = num(f.rating);
   const opens = f.opens && f.opens.stringValue, share = num(f.opens_share);
@@ -98,7 +101,9 @@ async function main() {
     $("open").hidden = false;
     $("get").textContent = "Get the app";
   } else {
+    // shared bots play in the Android app for now; a computer can build its own Twin
     $("get").className = "cta";
+    $("fine").textContent = "Open this link on an Android phone to play it. Only the bot travels; their games stay on their own computer.";
   }
   $("main").setAttribute("aria-busy", "false");
 }

@@ -443,7 +443,7 @@ function renderBots() {
   $("bots-shared").replaceChildren(...shared.map(x => botRow({
     faceKey: "shared:" + x.id, name: x.name,
     meta: segs([x.rating ? `RATING ${x.rating}` : "", x.games ? plural(x.games, "game").toUpperCase() : ""]) + taste(x.signature)
-      + (x.gone ? ` · <span class="nw">NO LONGER SHARED</span>` : x.changed ? ` · <span class="nw fresh">UPDATED ${esc(dmy(x.updated))}</span>` : ""),
+      + (x.gone ? ` · <span class="nw">NO LONGER SHARED</span>` : x.changed ? ` · <span class="nw fresh">UPDATED ${esc(dayMonth(x.updated))}</span>` : ""),
     side: `<span class="bot-go">Play</span>`,
     onOpen: () => { if (x.changed) request("/api/shared/seen", { id: x.id }); go("meet", "shared:" + x.id); },
   })));
@@ -459,23 +459,34 @@ $("bots-open").addEventListener("change", async e => {
 });
 
 /* ------------------------------------------------------------ a link: someone's bot */
+// "9 DEC 2026": a date no reader can turn around (09.12 reads two ways)
+const dayMonth = iso => { const d = new Date(iso); return isNaN(d) ? "" : `${d.getDate()} ${MONTH[d.getMonth()]} ${d.getFullYear()}`; };
 // Arrives by an app link (PROJECT.web.app/b/ID, see hosting/), or pasted on Bots.
 let linked = null;
 async function renderLink(id) {
   linked = null;
   $("link-notice").hidden = true;
   $("link-follow").hidden = true;
-  $("link-name").textContent = "…";
+  $("link-back").hidden = true;
+  $("link-name").textContent = "";
   $("link-bio").textContent = "";
   $("link-facts").textContent = "";
-  $("link-face").replaceChildren(faceEl("shared:" + id));
+  $("link-face").hidden = true;
+  $("s-link").setAttribute("aria-busy", "true");
   const r = await request("/api/shared/peek", { link: id });
-  if (!r.ok) { $("link-name").textContent = "?"; $("link-notice").hidden = false; $("link-notice").textContent = r.data.error; return; }
+  $("s-link").setAttribute("aria-busy", "false");
+  if (!r.ok) {
+    $("link-bio").textContent = r.data.error;
+    $("link-back").hidden = false;
+    return;
+  }
   linked = r.data;
+  $("link-face").hidden = false;
+  $("link-face").replaceChildren(faceEl("shared:" + id));
   $("link-name").textContent = linked.name.toUpperCase();
   $("link-bio").textContent = `${linked.name} built a bot from ${n(linked.games)} of their own games and shared it with you.`;
-  $("link-facts").innerHTML = segs([linked.rating ? `RATING ${linked.rating}` : "", `VERSION ${linked.version}`,
-    linked.updated ? `UPDATED ${dmy(linked.updated)}` : ""]) + taste(linked.opens);
+  $("link-facts").innerHTML = segs([linked.rating ? `RATING ${linked.rating}` : "", linked.games ? plural(linked.games, "game").toUpperCase() : "",
+    linked.updated ? `UPDATED ${dayMonth(linked.updated)}` : ""]) + taste(linked.opens);
   $("link-follow").hidden = false;
   $("link-follow").textContent = linked.following ? "Play" : "Follow and play";
 }
@@ -523,9 +534,10 @@ function find() {
   $("bots-open-label").hidden = searching || !PHONE;
   const acts = [], link = /\/b\/|^twin-/.test(q) ? Cloud.botIdOf(q) : null;
   const note = text => { const li = document.createElement("li"); li.className = "find-none"; li.textContent = text; return li; };
-  if (link) acts.push(PHONE ? actionRow("↗", "Open the bot at this link", "SHARED WITH YOU", () => { $("find").value = ""; go("link", link); })
+  if (link) acts.push(PHONE ? actionRow("↗", "Open the bot at this link", "A SHARED LINK", () => { $("find").value = ""; go("link", link); })
     : note("Open this link on your phone. Shared bots live there for now."));
-  else if (LICHESS_NAME.test(q) && !hits)
+  // a Lichess name: offered when nothing matches, or when the name is long enough to be meant
+  else if (LICHESS_NAME.test(q) && (!hits || q.length >= 4) && !document.querySelector(`#s-bots li[data-name="${CSS.escape(lq)}"]`))
     acts.push(actionRow("+", `Build ${q}'s bot`, "FROM THEIR PUBLIC LICHESS GAMES", () => {
       ui.source = "lichess"; ui.prefill = q; $("find").value = ""; go("new");
     }));
@@ -1081,17 +1093,37 @@ async function meet() {
 }
 $("meet-play").addEventListener("click", meet);
 // Unfollow: the bot leaves this phone; the link still works if you open it again.
-$("meet-unfollow").addEventListener("click", async () => {
+armed($("meet-unfollow"), "Tap again: it leaves this phone", async () => {
   const id = ui.bot && ui.bot.startsWith("shared:") ? ui.bot.slice(7) : null;
   if (!id) return;
   const r = await request("/api/shared/unfollow", { id });
-  if (r.ok) { home = r.data; go("bots"); }
+  if (r.ok) { home = r.data; go("bots"); return; }
+  $("meet-notice").hidden = false; $("meet-notice").textContent = r.data.error;
 });
 $("you-play").addEventListener("click", () => go("meet"));
 
 /* the account: phone only, and only once Firebase is wired (cloud.js) */
 let me = null;
-const acctNotice = t => { $("acct-notice").hidden = !t; $("acct-notice").textContent = t || ""; };
+const acctNotice = (t, ok = false) => {
+  $("acct-notice").hidden = !t; $("acct-notice").textContent = t || "";
+  $("acct-notice").classList.toggle("ok", ok);
+  $("acct-notice").setAttribute("role", ok ? "status" : "alert");
+};
+// A destructive button asks once more: the first tap says what will happen, a second within
+// four seconds does it. No dialog, nothing to dismiss.
+function armed(btn, warning, act) {
+  const label = btn.textContent;
+  let timer = null;
+  btn.addEventListener("click", () => {
+    if (!btn.dataset.armed) {
+      btn.dataset.armed = "1"; btn.textContent = warning;
+      timer = setTimeout(() => { delete btn.dataset.armed; btn.textContent = label; }, 4000);
+      return;
+    }
+    clearTimeout(timer); delete btn.dataset.armed; btn.textContent = label;
+    act();
+  });
+}
 async function renderAccount() {
   if (!(await Cloud.available())) { $("account").hidden = true; return; }
   $("account").hidden = false;
@@ -1108,7 +1140,7 @@ async function renderAccount() {
   $("acct-publish").textContent = mine ? "Share your link" : "Share your Twin";
   // the link keeps its case: a bot's id is case-sensitive
   $("acct-pub").innerHTML = mine ? `<span class="link-text">${esc(Cloud.shareUrl(mine.id).replace(/^https:\/\//, ""))}</span> · VERSION ${mine.version}` : "";
-  $("acct-as").textContent = twin ? `Your link shows the name ${me.name || "you"}, your rating and how you open. Never your games.` : "";
+  $("acct-as").textContent = twin ? `Your link shows your name (${me.name || "your Google name"}), your rating and your usual first move. Your games stay on your computer.` : "";
 }
 async function acctDo(btn, fn) {
   btn.disabled = true; acctNotice(null);
@@ -1119,13 +1151,22 @@ async function acctDo(btn, fn) {
 $("acct-in").addEventListener("click", () => acctDo($("acct-in"), () => Cloud.signIn()));
 $("acct-off").addEventListener("click", () => acctDo($("acct-off"), () => Cloud.signOut()));
 // Share: publish (or refresh) your Twin unlisted, then hand its link to the system share sheet.
+// Followers re-download only when the version changes, so an unchanged Twin is never re-published:
+// the link is shared again as it is.
 $("acct-publish").addEventListener("click", () => acctDo($("acct-publish"), async () => {
+  const built = String((home && home.built) || ""), id = `twin-${me.uid}`;
+  if (store.get("shared-built", "") === built && (await Cloud.botInfo(id).catch(() => null))) return shareLink(Cloud.shareUrl(id));
   const t = await request("/api/twinfile");
   if (!t.ok) throw new Error(t.data.error);
   const r = await Cloud.publishTwin(me, t.data, null, home && home.signature);
+  store.set("shared-built", built);
   await shareLink(Cloud.shareUrl(r.id));
 }));
-$("acct-unshare").addEventListener("click", () => acctDo($("acct-unshare"), () => Cloud.unpublishTwin(me)));
+armed($("acct-unshare"), "Tap again: the link stops working", () => acctDo($("acct-unshare"), async () => {
+  await Cloud.unpublishTwin(me);
+  store.set("shared-built", "");
+  acctNotice("Your link no longer works. Anyone who followed keeps the copy they have.", true);
+}));
 async function shareLink(url) {
   const share = globalThis.Capacitor?.Plugins?.Share;
   const text = "Play my Twin. It plays the moves I would play, learned from my own games. Can you beat me?";
@@ -1134,7 +1175,7 @@ async function shareLink(url) {
     if (navigator.share) return void (await navigator.share({ title: "Play my Twin", text, url }));
   } catch (e) { if (/cancel/i.test(String(e && e.message))) return; }
   await navigator.clipboard.writeText(url);
-  acctNotice("Link copied.");
+  acctNotice("Link copied.", true);
 }
 $("game-back").addEventListener("click", () => go(""));
 

@@ -47,11 +47,14 @@ const time = d => ({ timestampValue: d.toISOString() });
 
 // idToken null: an anonymous request (reading a bot someone shared).
 async function call(method, url, idToken, body) {
-  const res = await fetch(url, {
-    method,
-    headers: { "Content-Type": "application/json", ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let res;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json", ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch { throw new Error("No connection. Check it and try again."); }
   if (res.status === 404 && method === "GET") return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(res.status === 403 ? "The cloud refused this." : (data.error && data.error.message) || `The cloud answered ${res.status}.`);
