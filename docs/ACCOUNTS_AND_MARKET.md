@@ -75,8 +75,11 @@ project's app configs stay out of git (owner's choice, 2026-12-10).
 
 1. `npx firebase-tools login --reauth` (needs a browser).
 2. Create the project and its database (Spark, the free plan):
-   `firebase projects:create PROJECT --display-name "You vs. You"`, then
-   `firebase firestore:databases:create "(default)" --location asia-south1 --project PROJECT`.
+   `firebase projects:create PROJECT --display-name "You vs You"` (no period: Google refuses
+   it), then `firebase firestore:databases:create "(default)" --location asia-south1 --project PROJECT`.
+   Create the database before the first rules deploy: a deploy creates a missing one in `nam5`
+   (US), and a database never moves. The live project is `you-vs-you-chess` (`you-vs-you` was
+   taken). Its database is in `nam5` for that reason, created 2026-12-10.
 3. **Console, once:** Authentication → Get started → Sign-in method → Google → Enable. This
    creates the web OAuth client that Android sign-in needs.
 4. Register the Android app and its signing keys, then fetch its config:
