@@ -810,7 +810,14 @@ function answerHomeGlimpse() {
   ui.homeGlimpse = ui.glimpse; ui.lessonSlug = "you"; ui.youOk = true; lesson = null;
   go("today", "lesson");
 }
-$("home-board").addEventListener("click", answerHomeGlimpse);
+let homeTouch = null;
+$("home-board").addEventListener("pointerdown", e => { homeTouch = { x: e.clientX, y: e.clientY }; });
+$("home-board").addEventListener("pointercancel", () => { homeTouch = null; });
+$("home-board").addEventListener("click", e => {
+  if (homeTouch && Math.hypot(e.clientX - homeTouch.x, e.clientY - homeTouch.y) > 10) { homeTouch = null; return; }
+  homeTouch = null;
+  answerHomeGlimpse();
+});
 $("home-board").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); answerHomeGlimpse(); } });
 
 /* ------------------------------------------------------------ welcome and start */

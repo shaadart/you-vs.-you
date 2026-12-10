@@ -707,7 +707,7 @@ body[data-route="start"] .tabbar { display: none; }
 .home-rows .rl-main { white-space: nowrap; }
 .home-rows .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--machine); flex: none; }
 .home-board { padding-top: 6px; }
-.home-board svg.board { cursor: default; }
+.home-board svg.board, #review-board { cursor: default; touch-action: pan-y; }
 .home-board.asks svg.board { cursor: pointer; transition: transform .2s var(--ease); }
 .home-board.asks svg.board:hover { transform: translateY(-2px); }
 
