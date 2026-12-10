@@ -405,6 +405,7 @@ function botRow({ faceKey, name, meta, side, onOpen }) {
   b.append(nm, sd, mt);
   b.addEventListener("click", onOpen);
   li.append(b);
+  li.dataset.name = name.toLowerCase();
   return li;
 }
 // A bot's taste: its commonest first move as White, from its own book.
@@ -447,8 +448,7 @@ function renderBots() {
     onOpen: () => { if (x.changed) request("/api/shared/seen", { id: x.id }); go("meet", "shared:" + x.id); },
   })));
   $("shared-empty").hidden = shared.length > 0;
-  $("shared-paste").hidden = !PHONE;
-  $("bots-open-label").hidden = !PHONE;
+  find();
 }
 $("bots-open").addEventListener("change", async e => {
   const file = e.target.files && e.target.files[0];
@@ -491,12 +491,53 @@ $("link-follow").addEventListener("click", async () => {
   }
   go("meet", "shared:" + linked.id);
 });
-$("shared-paste").addEventListener("submit", e => {
-  e.preventDefault();
-  const id = Cloud.botIdOf($("paste-link").value);
-  if (!id) { $("bots-notice").hidden = false; $("bots-notice").textContent = "That isn't a You vs. You link."; return; }
-  $("paste-link").value = ""; $("bots-notice").hidden = true;
-  go("link", id);
+/* finding: one field on Bots narrows your bots, opens a link, or names a Lichess player */
+// Other people's bots are unlisted (docs/ACCOUNTS_AND_MARKET.md), so finding never browses
+// strangers: it searches what is already yours, opens a link you were sent, or builds a bot.
+const LICHESS_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{1,29}$/;
+function actionRow(mark, main, meta, onOpen) {
+  const li = document.createElement("li"), b = document.createElement("button");
+  b.className = "row-link"; b.type = "button";
+  b.innerHTML = `<span class="plus-mark" aria-hidden="true">${mark}</span><span class="rl-main"></span><span class="rl-meta"></span>`;
+  b.querySelector(".rl-main").textContent = main;
+  b.querySelector(".rl-meta").textContent = meta;
+  b.addEventListener("click", onOpen);
+  li.append(b);
+  return li;
+}
+function find() {
+  const q = $("find").value.trim(), lq = q.toLowerCase(), searching = q.length > 0;
+  let hits = 0;
+  for (const id of ["bots-yours", "bots-shared", "bots-legends"]) {
+    let shown = 0;
+    for (const li of $(id).children) {
+      const match = !searching || !li.dataset.name || li.dataset.name.includes(lq);
+      li.hidden = searching && (!li.dataset.name || !match);
+      if (!li.hidden && li.dataset.name) shown++;
+    }
+    hits += shown;
+    document.querySelector(`[data-group="${id}"]`).hidden = searching && !shown;
+    $(id).hidden = searching && !shown;
+  }
+  $("shared-empty").hidden = searching || ((home && home.shared) || []).length > 0;
+  $("bots-open-label").hidden = searching || !PHONE;
+  const acts = [], link = /\/b\/|^twin-/.test(q) ? Cloud.botIdOf(q) : null;
+  const note = text => { const li = document.createElement("li"); li.className = "find-none"; li.textContent = text; return li; };
+  if (link) acts.push(PHONE ? actionRow("↗", "Open the bot at this link", "SHARED WITH YOU", () => { $("find").value = ""; go("link", link); })
+    : note("Open this link on your phone. Shared bots live there for now."));
+  else if (LICHESS_NAME.test(q) && !hits)
+    acts.push(actionRow("+", `Build ${q}'s bot`, "FROM THEIR PUBLIC LICHESS GAMES", () => {
+      ui.source = "lichess"; ui.prefill = q; $("find").value = ""; go("new");
+    }));
+  if (searching && !hits && !acts.length) acts.push(note("Nothing by that name. A Lichess username or a link works too."));
+  $("find-actions").replaceChildren(...acts);
+  $("find-actions").hidden = !acts.length;
+}
+$("find").addEventListener("input", find);
+$("find").addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  const first = $("find-actions").querySelector("button") || document.querySelector("#s-bots .bot-list li:not([hidden]) .bot");
+  if (first) { e.preventDefault(); first.click(); }
 });
 // App links: the system hands the app a tapped link to PROJECT.web.app/b/ID.
 const openLink = url => { const id = Cloud.botIdOf(url); if (id && /\/b\//.test(url)) go("link", id); };
@@ -1087,7 +1128,7 @@ $("acct-publish").addEventListener("click", () => acctDo($("acct-publish"), asyn
 $("acct-unshare").addEventListener("click", () => acctDo($("acct-unshare"), () => Cloud.unpublishTwin(me)));
 async function shareLink(url) {
   const share = globalThis.Capacitor?.Plugins?.Share;
-  const text = "I built a bot that plays like me, from my own games. Can you beat it?";
+  const text = "Play my Twin. It plays the moves I would play, learned from my own games. Can you beat me?";
   try {
     if (share) return void (await share.share({ title: "Play my Twin", text, url, dialogTitle: "Send your Twin" }));
     if (navigator.share) return void (await navigator.share({ title: "Play my Twin", text, url }));

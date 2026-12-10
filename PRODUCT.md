@@ -32,8 +32,14 @@ generic Maia out of book, never claimed beyond what was measured. Bots of other 
 - Desktop: `pco app` / `pco play` builds Twins on the player's computer; about an hour for
   2,000 games.
 - Phone: plays bundled legends and Twins offline; builds happen on a paired computer.
-- Accounts and a shared-bot market are planned (`docs/ACCOUNTS_AND_MARKET.md`); nothing is
-  in the cloud yet.
+- Accounts (Google, Android) and sharing are live on Firebase project `you-vs-you-chess`:
+  publish your Twin unlisted, share its link (`hosting/`), follow bots you were sent
+  (`docs/ACCOUNTS_AND_MARKET.md`). Finding searches your own bots, opens links and builds a
+  Lichess player's bot; strangers' bots are never browsable.
+- Business case and brand voice: `founder/` (board, competitors, a simulated buyer panel,
+  pricing, offer, numbers, marketing, brand, ops, launch, plan). Promise: "Your Twin plays the
+  moves you would play, so you can see the ones you keep making." Tagline: "Play against
+  yourself."
 
 ## Capabilities and Constraints
 

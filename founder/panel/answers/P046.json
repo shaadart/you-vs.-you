@@ -1,0 +1,13 @@
+{
+  "id": "P046",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "I'd try the free app, a bot that plays like me sounds kinda cool. But I don't pay for chess software, Lichess already gives me analysis and puzzles free, so $5.99 a month is a no.",
+  "objection": "Is this actually going to make me better or is it just a fun gimmick? Playing a copy of my own mistakes doesn't obviously teach me anything Lichess analysis doesn't already show me.",
+  "would_change_my_mind": "Proof from real players that the weekly drills raised their rating, plus a price under about $1 a month or a student/regional price.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 2.5,
+  "price_too_expensive": 4
+}

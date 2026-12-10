@@ -1,0 +1,13 @@
+{
+  "id": "P009",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "My coach already gives me homework from my games, so I don't need a second source of drills. The free Twin and legend bots are a fun weekend try-once thing, and that's all I'd use.",
+  "objection": "I follow my coach's plan. Five positions a week from an app built on my own habits doesn't beat a human who actually tells me why I went wrong, and I'm not sure a bot that copies my mistakes teaches me anything.",
+  "would_change_my_mind": "My coach saying the weekly drills are useful, or seeing the repeated-mistake drills give real insight in a free sample.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 5,
+  "price_too_expensive": 9
+}

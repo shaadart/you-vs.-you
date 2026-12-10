@@ -1,0 +1,5 @@
+You vs. You: play against yourself.
+Type your Lichess or Chess.com username. Your computer studies your past games (about an hour for 2,000 games) and builds your Twin: it plays the moves you would play, your habits and your usual mistakes included. Your games stay on your computer. Not sure it is really you? Take the free blind test: face your Twin and a generic opponent of your rating, and guess which one is you.
+Free, for good: your Twin, the bots of Morphy, Capablanca and Tal, a daily guess-the-legend's-move, and your Twins and legends on your Android phone with no connection. No computer? Start with the legends on your phone.
+The 30-day pass, ₹149 in India or US$2.99 elsewhere, paid once, no auto-renewal: every week, five positions from your own last week's games where you went wrong, replayed against your Twin, your Twin rebuilt from your newest games, and this month compared with last month.
+If in 30 days the drills have not shown you one decision you keep repeating, ask and get your money back. You keep your Twin either way.

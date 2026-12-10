@@ -1,0 +1,13 @@
+{
+  "id": "P075",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "The free app sounds fun to try, but I would not pay $5.99 a month. I play blitz at weekends and I already buy Chessable courses I never finish, so another subscription would go unused.",
+  "objection": "Will this actually make me better, or is it a gimmick? Playing a copy of myself that repeats my mistakes does not obviously teach me anything, and I would not use a weekly drill enough to justify a monthly fee.",
+  "would_change_my_mind": "Evidence that people who used the drills gained rating points, or a one-time price of about $20 with no subscription.",
+  "price_too_cheap": 8,
+  "price_cheap": 20,
+  "price_expensive": 40,
+  "price_too_expensive": 70
+}

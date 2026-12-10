@@ -43,7 +43,7 @@
   <section id="s-welcome" class="screen welcome" hidden>
     <p class="mirror" aria-hidden="true"><span class="you-human">you</span><span class="you-pixel">YOU</span></p>
     <h1 class="headline">Play against yourself.</h1>
-    <p class="lede">Bring your games. Your Twin learns the moves you make, then plays them back at you.</p>
+    <p class="lede">Your Twin plays the moves you would play, so you can see the ones you keep making.</p>
     <div class="actions"><button id="welcome-go" class="cta">Bring your games</button><button id="welcome-try" class="quiet">Try a lesson first</button></div>
     <p class="machine welcome-fact">CHESS.COM OR LICHESS · NO SIGN-UP · ONLY PUBLIC GAMES ARE READ</p>
   </section>
@@ -129,21 +129,22 @@
   <!-- BOTS: yours, shared with you, legends -->
   <section id="s-bots" class="screen column wide" hidden>
     <h1 class="headline">Who do you want to play?</h1>
-    <p class="label section-label">Yours</p>
+    <div class="find" role="search">
+      <label class="sr-only" for="find">Find a bot, open a link, or name a Lichess player</label>
+      <input id="find" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
+        placeholder="A name, a Lichess player, or a link">
+    </div>
+    <ul id="find-actions" class="bot-list find-actions" aria-live="polite" hidden></ul>
+    <p class="label section-label" data-group="bots-yours">Yours</p>
     <ul id="bots-yours" class="bot-list"></ul>
-    <p class="label section-label">Shared with you</p>
+    <p class="label section-label" data-group="bots-shared">Shared with you</p>
     <ul id="bots-shared" class="bot-list"></ul>
     <div id="shared-empty" class="shared-empty">
       <p class="where-note">When a friend sends you their Twin, it lands here and stays up to date as they rebuild it.</p>
     </div>
-    <form id="shared-paste" class="paste-row" hidden>
-      <label class="sr-only" for="paste-link">A link someone sent you</label>
-      <input id="paste-link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a link someone sent you">
-      <button class="quiet" type="submit">Open</button>
-    </form>
     <label class="row-link file-link" id="bots-open-label"><span class="plus-mark" aria-hidden="true">↥</span><span class="rl-main">Open a bot file</span><span class="rl-meta">.JSON FROM YOU VS. YOU</span><input id="bots-open" type="file" accept=".json,application/json"></label>
     <p id="bots-notice" class="notice" hidden></p>
-    <p class="label section-label">Legends</p>
+    <p class="label section-label" data-group="bots-legends">Legends</p>
     <ul id="bots-legends" class="bot-list"></ul>
   </section>
 

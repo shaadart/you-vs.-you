@@ -1,0 +1,13 @@
+{
+  "id": "P026",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'd probably install the free app, play the Tal bot once or twice, and be gone in a week like every other chess tool I try. I already get my games and analysis free on Lichess, so a subscription is hard to justify.",
+  "objection": "An hour of building on my own computer for a bot of me sounds like a one-time novelty. I don't see why I'd pay $5.99 every month for weekly drills when Lichess already shows me my mistakes for free.",
+  "would_change_my_mind": "Proof that training against my Twin actually raised someone's rating, plus a free trial month of the drills.",
+  "price_too_cheap": 1,
+  "price_cheap": 2.5,
+  "price_expensive": 5,
+  "price_too_expensive": 9
+}

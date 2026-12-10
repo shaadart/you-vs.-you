@@ -1,0 +1,13 @@
+{
+  "id": "P058",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "I already get analysis and puzzles free on Lichess, and I do not pay for chess software. The free app is interesting, I would try it, but $5.99 a month is a lot when I earn $3,000 a year.",
+  "objection": "Another subscription. The free part sounds fine, but I would never pay monthly for drills when Lichess gives me puzzles and analysis for nothing.",
+  "would_change_my_mind": "A one-time price under $5, or the weekly drill and auto-updated Twin being free.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 2,
+  "price_too_expensive": 4
+}

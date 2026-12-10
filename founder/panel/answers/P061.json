@@ -1,0 +1,13 @@
+{
+  "id": "P061",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "I already pay for Chess.com Diamond and my budget is tiny, so another subscription is a no. The free app sounds fun to try, but I would not pay $5.99 a month for it.",
+  "objection": "I already pay for Chess.com and Game Review after losses. I don't see why I need a second paid thing for the same job, and $6 a month is a lot where I live.",
+  "would_change_my_mind": "A real free tier with the weekly drill included, or a price under $2 a month. Or proof that it fixes my mistakes better than Game Review.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

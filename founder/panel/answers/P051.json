@@ -1,0 +1,13 @@
+{
+  "id": "P051",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I use Lichess analysis and puzzles and I don't pay for chess software. The free Twin sounds like a fun thing to try, but I wouldn't pay $5.99 a month for weekly drills when Lichess already gives me that for nothing.",
+  "objection": "Another subscription. Lichess already does analysis and puzzles for free, and I can't tell what the paid part gives me that I can't get there.",
+  "would_change_my_mind": "A one-time price with no subscription, or proof from friends that the weekly drills raised their rating.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 6
+}

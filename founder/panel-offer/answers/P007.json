@@ -1,0 +1,13 @@
+{
+  "id": "P007",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "convenience",
+  "reason": "I only play on my phone and the Twin has to be built on a computer, so I can't even start. And I use Lichess for free, I don't pay for chess stuff.",
+  "objection": "I have to build it on a computer? I only play on my phone. Also $2.99 is real money for me when Lichess analysis and puzzles are free.",
+  "would_change_my_mind": "Build the Twin on my phone, and keep everything I'd use free.",
+  "price_too_cheap": 0.2,
+  "price_cheap": 0.5,
+  "price_expensive": 1.5,
+  "price_too_expensive": 2.5
+}

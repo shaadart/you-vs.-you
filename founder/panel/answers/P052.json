@@ -1,0 +1,13 @@
+{
+  "id": "P052",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I'd install the free app out of curiosity and play my Twin once or twice, but I already get games, analysis and puzzles free on Lichess. A $5.99 subscription for weekly drills is a hard sell when I'd drop the app within a week.",
+  "objection": "Lichess gives me everything for free. I can't see what the paid part does that Lichess analysis and the puzzles I already use don't, and I don't pay monthly for chess tools.",
+  "would_change_my_mind": "Proof that the weekly drills from my own games actually raise my rating, or a one-time purchase instead of a subscription.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 5,
+  "price_too_expensive": 9
+}

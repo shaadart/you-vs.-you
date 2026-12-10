@@ -1,0 +1,13 @@
+{
+  "id": "P045",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I play blitz on my phone in breaks and I never study, so weekly drills and month-to-month progress are not for me. The free app might be fun to try, but I would not pay for it.",
+  "objection": "Another subscription. On $6,000 a year I am not paying $6 a month for chess homework I will not do. Building the Twin on my own computer for an hour also sounds like a hassle.",
+  "would_change_my_mind": "Nothing at a monthly price. A one-time payment of a few dollars, or a free Twin that works on my phone without the long build.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

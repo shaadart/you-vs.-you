@@ -1,0 +1,13 @@
+{
+  "id": "P008",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I already pay for Chess.com and use Game Review after my losses, so a second subscription for the same thing is hard to justify. The free app sounds fun and I might try my Twin once, but I would not pay monthly for it.",
+  "objection": "I already pay for Chess.com Game Review. Playing a bot of myself or a legend is a try-once novelty, and an hour of building on my own computer is a hassle on a phone commute.",
+  "would_change_my_mind": "Proof that the weekly drills from my own games fix my recurring mistakes better than Game Review does, and a free trial month to see it.",
+  "price_too_cheap": 1.5,
+  "price_cheap": 3,
+  "price_expensive": 6,
+  "price_too_expensive": 10
+}

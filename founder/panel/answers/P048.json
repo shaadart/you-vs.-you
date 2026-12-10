@@ -1,0 +1,13 @@
+{
+  "id": "P048",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "I already pay for Chess.com and earn about $3,000 a year, so $5.99 a month is real money for me. The free app might be fun to try, but I would not pay for weekly drills when Lichess gives me so much free.",
+  "objection": "Lichess gives me everything for free, and I already pay for Chess.com Game Review. Why add a third thing that costs money?",
+  "would_change_my_mind": "A price under about $1.50 a month in my local currency, or proof that the weekly drills fix my blunders better than Game Review does.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P074",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "convenience",
+  "reason": "I only play on my phone, and an hour of building on a computer for the Twin is a wall. I already pay for Chess.com Game Review, and $5.99 a month is a lot when I earn about $2,000 a year.",
+  "objection": "The Twin gets built on a computer and I only have my phone. Even if I did the free part, I'm not paying $6 a month on top of Chess.com.",
+  "would_change_my_mind": "Build the Twin on the phone or in the cloud with no computer, and sell the paid plan at about a dollar or two a month.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

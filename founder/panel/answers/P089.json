@@ -1,0 +1,13 @@
+{
+  "id": "P089",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "convenience",
+  "reason": "I play on my laptop at weekends, but the Twin gets built on my own computer for about an hour, and the free Android app doesn't seem to do that part. I'd try it free from a Reddit link, probably drop it within a week, and never pay $5.99 a month for it.",
+  "objection": "I have to build it on a computer? I only play on my phone. Even if I do the hour-long build, I can't see why I'd pay a monthly fee on top of the free app.",
+  "would_change_my_mind": "Build the Twin on the phone, or in the cloud in a few minutes. Make the weekly drill free, or a one-off price of about $15.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 6,
+  "price_too_expensive": 10
+}

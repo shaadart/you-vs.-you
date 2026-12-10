@@ -1,0 +1,13 @@
+{
+  "id": "P096",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "I'd install the free app for sure, it sounds fun to play myself. But $6 a month is a lot on my budget and I'd drop it in a week like every other chess tool, so no sub.",
+  "objection": "Even though it says games stay on my device, I don't love giving my username to some random app, and a month of weekly drills isn't worth $5.99 when Lichess is free.",
+  "would_change_my_mind": "A much cheaper price, around $1-2 a month, or a one-time purchase.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

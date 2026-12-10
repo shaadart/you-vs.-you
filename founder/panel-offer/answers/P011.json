@@ -1,0 +1,13 @@
+{
+  "id": "P011",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I play blitz on my phone in breaks and never study, so weekly drills on my own mistakes is homework I won't do. Lichess already gives me analysis for free and I'd just use that.",
+  "objection": "Lichess gives me everything for free, and I don't study anyway. Paying to be told my own mistakes again sounds like a chore.",
+  "would_change_my_mind": "If the drills were quick, a few minutes on my phone in a break, and I could see the Twin was clearly better than Lichess's free analysis.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 4,
+  "price_too_expensive": 8
+}

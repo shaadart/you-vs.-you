@@ -1,0 +1,96 @@
+id,segment,behaviour,too_cheap,cheap,expensive,too_expensive
+P001,Club player or amateur coach,Already pays for Chess.com,1,2,4,6
+P002,"Working adult improver (US, UK, EU)",Course buyer,1.5,3,6,10
+P003,"Working adult improver (US, UK, EU)","Plays for fun, not study",1,2,4,6
+P004,"Student or early-career player (India, SE Asia, LatAm)","Plays for fun, not study",0.5,1,2.5,4
+P005,"Working adult improver (US, UK, EU)",Already pays for Chess.com,1,2.5,5,8
+P006,Club player or amateur coach,Course buyer,1,3,6,10
+P008,"Working adult improver (US, UK, EU)",Already pays for Chess.com,1.5,3,6,10
+P009,"Student or early-career player (India, SE Asia, LatAm)",Already pays for Chess.com,0.5,1.5,3,5
+P011,"Student or early-career player (India, SE Asia, LatAm)",Already pays for Chess.com,1,2,4,7
+P012,Casual adult who plays daily blitz for fun,"Plays for fun, not study",1,2,4,6
+P013,"Student or early-career player (India, SE Asia, LatAm)",Data nerd,0.5,1.5,3.5,6
+P014,"Working adult improver (US, UK, EU)",Free-only Lichess loyalist,1,2,4,6
+P015,Casual adult who plays daily blitz for fun,Free-only Lichess loyalist,0,0,2,4
+P016,"Student or early-career player (India, SE Asia, LatAm)",Coach-led,0.5,1.5,3,5
+P017,Casual adult who plays daily blitz for fun,Coach-led,1,3,6,10
+P018,Casual adult who plays daily blitz for fun,Free-only Lichess loyalist,0.5,1,3,5
+P019,"Working adult improver (US, UK, EU)",Free-only Lichess loyalist,1,2,4,6
+P020,"Working adult improver (US, UK, EU)",Tries every new chess app,1,2.5,5,8
+P021,Casual adult who plays daily blitz for fun,Data nerd,1.5,3,6,10
+P022,"Student or early-career player (India, SE Asia, LatAm)",Data nerd,0.99,2,4,7
+P023,Casual adult who plays daily blitz for fun,Coach-led,1,2.5,5,9
+P024,"Student or early-career player (India, SE Asia, LatAm)",Free-only Lichess loyalist,0.5,1,3,5
+P025,"Working adult improver (US, UK, EU)",Data nerd,1,2.5,5,9
+P026,"Working adult improver (US, UK, EU)",Tries every new chess app,1,2.5,5,9
+P027,"Student or early-career player (India, SE Asia, LatAm)",Coach-led,0.5,1.5,3,5
+P028,"Working adult improver (US, UK, EU)",Tries every new chess app,1,2.5,5,8
+P029,"Student or early-career player (India, SE Asia, LatAm)",Data nerd,0.5,1.5,3,5
+P030,"Working adult improver (US, UK, EU)",Free-only Lichess loyalist,1,2,4,6
+P031,"Working adult improver (US, UK, EU)",Free-only Lichess loyalist,1,2,4,7
+P032,Casual adult who plays daily blitz for fun,Course buyer,1,2.5,5,9
+P033,"Student or early-career player (India, SE Asia, LatAm)",Tries every new chess app,0.5,1,2.5,4
+P034,"Working adult improver (US, UK, EU)",Already pays for Chess.com,1.5,3,7,12
+P035,"Student or early-career player (India, SE Asia, LatAm)",Already pays for Chess.com,0.5,1,2.5,4
+P036,Club player or amateur coach,Already pays for Chess.com,1,2.5,5,8
+P037,"Working adult improver (US, UK, EU)",Already pays for Chess.com,1,2.5,5,9
+P038,"Working adult improver (US, UK, EU)",Already pays for Chess.com,1,2.5,6,10
+P039,"Working adult improver (US, UK, EU)",Already pays for Chess.com,1,3,6,12
+P040,Casual adult who plays daily blitz for fun,Data nerd,1,3,6,10
+P041,"Student or early-career player (India, SE Asia, LatAm)",Free-only Lichess loyalist,0,0,1.5,3
+P042,"Working adult improver (US, UK, EU)",Already pays for Chess.com,1,3,6,10
+P043,Casual adult who plays daily blitz for fun,Coach-led,1.5,3,7,12
+P044,"Working adult improver (US, UK, EU)",Course buyer,1,3,6,10
+P045,"Student or early-career player (India, SE Asia, LatAm)","Plays for fun, not study",0.5,1,3,5
+P046,"Student or early-career player (India, SE Asia, LatAm)",Free-only Lichess loyalist,0.5,1,2.5,4
+P047,"Working adult improver (US, UK, EU)",Already pays for Chess.com,1.5,3,6,10
+P048,"Student or early-career player (India, SE Asia, LatAm)",Already pays for Chess.com,0.5,1.5,3,5
+P049,Casual adult who plays daily blitz for fun,Free-only Lichess loyalist,0,0,2,4
+P050,Club player or amateur coach,Data nerd,1.5,3,6,12
+P051,"Working adult improver (US, UK, EU)",Free-only Lichess loyalist,1,2,4,6
+P052,Club player or amateur coach,Tries every new chess app,1,2,5,9
+P053,"Student or early-career player (India, SE Asia, LatAm)","Plays for fun, not study",0.2,0.8,2,3
+P054,Club player or amateur coach,Course buyer,1,2,4,7
+P055,"Student or early-career player (India, SE Asia, LatAm)",Free-only Lichess loyalist,0.5,1,3,5
+P056,"Working adult improver (US, UK, EU)",Free-only Lichess loyalist,1,2,4,6
+P057,"Working adult improver (US, UK, EU)",Data nerd,1.5,3,6,10
+P058,"Student or early-career player (India, SE Asia, LatAm)",Free-only Lichess loyalist,0.5,1,2,4
+P059,"Student or early-career player (India, SE Asia, LatAm)",Already pays for Chess.com,0.5,1.5,3,5
+P060,Casual adult who plays daily blitz for fun,Free-only Lichess loyalist,0.5,1,3,5
+P061,"Student or early-career player (India, SE Asia, LatAm)",Already pays for Chess.com,0.5,1.5,3,5
+P062,"Working adult improver (US, UK, EU)",Already pays for Chess.com,1,2.5,5,9
+P063,"Working adult improver (US, UK, EU)",Course buyer,1.5,3,6,10
+P064,"Working adult improver (US, UK, EU)","Plays for fun, not study",1,2,4,7
+P065,"Working adult improver (US, UK, EU)","Plays for fun, not study",1,2.5,6,10
+P066,"Student or early-career player (India, SE Asia, LatAm)",Course buyer,1,2,4,7
+P067,Club player or amateur coach,Free-only Lichess loyalist,0,0,2,4
+P068,"Working adult improver (US, UK, EU)",Coach-led,1,3,6,10
+P069,"Student or early-career player (India, SE Asia, LatAm)","Plays for fun, not study",0.5,1,3,5
+P070,"Working adult improver (US, UK, EU)",Free-only Lichess loyalist,1,2,4,6
+P071,Casual adult who plays daily blitz for fun,Already pays for Chess.com,1.5,3,6,10
+P072,"Working adult improver (US, UK, EU)",Coach-led,1.5,3,8,14
+P073,"Student or early-career player (India, SE Asia, LatAm)",Free-only Lichess loyalist,0.5,1.5,3,5
+P074,"Student or early-career player (India, SE Asia, LatAm)",Already pays for Chess.com,0.5,1.5,3,5
+P076,Casual adult who plays daily blitz for fun,Tries every new chess app,1.5,3,6,10
+P077,"Student or early-career player (India, SE Asia, LatAm)",Free-only Lichess loyalist,0.5,1,2,4
+P078,Casual adult who plays daily blitz for fun,Tries every new chess app,1,2,5,9
+P079,Casual adult who plays daily blitz for fun,"Plays for fun, not study",1,2,4,7
+P080,"Student or early-career player (India, SE Asia, LatAm)","Plays for fun, not study",1,2,4,6
+P081,"Student or early-career player (India, SE Asia, LatAm)","Plays for fun, not study",0.5,1.5,3,5
+P082,"Working adult improver (US, UK, EU)","Plays for fun, not study",1,2,5,9
+P083,Casual adult who plays daily blitz for fun,Course buyer,1,2.5,5,8
+P084,Casual adult who plays daily blitz for fun,Tries every new chess app,1,2.5,5,8
+P085,"Working adult improver (US, UK, EU)",Already pays for Chess.com,1,2.5,5,8
+P086,Casual adult who plays daily blitz for fun,"Plays for fun, not study",1,2,5,9
+P087,Club player or amateur coach,Already pays for Chess.com,1,3,6,10
+P088,"Working adult improver (US, UK, EU)",Tries every new chess app,1,3,8,15
+P089,"Working adult improver (US, UK, EU)",Tries every new chess app,1,3,6,10
+P090,"Student or early-career player (India, SE Asia, LatAm)","Plays for fun, not study",0.5,1,3,5
+P091,"Working adult improver (US, UK, EU)",Tries every new chess app,1,2.5,6,12
+P093,"Working adult improver (US, UK, EU)",Coach-led,1.5,3,8,15
+P094,"Working adult improver (US, UK, EU)","Plays for fun, not study",1,2,4,7
+P095,Club player or amateur coach,Data nerd,1,2.5,5,9
+P096,"Student or early-career player (India, SE Asia, LatAm)",Tries every new chess app,0.5,1.5,3,5
+P098,Club player or amateur coach,"Plays for fun, not study",1,2,5,8
+P099,Casual adult who plays daily blitz for fun,Already pays for Chess.com,1,3,8,14
+P100,"Student or early-career player (India, SE Asia, LatAm)",Course buyer,1,2,4,7

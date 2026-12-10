@@ -1,0 +1,13 @@
+{
+  "id": "P099",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I already pay for Chess.com and use Game Review after losses, so I get my mistakes explained there. Playing a bot of my own flaws doesn't sound like it fixes anything; I know what I blunder.",
+  "objection": "Why pay six bucks a month for something that overlaps with what Chess.com Diamond already does? I'd try the free app once at most, and an hour of setup before I even see it is a lot.",
+  "would_change_my_mind": "Seeing it show me one real pattern in my own games that Game Review missed, and a drill that clearly raised my rating, before I pay anything.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 8,
+  "price_too_expensive": 14
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P081",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I play blitz for fun and never study, so a weekly drill from my games is not something I would open. The free Twin sounds fun to try once, but I would not pay $6 a month out of $9k a year for it.",
+  "objection": "Will this actually make me better, or is it a gimmick? Playing a bot of my own mistakes sounds cool, but I do not see why paying monthly fixes my rating drop.",
+  "would_change_my_mind": "Proof from real players that their rating went up after a month, plus a much lower price like $1-2 a month.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

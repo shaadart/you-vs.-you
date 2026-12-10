@@ -1,0 +1,13 @@
+{
+  "id": "P029",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "The free app already gives me the Twin and the stats on my own games, which is the part I care about. I would not pay $5.99 a month for weekly drills when I can export my PGNs and dig through them myself.",
+  "objection": "Does a bot that copies my mistakes actually make me better, or is it a gimmick? A $5.99 monthly fee is a lot on my budget for something I cannot prove works.",
+  "would_change_my_mind": "Measured proof that people's ratings went up after using it, or a much lower price, around $1 to $2 a month or a cheap one-time payment.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

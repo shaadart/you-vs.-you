@@ -1,0 +1,13 @@
+{
+  "id": "P012",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I already pay for Chess.com and Game Review after losses already shows me my mistakes. Playing a bot that copies my own habits sounds like practicing my flaws, not fixing them.",
+  "objection": "Why would I want to play against myself? I know my own mistakes. Chess.com Game Review already points them out, and I don't want a second thing to learn or a tool that runs on my own computer for an hour.",
+  "would_change_my_mind": "Evidence from a friend in my Discord with a similar rating who gained rating from the weekly drills, or a free trial week of the five-position drills that shows me a real repeated mistake I had not noticed.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 4,
+  "price_too_expensive": 8
+}

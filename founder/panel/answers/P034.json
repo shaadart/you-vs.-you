@@ -1,0 +1,13 @@
+{
+  "id": "P034",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I already pay for Chess.com Diamond and use Game Review after losses, so a second subscription for drills from my own games overlaps with what I have. I'd install the free app and try the Twin once, but I doubt I'd pay $5.99 a month.",
+  "objection": "Chess.com already analyzes my losses. I don't believe a bot copying my mistakes teaches me more than a review of them. It also takes an hour to build on my own computer, so I'd likely play it once and forget it.",
+  "would_change_my_mind": "Proof that replaying my own costly decisions raised ratings for players like me, plus a free trial month of the weekly drills.",
+  "price_too_cheap": 1.5,
+  "price_cheap": 3,
+  "price_expensive": 7,
+  "price_too_expensive": 12
+}

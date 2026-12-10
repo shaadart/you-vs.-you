@@ -1,0 +1,13 @@
+{
+  "id": "P084",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'd probably install the free app out of curiosity and play my Twin a few times, but I drop most chess tools within a week and I already get free analysis on Lichess. $5.99 a month for weekly drills is another subscription I'd forget to use.",
+  "objection": "Building the Twin takes an hour on my own computer, and after the novelty wears off I won't open it again. I can't see why I'd pay monthly for it.",
+  "would_change_my_mind": "A one-time purchase around $10-15, or a free tier that already includes the weekly drill from my games.",
+  "price_too_cheap": 1,
+  "price_cheap": 2.5,
+  "price_expensive": 5,
+  "price_too_expensive": 8
+}

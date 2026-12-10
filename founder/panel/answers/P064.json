@@ -1,0 +1,13 @@
+{
+  "id": "P064",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I play blitz on my phone in breaks and never study, so a weekly drill is not something I'd open. The free app might be a fun look, but I'm not paying $6 a month for it.",
+  "objection": "Another subscription for something I'd use twice. I don't study, and a bot that copies my mistakes sounds more like homework than fun.",
+  "would_change_my_mind": "The free Twin has to be fun on its own, and my Discord friends would have to be playing theirs. Then maybe a one-off price, not a subscription.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 7
+}

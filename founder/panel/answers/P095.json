@@ -1,0 +1,13 @@
+{
+  "id": "P095",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I'd probably try the free app out of curiosity, but I wouldn't pay $5.99 a month. I already get my stats and weaknesses from Lichess and Chess.com for free, and I can export my own PGNs.",
+  "objection": "An hour of CPU time to build a bot of me, and then I pay monthly for weekly drills I can mostly get from my own game analysis. I can't tell it would make me a better player, and I don't know if the Twin is accurate.",
+  "would_change_my_mind": "A free Twin that I can check against my own games, with a clear accuracy number, followed by drills that fix a real weakness in my rating range. Or a one-time price instead of a subscription.",
+  "price_too_cheap": 1,
+  "price_cheap": 2.5,
+  "price_expensive": 5,
+  "price_too_expensive": 9
+}

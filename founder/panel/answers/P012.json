@@ -1,0 +1,13 @@
+{
+  "id": "P012",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I play blitz on my phone for fun and never study, so a weekly drill and month-to-month progress charts are not something I'd use. The free part sounds a bit interesting but I'm not paying six bucks a month for it.",
+  "objection": "Another subscription for something that wants me to study, and I don't study. Building the Twin on my own computer for an hour sounds like a chore too.",
+  "would_change_my_mind": "If the free Twin worked on my phone with no hour-long setup, and I could just play it for fun, I'd try it, but I still wouldn't pay monthly.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 6
+}

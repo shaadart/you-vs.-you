@@ -1,0 +1,13 @@
+{
+  "id": "P097",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I play 10-minute games on my phone during my commute and I'd try the free app once, maybe the legend bots. I don't finish the courses I already buy, so a subscription for weekly drills would sit unused.",
+  "objection": "The Twin is built on my own computer and takes about an hour. I play on my phone, so that is a lot of effort. And I'd pay $6 a month for drills I'd probably ignore.",
+  "would_change_my_mind": "If the Twin built on my phone in minutes and the drills were short enough to fit in a commute, I'd consider a yearly plan at a lower price.",
+  "price_too_cheap": 8,
+  "price_cheap": 20,
+  "price_expensive": 40,
+  "price_too_expensive": 70
+}

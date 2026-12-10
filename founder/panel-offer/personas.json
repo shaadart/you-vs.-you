@@ -1,0 +1,222 @@
+[
+ {
+  "id": "P001",
+  "name": "Ada",
+  "age": 18,
+  "segment": "Student or early-career player (India, SE Asia, LatAm)",
+  "income": 2000,
+  "behaviour": "Tries every new chess app",
+  "behaviour_how": "Installs new chess tools from Reddit or YouTube and drops most within a week.",
+  "objection": "I don't want my games uploaded anywhere",
+  "habit": "you are in a chess Discord with friends"
+ },
+ {
+  "id": "P002",
+  "name": "Marcus",
+  "age": 21,
+  "segment": "Student or early-career player (India, SE Asia, LatAm)",
+  "income": 12000,
+  "behaviour": "Plays for fun, not study",
+  "behaviour_how": "Plays blitz on the phone in breaks and never studies.",
+  "objection": "I don't want my games uploaded anywhere",
+  "habit": "you are in a chess Discord with friends"
+ },
+ {
+  "id": "P003",
+  "name": "Felix",
+  "age": 18,
+  "segment": "Working adult improver (US, UK, EU)",
+  "income": 102000,
+  "behaviour": "Plays for fun, not study",
+  "behaviour_how": "Plays blitz on the phone in breaks and never studies.",
+  "objection": "Will this actually make me better, or is it a gimmick?",
+  "habit": "you play on a laptop at weekends"
+ },
+ {
+  "id": "P004",
+  "name": "Nico",
+  "age": 26,
+  "segment": "Working adult improver (US, UK, EU)",
+  "income": 54000,
+  "behaviour": "Data nerd",
+  "behaviour_how": "Exports PGNs, reads stats sites, likes seeing numbers about their own play.",
+  "objection": "Will this actually make me better, or is it a gimmick?",
+  "habit": "you are in a chess Discord with friends"
+ },
+ {
+  "id": "P005",
+  "name": "Min",
+  "age": 36,
+  "segment": "Working adult improver (US, UK, EU)",
+  "income": 81000,
+  "behaviour": "Already pays for Chess.com",
+  "behaviour_how": "Has a Chess.com Diamond or Gold membership and uses Game Review after losses.",
+  "objection": "Another subscription, no thanks",
+  "habit": "you play on a laptop at weekends"
+ },
+ {
+  "id": "P006",
+  "name": "Aria",
+  "age": 51,
+  "segment": "Casual adult who plays daily blitz for fun",
+  "income": 71000,
+  "behaviour": "Tries every new chess app",
+  "behaviour_how": "Installs new chess tools from Reddit or YouTube and drops most within a week.",
+  "objection": "Another subscription, no thanks",
+  "habit": "you play 10-minute games on your phone during your commute"
+ },
+ {
+  "id": "P007",
+  "name": "Maeve",
+  "age": 46,
+  "segment": "Student or early-career player (India, SE Asia, LatAm)",
+  "income": 0,
+  "behaviour": "Free-only Lichess loyalist",
+  "behaviour_how": "Refuses to pay for chess software; uses Lichess analysis and puzzles.",
+  "objection": "I have to build it on a computer? I only play on my phone",
+  "habit": "you post your games on r/chess for advice now and then"
+ },
+ {
+  "id": "P008",
+  "name": "June",
+  "age": 21,
+  "segment": "Casual adult who plays daily blitz for fun",
+  "income": 46000,
+  "behaviour": "Already pays for Chess.com",
+  "behaviour_how": "Has a Chess.com Diamond or Gold membership and uses Game Review after losses.",
+  "objection": "I don't want my games uploaded anywhere",
+  "habit": "you play on a laptop at weekends"
+ },
+ {
+  "id": "P009",
+  "name": "Elle",
+  "age": 37,
+  "segment": "Working adult improver (US, UK, EU)",
+  "income": 82000,
+  "behaviour": "Coach-led",
+  "behaviour_how": "Has or had a human coach and follows their homework.",
+  "objection": "Playing legends' bots sounds fun but I'd try it once",
+  "habit": "you play on a laptop at weekends"
+ },
+ {
+  "id": "P010",
+  "name": "Kofi",
+  "age": 26,
+  "segment": "Casual adult who plays daily blitz for fun",
+  "income": 69000,
+  "behaviour": "Data nerd",
+  "behaviour_how": "Exports PGNs, reads stats sites, likes seeing numbers about their own play.",
+  "objection": "I have to build it on a computer? I only play on my phone",
+  "habit": "you play 10-minute games on your phone during your commute"
+ },
+ {
+  "id": "P011",
+  "name": "Priya",
+  "age": 33,
+  "segment": "Working adult improver (US, UK, EU)",
+  "income": 115000,
+  "behaviour": "Plays for fun, not study",
+  "behaviour_how": "Plays blitz on the phone in breaks and never studies.",
+  "objection": "Lichess gives me everything for free",
+  "habit": "you post your games on r/chess for advice now and then"
+ },
+ {
+  "id": "P012",
+  "name": "Fatima",
+  "age": 47,
+  "segment": "Working adult improver (US, UK, EU)",
+  "income": 85000,
+  "behaviour": "Already pays for Chess.com",
+  "behaviour_how": "Has a Chess.com Diamond or Gold membership and uses Game Review after losses.",
+  "objection": "Why would I want to play against myself? I know my own mistakes",
+  "habit": "you are in a chess Discord with friends"
+ },
+ {
+  "id": "P013",
+  "name": "Nadia",
+  "age": 23,
+  "segment": "Club player or amateur coach",
+  "income": 56000,
+  "behaviour": "Course buyer",
+  "behaviour_how": "Buys Chessable courses on sale and rarely finishes them.",
+  "objection": "Lichess gives me everything for free",
+  "habit": "you play on a laptop at weekends"
+ },
+ {
+  "id": "P014",
+  "name": "Sara",
+  "age": 43,
+  "segment": "Student or early-career player (India, SE Asia, LatAm)",
+  "income": 7000,
+  "behaviour": "Already pays for Chess.com",
+  "behaviour_how": "Has a Chess.com Diamond or Gold membership and uses Game Review after losses.",
+  "objection": "Why would I want to play against myself? I know my own mistakes",
+  "habit": "you watch chess YouTube most evenings"
+ },
+ {
+  "id": "P015",
+  "name": "Seth",
+  "age": 18,
+  "segment": "Club player or amateur coach",
+  "income": 94000,
+  "behaviour": "Course buyer",
+  "behaviour_how": "Buys Chessable courses on sale and rarely finishes them.",
+  "objection": "Playing legends' bots sounds fun but I'd try it once",
+  "habit": "you are in a chess Discord with friends"
+ },
+ {
+  "id": "P016",
+  "name": "Esme",
+  "age": 23,
+  "segment": "Casual adult who plays daily blitz for fun",
+  "income": 36000,
+  "behaviour": "Free-only Lichess loyalist",
+  "behaviour_how": "Refuses to pay for chess software; uses Lichess analysis and puzzles.",
+  "objection": "Will this actually make me better, or is it a gimmick?",
+  "habit": "you lost 40 rating points this month and are frustrated"
+ },
+ {
+  "id": "P017",
+  "name": "Celine",
+  "age": 32,
+  "segment": "Working adult improver (US, UK, EU)",
+  "income": 118000,
+  "behaviour": "Already pays for Chess.com",
+  "behaviour_how": "Has a Chess.com Diamond or Gold membership and uses Game Review after losses.",
+  "objection": "Lichess gives me everything for free",
+  "habit": "you watch chess YouTube most evenings"
+ },
+ {
+  "id": "P018",
+  "name": "Andre",
+  "age": 20,
+  "segment": "Student or early-career player (India, SE Asia, LatAm)",
+  "income": 10000,
+  "behaviour": "Free-only Lichess loyalist",
+  "behaviour_how": "Refuses to pay for chess software; uses Lichess analysis and puzzles.",
+  "objection": "I have to build it on a computer? I only play on my phone",
+  "habit": "you lost 40 rating points this month and are frustrated"
+ },
+ {
+  "id": "P019",
+  "name": "Selin",
+  "age": 18,
+  "segment": "Working adult improver (US, UK, EU)",
+  "income": 89000,
+  "behaviour": "Coach-led",
+  "behaviour_how": "Has or had a human coach and follows their homework.",
+  "objection": "Will this actually make me better, or is it a gimmick?",
+  "habit": "you play 10-minute games on your phone during your commute"
+ },
+ {
+  "id": "P020",
+  "name": "Levi",
+  "age": 52,
+  "segment": "Student or early-career player (India, SE Asia, LatAm)",
+  "income": 11000,
+  "behaviour": "Free-only Lichess loyalist",
+  "behaviour_how": "Refuses to pay for chess software; uses Lichess analysis and puzzles.",
+  "objection": "Another subscription, no thanks",
+  "habit": "you play 10-minute games on your phone during your commute"
+ }
+]

@@ -1,0 +1,103 @@
+{
+ "n": 100,
+ "seed": 916936,
+ "customer": {
+  "business": "You vs. You: a chess app that builds a bot of how you play (your Twin) from your own Chess.com or Lichess games, plus bots of historical legends",
+  "target": "Adult online chess players rated roughly 800-2000 who play several games a week on Chess.com or Lichess and want to improve",
+  "where": "online, worldwide (English-speaking; US, UK, India, Europe)",
+  "age": [
+   16,
+   55
+  ],
+  "segments": [
+   {
+    "name": "Student or early-career player (India, SE Asia, LatAm)",
+    "share": 0.3,
+    "income": [
+     0,
+     12000
+    ]
+   },
+   {
+    "name": "Working adult improver (US, UK, EU)",
+    "share": 0.4,
+    "income": [
+     40000,
+     120000
+    ]
+   },
+   {
+    "name": "Casual adult who plays daily blitz for fun",
+    "share": 0.2,
+    "income": [
+     30000,
+     90000
+    ]
+   },
+   {
+    "name": "Club player or amateur coach",
+    "share": 0.1,
+    "income": [
+     25000,
+     150000
+    ]
+   }
+  ],
+  "behaviours": [
+   {
+    "name": "Already pays for Chess.com",
+    "share": 0.22,
+    "how": "Has a Chess.com Diamond or Gold membership and uses Game Review after losses."
+   },
+   {
+    "name": "Free-only Lichess loyalist",
+    "share": 0.2,
+    "how": "Refuses to pay for chess software; uses Lichess analysis and puzzles."
+   },
+   {
+    "name": "Course buyer",
+    "share": 0.12,
+    "how": "Buys Chessable courses on sale and rarely finishes them."
+   },
+   {
+    "name": "Tries every new chess app",
+    "share": 0.12,
+    "how": "Installs new chess tools from Reddit or YouTube and drops most within a week."
+   },
+   {
+    "name": "Data nerd",
+    "share": 0.1,
+    "how": "Exports PGNs, reads stats sites, likes seeing numbers about their own play."
+   },
+   {
+    "name": "Plays for fun, not study",
+    "share": 0.16,
+    "how": "Plays blitz on the phone in breaks and never studies."
+   },
+   {
+    "name": "Coach-led",
+    "share": 0.08,
+    "how": "Has or had a human coach and follows their homework."
+   }
+  ],
+  "objections": [
+   "Chess.com already has bots and Game Review",
+   "Why would I want to play against myself? I know my own mistakes",
+   "Lichess gives me everything for free",
+   "I have to build it on a computer? I only play on my phone",
+   "Will this actually make me better, or is it a gimmick?",
+   "I don't want my games uploaded anywhere",
+   "Another subscription, no thanks",
+   "Playing legends' bots sounds fun but I'd try it once"
+  ],
+  "habits": [
+   "you play 10-minute games on your phone during your commute",
+   "you watch chess YouTube most evenings",
+   "you lost 40 rating points this month and are frustrated",
+   "you play on a laptop at weekends",
+   "you are in a chess Discord with friends",
+   "you post your games on r/chess for advice now and then"
+  ]
+ },
+ "pitch": "You vs. You: play against yourself.\nGive it your Chess.com or Lichess username. It learns how you actually play from your own past games and builds your Twin, a bot that makes your moves, including your habits and your usual mistakes.\nPlay your Twin, see where it and you differ, and replay the decisions that cost you games. Also play bots of Morphy, Capablanca and Tal, and guess a legend's move each day.\nFree: Android app and a desktop app (Windows, Mac, Linux). The Twin is built on your own computer (about an hour for 2,000 games); your games stay on your device. Share your Twin with friends by link.\nPlus, US$5.99 a month or $39.99 a year: a fresh weekly drill from your latest games, your Twin updated automatically, progress compared month to month, sync across devices."
+}

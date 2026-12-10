@@ -1,0 +1,13 @@
+{
+  "id": "P035",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I already pay for Chess.com Diamond and use Game Review after losses, so I get my mistakes shown for free. Why would I play against myself? I know my own mistakes. And $6 a month is too much on $1,000 a year.",
+  "objection": "I already know my own mistakes and Game Review shows them. Playing a copy of myself will not teach me anything new, and the Plus price is too much for what I earn.",
+  "would_change_my_mind": "Proof, from a free try with my own games, that it finds a habit Chess.com Game Review missed, and a Plus price under about $1 a month.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 2.5,
+  "price_too_expensive": 4
+}

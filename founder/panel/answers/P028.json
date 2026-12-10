@@ -1,0 +1,13 @@
+{
+  "id": "P028",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'd probably install the free app out of curiosity, play my Twin a couple of times and then drop it like most chess tools I try. I already pay for enough subscriptions, and I can't see myself using this weekly.",
+  "objection": "Another subscription for something I'd use for a week. An hour of building on my own computer also sounds like a hassle, and I doubt a bot of me teaches me much beyond what Chess.com's game review already does.",
+  "would_change_my_mind": "A one-time purchase instead of a subscription, or a clear example showing the Twin and replays found a habit I really fixed and moved my rating.",
+  "price_too_cheap": 1,
+  "price_cheap": 2.5,
+  "price_expensive": 5,
+  "price_too_expensive": 8
+}

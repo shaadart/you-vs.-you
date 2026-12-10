@@ -711,12 +711,15 @@ body[data-route="start"] .tabbar { display: none; }
 .nw { white-space: nowrap; }
 #bots-open-label { margin-top: 14px; }
 .nw.fresh { color: var(--machine); }
-/* a link someone sent you, pasted: one line, the field and its button */
-.paste-row { display: flex; gap: 12px; align-items: center; margin-top: 14px; }
-.paste-row input { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 4px;
-  background: var(--surface); color: var(--ink); font: 400 16px/1 var(--serif); }
-.paste-row input::placeholder { color: var(--ink-3); font-style: italic; }
-.paste-row .quiet { flex: none; }
+/* finding: one field above the lists */
+.find { margin: 18px 0 8px; }
+.find input { width: 100%; height: 52px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 4px;
+  background: var(--surface); color: var(--ink); font: 400 17px/1 var(--serif); -webkit-appearance: none; appearance: none; }
+.find input::placeholder { color: var(--ink-3); font-style: italic; }
+.find input:focus-visible { outline-offset: 0; border-color: var(--machine); }
+.find-actions { margin-top: 6px; }
+.find-actions .row-link { width: 100%; background: none; border: 0; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.find-none { padding: 14px 0; font: italic 400 16px/1.5 var(--serif); color: var(--ink-2); }
 #s-link .ritual { padding-top: clamp(32px, 9vh, 96px); }
 #s-link .bio { max-width: 34ch; }
 #acct-as { margin: 10px 0 0; }

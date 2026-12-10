@@ -1,0 +1,13 @@
+{
+  "id": "P039",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already pay for Chess.com Diamond and use Game Review after losses, so a second $6 a month sub for something similar is a hard sell. The free app I would probably try once out of curiosity, but I would not pay.",
+  "objection": "Will this actually make me better, or is it a gimmick? Playing a bot that copies my mistakes sounds fun, but I already know I hang pieces, and I do not see how it teaches me to stop. Chess.com already shows me where I went wrong.",
+  "would_change_my_mind": "Evidence that people who used the drills gained rating points, or a free month where the weekly drill from my games clearly found a pattern Game Review missed.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 6,
+  "price_too_expensive": 12
+}

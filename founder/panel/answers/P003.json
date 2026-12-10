@@ -1,0 +1,13 @@
+{
+  "id": "P003",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I play blitz on my phone in breaks and I don't study, so a weekly drill is homework I'd never do. The free app might get a download out of curiosity, but I wouldn't pay for Plus.",
+  "objection": "Another subscription for something I'd use twice. Building the Twin on my own computer takes an hour, and I mostly play on my phone.",
+  "would_change_my_mind": "If the free version showed me one clear thing I keep doing wrong in about a minute, on my phone, I might think about paying a one-off price.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 6
+}

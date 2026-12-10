@@ -1,0 +1,13 @@
+{
+  "id": "P024",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "Lichess already gives me analysis and puzzles for free, and I don't pay for chess software. The free app is enough to try once, but $5.99 a month is a lot when I earn about $1,000 a year.",
+  "objection": "I can already review my games on Lichess for free. Paying monthly for drills and sync is not something I'd do on my income.",
+  "would_change_my_mind": "",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

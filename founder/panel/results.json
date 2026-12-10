@@ -1,0 +1,244 @@
+{
+ "business": "You vs. You: a chess app that builds a bot of how you play (your Twin) from your own Chess.com or Lichess games, plus bots of historical legends",
+ "seed": 916936,
+ "dealt": 100,
+ "answered": 100,
+ "skipped": [],
+ "buys": 0,
+ "passes": 100,
+ "buy_rate": 0.0,
+ "by_segment": [
+  [
+   "Club player or amateur coach",
+   10,
+   0.0
+  ],
+  [
+   "Working adult improver (US, UK, EU)",
+   40,
+   0.0
+  ],
+  [
+   "Student or early-career player (India, SE Asia, LatAm)",
+   30,
+   0.0
+  ],
+  [
+   "Casual adult who plays daily blitz for fun",
+   20,
+   0.0
+  ]
+ ],
+ "by_behaviour": [
+  [
+   "Already pays for Chess.com",
+   22,
+   0.0
+  ],
+  [
+   "Course buyer",
+   12,
+   0.0
+  ],
+  [
+   "Plays for fun, not study",
+   16,
+   0.0
+  ],
+  [
+   "Data nerd",
+   10,
+   0.0
+  ],
+  [
+   "Free-only Lichess loyalist",
+   20,
+   0.0
+  ],
+  [
+   "Coach-led",
+   8,
+   0.0
+  ],
+  [
+   "Tries every new chess app",
+   12,
+   0.0
+  ]
+ ],
+ "by_income": [
+  [
+   "$42,000 to $69,000",
+   33,
+   0.0
+  ],
+  [
+   "under $42,000",
+   33,
+   0.0
+  ],
+  [
+   "$69,000 and up",
+   34,
+   0.0
+  ]
+ ],
+ "why_not": [
+  [
+   "habit",
+   31,
+   [
+    "I already pay for Chess.com Diamond and use Game Review after my losses. The free app is fine to try, but $5.99 a month on top of that is not happening.",
+    "I'd probably download the free app and try the Twin out of curiosity, but I wouldn't pay $6 a month. Chess.com already gives me bots and Game Review, and I buy Chessable courses on sale and never finish them, so I know I'd let a subscription sit unused."
+   ],
+   [
+    "P001",
+    "P002"
+   ]
+  ],
+  [
+   "need",
+   30,
+   [
+    "I'd download the free version to poke at the stats and see where the Twin differs from me, since I like numbers on my own play. But I already export PGNs and read Lichess insights, and I don't need a monthly drill on top of that.",
+    "I already pay for Chess.com and use Game Review after my losses, so a second subscription for the same thing is hard to justify. The free app sounds fun and I might try my Twin once, but I would not pay monthly for it."
+   ],
+   [
+    "P007",
+    "P008"
+   ]
+  ],
+  [
+   "price",
+   28,
+   [
+    "I earn nothing and I just play blitz on my phone for fun, I never study. The free app might be fun to try with my Discord friends, but I'm not paying a subscription for drills.",
+    "On $30k a year I do not pay a monthly sub for chess. Lichess already gives me analysis and games free, and I would try the free app and probably stop there."
+   ],
+   [
+    "P004",
+    "P006"
+   ]
+  ],
+  [
+   "convenience",
+   10,
+   [
+    "The Twin has to be built on a computer for about an hour, and I only play on my phone. I'd maybe try the free app, but I wouldn't pay $5.99 for something I can't even set up from my phone.",
+    "I only play on my phone and the Twin has to be built on a computer for an hour. I already pay for Chess.com and use Game Review after losses, so I would not add a second subscription."
+   ],
+   [
+    "P021",
+    "P042"
+   ]
+  ],
+  [
+   "trust",
+   1,
+   [
+    "I'd probably download the free app out of curiosity, but I wouldn't pay. My coach already gives me homework from my games, and I'm not convinced a bot copying my mistakes makes me better rather than just being a fun gimmick."
+   ],
+   [
+    "P093"
+   ]
+  ]
+ ],
+ "why_yes": [],
+ "flip": [
+  "Seeing my friends' Twins in the Discord and the weekly drill actually fixing a habit I keep repeating, for under $3 a month.",
+  "Proof that replaying my own costly decisions actually raised people's rating, like a before and after, plus a free trial month so I can see the weekly drills are good.",
+  "If the free version showed me one clear thing I keep doing wrong in about a minute, on my phone, I might think about paying a one-off price.",
+  "If the Twin could be built on my phone quickly and the paid part was a one-time tiny price, or friends in my Discord were all using it.",
+  "Proof that the Twin spots my recurring mistakes better than Game Review does, shown on my own games for free, or a Plus price low enough to count as an impulse buy.",
+  "A one-time price under about $20 for the weekly drills, or a free trial that showed me one mistake I keep repeating.",
+  "Seeing real, exportable numbers on how the Twin differs from me (opening and phase level), plus proof that the Twin actually matches my moves. Then a cheaper yearly price.",
+  "Proof that the weekly drills from my own games fix my recurring mistakes better than Game Review does, and a free trial month to see it.",
+  "A much lower price, around $1 to $2 a month or a one-time fee. Or proof that it finds my habits better than Game Review does.",
+  "A clear, proven result that the weekly drills from my own games raised ratings for players like me, plus a one-time price on sale, like a Chessable course.",
+  "If it let me drop my Chess.com membership, or if the free version already gave me one drill from my losses that actually fixed a repeating mistake.",
+  "If the free Twin worked on my phone with no hour-long setup, and I could just play it for fun, I'd try it, but I still wouldn't pay monthly.",
+  "Proof, such as before-and-after rating data from real users, that the paid drills raise ratings, plus a price of about $2 a month or a cheap one-time unlock.",
+  "The paid features would have to be free, or a one-time price of about $10 for everything.",
+  "Build the Twin on the phone in a few minutes and make the weekly drill free.",
+  "Proof that it finds my real recurring weaknesses better than my coach does, plus a price near $1-2 a month, or my coach recommending it.",
+  "My coach telling me to use it, or seeing it find a real pattern in my games that he had missed.",
+  "If the Plus features were free or a one-time small payment, and the Twin actually showed me my recurring mistakes better than Lichess analysis does.",
+  "Open source, with the sync and weekly drills kept fully local and free, and nothing of mine ever leaving my machine.",
+  "A one-time price under $20 and proof it works offline with nothing uploaded, plus a Twin that really feels like me after a quick test.",
+  "Build the Twin on my phone, or in the cloud, without a computer. Then a free trial where I see exactly where my Twin and I differ in my own games.",
+  "Real numbers showing the weekly drills raise rating, a free trial month, or a student price around $2 a month.",
+  "My coach saying it helped, or seeing proof that people who used the weekly drills gained rating points.",
+  "A free trial of the Plus features that shows the weekly drill finding a recurring mistake I hadn't noticed in my own games, with real numbers I can export.",
+  "Proof that training against my Twin actually raised someone's rating, plus a free trial month of the drills.",
+  "A price around $1-2 a month, or my coach telling me the weekly drills are worth it.",
+  "A one-time purchase instead of a subscription, or a clear example showing the Twin and replays found a habit I really fixed and moved my rating.",
+  "Measured proof that people's ratings went up after using it, or a much lower price, around $1 to $2 a month or a cheap one-time payment.",
+  "Proof that replaying my own costly decisions raised ratings for people like me, and the weekly drill included in the free version.",
+  "Proof that Twin-based drills raise ratings, plus the drill feature made free or a one-time price under $15.",
+  "A one-time price under $20 with no subscription, or a free tier that already includes the weekly drill.",
+  "A much lower price, like $1-2 a month or regional pricing, plus proof that the drills fix my own mistakes better than Lichess does.",
+  "Proof that replaying my own costly decisions raised ratings for players like me, plus a free trial month of the weekly drills.",
+  "Proof, from a free try with my own games, that it finds a habit Chess.com Game Review missed, and a Plus price under about $1 a month.",
+  "Proof, like a few people on r/chess showing a rating gain from it, plus a drill that clearly beats Chess.com's own review and costs under $3 a month.",
+  "A free trial that showed a weekly drill from my own games finding a mistake pattern Game Review never flagged, and a lower price like $2.99.",
+  "Seeing real evidence that the weekly drills from my own games raise ratings, or a much lower price or a bundle that replaces something I already pay for.",
+  "Evidence that people who used the drills gained rating points, or a free month where the weekly drill from my games clearly found a pattern Game Review missed.",
+  "A free trial of the weekly drill showing a real pattern in my games that I had not seen, with numbers I can check against my own PGN export.",
+  "Build the Twin from my username on the phone, or in the cloud, with no computer. Then a free trial of the weekly drill.",
+  "My coach says the replay of my losing decisions is worth using, or the drills turn out to match what he assigns me for less than $3 a month.",
+  "Proof that the replayed decisions actually fixed my rating, like a real r/chess user showing a gain, or a one-time price under $20.",
+  "Nothing at a monthly price. A one-time payment of a few dollars, or a free Twin that works on my phone without the long build.",
+  "Proof from real players that the weekly drills raised their rating, plus a price under about $1 a month or a student/regional price.",
+  "Build the Twin on the phone, or in the cloud in a few minutes, and let me try the free version with no computer before I decide on any subscription.",
+  "A price under about $1.50 a month in my local currency, or proof that the weekly drills fix my blunders better than Game Review does.",
+  "A free tier that shows concrete stats from my games, like which openings and move types cost me points, plus a published check that the Twin really matches my move choices. Then a weekly drill built from my own blunders could be worth paying for.",
+  "A one-time price with no subscription, or proof from friends that the weekly drills raised their rating.",
+  "Proof that the weekly drills from my own games actually raise my rating, or a one-time purchase instead of a subscription.",
+  "A free tier that includes the Twin and the replay of my mistakes, with a paid plan at about $1 a month.",
+  "Proof that the weekly drills from my own games raise my rating, such as a free month or a one-time price.",
+  "Proof that the weekly drill from my own games fixes my mistakes better than Lichess puzzles, plus a price near $1-2 a month.",
+  "A free trial of the paid tier that shows concrete stats on my own recurring mistakes, such as which openings and move types cost me games, which Chess.com doesn't show me. Evidence that drilling on my Twin's differences raises my rating would also do it.",
+  "A one-time price under $5, or the weekly drill and auto-updated Twin being free.",
+  "Proof that the weekly drills fix my actual repeated mistakes better than Chess.com, and a much lower price, like $1-2 a month.",
+  "The Twin builds on my phone in a few minutes and the weekly drills from my games are free.",
+  "A real free tier with the weekly drill included, or a price under $2 a month. Or proof that it fixes my mistakes better than Game Review.",
+  "Proof the Twin really plays like me, not just a generic bot, and a clear gap it fills that Chess.com Game Review doesn't, for something like $2-3 a month.",
+  "Seeing it point out a leak in my games that I hadn't noticed, or a free trial of the weekly drill that actually fixes something I lose with.",
+  "The free Twin has to be fun on its own, and my Discord friends would have to be playing theirs. Then maybe a one-off price, not a subscription.",
+  "Proof, such as a short example, that the weekly drills measurably raise ratings for people who only play 10-minute games, and that the Twin builds quickly on a phone without needing a computer.",
+  "Build the Twin inside the Android app, or in the cloud, in a few minutes, with a free trial that shows my own mistakes first.",
+  "The Twin builds on my phone and the weekly drill is free.",
+  "My coach saying it's useful, plus clear proof that nothing leaves my computer, and a free tier good enough to show me a real weakness before I pay.",
+  "A fully free version with no account that I could try on my phone in a minute, with proof my games never leave the device.",
+  "Evidence that Twin drills raise ratings, or the weekly drill and month-to-month progress moved into the free tier.",
+  "Using the free Twin and seeing it really play like me and show a habit I didn't know I had. Then maybe the annual price if it was clearly more useful than Game Review.",
+  "Build the Twin on the phone in a few minutes, and let my coach see the drills.",
+  "A much lower price, around $1 to $2 a month or a student or regional price, and clear proof that the drills beat free Lichess puzzles.",
+  "Build the Twin on the phone or in the cloud with no computer, and sell the paid plan at about a dollar or two a month.",
+  "Evidence that people who used the drills gained rating points, or a one-time price of about $20 with no subscription.",
+  "Proof, from a few real users, that the weekly drills raised their rating, plus a free trial month with the drills so I can see it work on my own games first.",
+  "If the weekly drill from my own games were free or under about $1 a month, and I could see it clearly beat Lichess's own tools.",
+  "Proof that the weekly drills from my own games actually raised my rating, or a one-time price under about $10.",
+  "If it was clear it only reads my public games and keeps nothing, and the free version showed me in one minute why I lost those 40 points without any studying.",
+  "Proof from real players that their rating went up after a month, plus a much lower price like $1-2 a month.",
+  "A free trial where the weekly drill from my own games fixed one real habit and I could see my rating go up.",
+  "A one-time purchase around $10-15, or a free tier that already includes the weekly drill from my games.",
+  "Proof, from other players, that replaying my Twin's differences raised their rating, plus a Plus price under about $3 a month or a free trial I could judge for myself.",
+  "Build the Twin on the phone in a few minutes from my username, and let the free app be fun on its own.",
+  "Build the Twin on the phone, or in the cloud, in a few minutes. Then show me it beats Game Review at fixing my actual repeat mistakes.",
+  "A free trial where the drills from my own games fix a specific habit and I see my rating go up over a month or two.",
+  "Build the Twin on the phone, or in the cloud in a few minutes. Make the weekly drill free, or a one-off price of about $15.",
+  "If the Twin built in a couple of minutes on my phone and I could play it right away for free, I would probably try it. I still would not pay.",
+  "Proof that replaying my own costly mistakes made someone's rating go up, plus a free tier that keeps the weekly drill.",
+  "A one-time price under about $20 with everything working offline and no account, and proof that it never uploads my games.",
+  "Evidence from real players that the weekly drills raised their rating, or my coach saying he'd use it with me.",
+  "If my friends in the Discord all had Twins and we played each other's by link, and the Twin built on my phone in a few minutes, I might pay a one-time few dollars.",
+  "A free Twin that I can check against my own games, with a clear accuracy number, followed by drills that fix a real weakness in my rating range. Or a one-time price instead of a subscription.",
+  "A much cheaper price, around $1-2 a month, or a one-time purchase.",
+  "If the Twin built on my phone in minutes and the drills were short enough to fit in a commute, I'd consider a yearly plan at a lower price.",
+  "Seeing it show me one real pattern in my own games that Game Review missed, and a drill that clearly raised my rating, before I pay anything.",
+  "Build the Twin on my phone or in the cloud in a few minutes, and a free tier that is actually useful."
+ ],
+ "purchases_first_month_per_buyer": null,
+ "price_answers": 100
+}

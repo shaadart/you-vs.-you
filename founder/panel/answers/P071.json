@@ -1,0 +1,13 @@
+{
+  "id": "P071",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I already pay for Chess.com Diamond and use Game Review after losses, so the paid tier is another subscription doing a lot of what I already get. The free app is kind of interesting to try, but I wouldn't pay for it.",
+  "objection": "I already pay for Chess.com. Another $6 a month for weekly drills and syncing doesn't beat Game Review and puzzles. Also an hour of my laptop crunching to build the bot, and I don't know if it plays like me.",
+  "would_change_my_mind": "Using the free Twin and seeing it really play like me and show a habit I didn't know I had. Then maybe the annual price if it was clearly more useful than Game Review.",
+  "price_too_cheap": 1.5,
+  "price_cheap": 3,
+  "price_expensive": 6,
+  "price_too_expensive": 10
+}

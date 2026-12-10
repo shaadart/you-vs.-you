@@ -1,0 +1,13 @@
+{
+  "id": "P003",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I play blitz on my phone for fun and I never study, so weekly drills on my own mistakes is homework I would not do. The free Twin sounds like a fun thing to try once, but I would not pay for the drills.",
+  "objection": "Will this actually make me better, or is it a gimmick? And I would not open it every week anyway. Also the Twin needs my laptop and an hour of processing, and I mostly play on my phone.",
+  "would_change_my_mind": "If the drills showed up on my phone as quick blitz-length puzzles from my own games with no setup, and the free blind test convinced me the Twin plays like me.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 4,
+  "price_too_expensive": 8
+}

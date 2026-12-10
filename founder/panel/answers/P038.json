@@ -1,0 +1,13 @@
+{
+  "id": "P038",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already pay for Chess.com Diamond and use Game Review after losses, so that covers my post-game analysis. The free app is worth a look for the Twin idea, but I wouldn't add another subscription on top.",
+  "objection": "Chess.com already gives me review and lessons. I don't believe a bot that copies my mistakes will help me improve more than that, and the legend bots are a try-once novelty.",
+  "would_change_my_mind": "Seeing real evidence that the weekly drills from my own games raise ratings, or a much lower price or a bundle that replaces something I already pay for.",
+  "price_too_cheap": 1,
+  "price_cheap": 2.5,
+  "price_expensive": 6,
+  "price_too_expensive": 10
+}

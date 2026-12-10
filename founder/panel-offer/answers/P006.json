@@ -1,0 +1,13 @@
+{
+  "id": "P006",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'd probably try the free Twin and the legend bots, since free is my thing, then drop it within a week like most chess tools. I play 10-minute blitz on my phone on the commute and don't do drills, so paying for five weekly positions I'd never sit down for doesn't fit.",
+  "objection": "I install these things and forget them. I'd pay for a drill pass I never open, and the Twin building on a computer for an hour is already more effort than I'll give it.",
+  "would_change_my_mind": "If the drills showed up on my phone as quick commute-sized puzzles from my own blitz losses, with no computer step, I might pay the $2.99.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 4,
+  "price_too_expensive": 7
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P014",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I already pay for Chess.com and Game Review after my losses does the job. I know my own mistakes; I don't need a bot that copies them.",
+  "objection": "Why would I want to play against myself? Game Review already shows me my errors, and Chess.com Diamond is already my chess spend for the year.",
+  "would_change_my_mind": "A free trial week showing me a repeated mistake that Game Review never flagged.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.0,
+  "price_expensive": 3.5,
+  "price_too_expensive": 6.0
+}

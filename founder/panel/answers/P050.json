@@ -1,0 +1,13 @@
+{
+  "id": "P050",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I'd try the free app out of curiosity, but I already export my PGNs and read my own stats. Paying $6 a month to play a copy of my own mistakes doesn't beat the free analysis I already have on Lichess.",
+  "objection": "Why would I want to play against myself? I know my own mistakes. Show me the numbers on where I leak rating, and tell me how the Twin is checked against my real play before I trust it.",
+  "would_change_my_mind": "A free tier that shows concrete stats from my games, like which openings and move types cost me points, plus a published check that the Twin really matches my move choices. Then a weekly drill built from my own blunders could be worth paying for.",
+  "price_too_cheap": 1.5,
+  "price_cheap": 3,
+  "price_expensive": 6,
+  "price_too_expensive": 12
+}

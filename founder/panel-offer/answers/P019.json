@@ -1,0 +1,13 @@
+{
+  "id": "P019",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "My coach already gives me homework from my own games, and I mostly play on my phone, so a setup that wants my computer and an hour of crunching doesn't fit my week. I'd try the free Twin maybe, but I wouldn't pay for drills when my coach does that.",
+  "objection": "Will this actually make me better, or is it a gimmick? Playing a copy of myself sounds fun, but five positions a week isn't obviously better than what my coach already tells me to work on.",
+  "would_change_my_mind": "Proof that the drills fixed a repeated mistake for someone at my rating, plus the full pass working on my phone without a computer, or my coach saying it's worth using.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 8,
+  "price_too_expensive": 15
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P043",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I'd download the free app and try it once, because a bot of my own mistakes is a fun idea. My coach already gives me homework from my games, so I don't need a $6 a month drill service on top of that.",
+  "objection": "I already have a coach for finding my mistakes. I don't believe a bot that copies me will teach me more than he does, and I'd stop opening it after a week or two.",
+  "would_change_my_mind": "My coach says the replay of my losing decisions is worth using, or the drills turn out to match what he assigns me for less than $3 a month.",
+  "price_too_cheap": 1.5,
+  "price_cheap": 3,
+  "price_expensive": 7,
+  "price_too_expensive": 12
+}

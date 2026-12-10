@@ -1,0 +1,13 @@
+{
+  "id": "P008",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I already pay for Chess.com Diamond and use Game Review after losses, so I don't need another review tool. I'd maybe try the free Twin out of curiosity, but I wouldn't pay for the pass.",
+  "objection": "I don't want my games uploaded anywhere, and an hour of my laptop crunching to build it is a lot of effort when Game Review already tells me my mistakes.",
+  "would_change_my_mind": "Seeing that the free Twin really plays like me and that drills catch a repeated mistake Chess.com Game Review misses, with nothing leaving my laptop.",
+  "price_too_cheap": 0.99,
+  "price_cheap": 1.99,
+  "price_expensive": 4.99,
+  "price_too_expensive": 8
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P016",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "values",
+  "reason": "I don't pay for chess software, Lichess gives me analysis and puzzles for free. The free Twin sounds fun to try, but I'd stay on the free part and not pay for the pass.",
+  "objection": "Will five drills a week on my own games actually make me better, or is it a gimmick I could get from Lichess analysis for nothing?",
+  "would_change_my_mind": "Seeing my own real games turn up a repeated mistake I didn't know about, for free, before I'm asked to pay.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 3,
+  "price_too_expensive": 5
+}

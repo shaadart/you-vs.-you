@@ -1,0 +1,13 @@
+{
+  "id": "P019",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "Lichess already gives me free analysis and puzzles, and I don't pay for chess software. I might try the free app for curiosity, but $5.99 a month for drills I can approximate with Lichess is a no.",
+  "objection": "I don't want my games uploaded anywhere, and a subscription with sync across devices sounds like exactly that, even if the Twin is built locally.",
+  "would_change_my_mind": "Open source, with the sync and weekly drills kept fully local and free, and nothing of mine ever leaving my machine.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 6
+}

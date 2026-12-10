@@ -1,0 +1,13 @@
+{
+  "id": "P018",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I only play on my phone and Lichess analysis is free, so I'm not paying for chess software. The free legends on Android might get a look, but the paid part is a no.",
+  "objection": "Building the Twin needs a computer and I don't have one I use for chess. Why pay when Lichess gives me analysis and puzzles for free?",
+  "would_change_my_mind": "If the whole thing, Twin building and drills, ran on my phone and the drills were free or nearly free.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1,
+  "price_expensive": 2,
+  "price_too_expensive": 3
+}

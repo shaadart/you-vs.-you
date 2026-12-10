@@ -1,0 +1,13 @@
+{
+  "id": "P020",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "Lichess already gives me analysis and puzzles for free, and I do not pay for chess stuff. The free Twin and legend bots on my phone sound fine, but the paid drills I can live without.",
+  "objection": "Another thing to pay for when Lichess is free. I play on my phone, and the Twin is built on a computer that takes an hour. I am not sure the drills tell me more than Lichess's own mistake review.",
+  "would_change_my_mind": "If the weekly drills were free, or cost under a dollar, and worked from my phone alone.",
+  "price_too_cheap": 0.2,
+  "price_cheap": 0.6,
+  "price_expensive": 1.5,
+  "price_too_expensive": 2.5
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P017",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "I already work with a coach and he gives me homework from my games, so a bot copying my own mistakes feels like a gimmick. I'd maybe install the free app to look, but I wouldn't pay six dollars a month for it.",
+  "objection": "Why would I play against myself? I already know my mistakes, and my coach tells me what to fix. A weekly drill from some app doesn't replace that.",
+  "would_change_my_mind": "My coach telling me to use it, or seeing it find a real pattern in my games that he had missed.",
+  "price_too_cheap": 1,
+  "price_cheap": 3,
+  "price_expensive": 6,
+  "price_too_expensive": 10
+}

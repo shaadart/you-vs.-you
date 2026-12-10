@@ -1,0 +1,13 @@
+{
+  "id": "P093",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "trust",
+  "reason": "I'd probably download the free app out of curiosity, but I wouldn't pay. My coach already gives me homework from my games, and I'm not convinced a bot copying my mistakes makes me better rather than just being a fun gimmick.",
+  "objection": "Playing a copy of my own bad habits sounds cute, but where is the proof it actually improves anyone's rating? Also an hour of local processing for my games is a hassle.",
+  "would_change_my_mind": "Evidence from real players that the weekly drills raised their rating, or my coach saying he'd use it with me.",
+  "price_too_cheap": 1.5,
+  "price_cheap": 3,
+  "price_expensive": 8,
+  "price_too_expensive": 15
+}

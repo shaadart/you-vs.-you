@@ -1,0 +1,13 @@
+{
+  "id": "P100",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "convenience",
+  "reason": "I only play on my phone and the Twin gets built on a computer for an hour. That is already too much work for something I would try once. And $6 a month is real money when I make $6k a year.",
+  "objection": "I have to build it on a computer? I only play on my phone. I also never finish stuff I buy, so a subscription would just sit there.",
+  "would_change_my_mind": "Build the Twin on my phone or in the cloud in a few minutes, and a free tier that is actually useful.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 7
+}

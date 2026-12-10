@@ -134,7 +134,11 @@ the native plugin are both present.
 - **The bot document** gained two optional fields, `opens` ("1.e4") and `opens_share`
   (0–100), so a link shows the bot's taste before anything is downloaded. Rules check both
   (`tests/js/cloud_check.mjs`).
-- **Desktop:** not yet. The desktop never signs in, and following there needs the server to
+- **Finding** (Bots, one field): narrows your Twin, your bots, followed bots and legends by
+  name; a pasted link opens that bot (phone); a Lichess username with no match offers
+  *Build NAME's bot*, which opens + on Lichess with the name filled in. It never lists
+  strangers' bots: they are unlisted until verified players can list their own (iteration 4).
+- **Desktop:** following is not there yet. The desktop never signs in, and following there needs the server to
   store bots; it waits for iteration 2 of this round ("finding").
 
 ## Owner's answers (2026-12-07)

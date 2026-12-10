@@ -1,0 +1,13 @@
+{
+  "id": "P015",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'd try the free Twin and the Morphy bot once, maybe show it in Discord, then go back to playing on Lichess. I buy Chessable courses on sale and don't finish them, so I don't trust myself to actually do weekly drills.",
+  "objection": "I'd just not use it after the first week. Also an hour of my computer crunching games and I'm not sure it feels like me anyway.",
+  "would_change_my_mind": "Seeing a friend in my Discord get a clear 'you keep doing this' result from the free blind test, so I know the drills find something real.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 4,
+  "price_too_expensive": 8
+}

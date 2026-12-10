@@ -1,0 +1,13 @@
+{
+  "id": "P053",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "I make about $1,000 a year, so $6 a month is not happening for something I'd play for fun. Lichess is free and I already play there.",
+  "objection": "Lichess gives me everything for free. I don't study, so a weekly drill is wasted on me, and $6 a month is a lot where I live.",
+  "would_change_my_mind": "A free tier that includes the Twin and the replay of my mistakes, with a paid plan at about $1 a month.",
+  "price_too_cheap": 0.2,
+  "price_cheap": 0.8,
+  "price_expensive": 2,
+  "price_too_expensive": 3
+}

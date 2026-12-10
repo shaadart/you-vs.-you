@@ -1,0 +1,13 @@
+{
+  "id": "P036",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already pay for Chess.com Diamond and use Game Review after my losses, so I'm not adding another $6 a month. The free app I'd maybe try once out of curiosity, but that's not a purchase.",
+  "objection": "Chess.com already has bots and Game Review. A bot that copies my mistakes sounds fun for ten minutes, but I don't see how it makes me better than what I already pay for.",
+  "would_change_my_mind": "Proof, like a few people on r/chess showing a rating gain from it, plus a drill that clearly beats Chess.com's own review and costs under $3 a month.",
+  "price_too_cheap": 1,
+  "price_cheap": 2.5,
+  "price_expensive": 5,
+  "price_too_expensive": 8
+}

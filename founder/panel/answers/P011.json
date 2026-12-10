@@ -1,0 +1,13 @@
+{
+  "id": "P011",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "I already pay for Chess.com and $6 a month is a real chunk on $11k a year. The free app is fine to try, but I would not stack a second subscription on top of what I have.",
+  "objection": "I already get Game Review from Chess.com after my losses. Why pay again for something that mostly shows me my own mistakes? Building the Twin also takes an hour on my own computer, and I don't know if my old laptop can handle it.",
+  "would_change_my_mind": "If it let me drop my Chess.com membership, or if the free version already gave me one drill from my losses that actually fixed a repeating mistake.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 7
+}

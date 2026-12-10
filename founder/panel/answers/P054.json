@@ -1,0 +1,13 @@
+{
+  "id": "P054",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "Playing a bot of myself is a fun gimmick, and the free app is worth a look. But I already get analysis and puzzles free on Lichess, and I never finish the Chessable courses I buy. I wouldn't pay a monthly fee for drills I'd skip.",
+  "objection": "Lichess gives me everything for free. I don't see why I'd pay $5.99 a month for weekly drills, since I already have the free analysis and puzzles.",
+  "would_change_my_mind": "Proof that the weekly drills from my own games raise my rating, such as a free month or a one-time price.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 7
+}

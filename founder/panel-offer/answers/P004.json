@@ -1,0 +1,13 @@
+{
+  "id": "P004",
+  "buys": true,
+  "purchases_first_month": 1,
+  "reason_code": "price",
+  "reason": "Three bucks with a refund promise is a no-brainer for a stats nerd. I'd build the free Twin first, and if it feels like me I'd pay to see the weekly mistake drills and the month-vs-month numbers.",
+  "objection": "Is a bot that copies my mistakes actually going to make me better, or is it just a neat gimmick? Five drills a week might also be too few to change anything.",
+  "would_change_my_mind": "If the Twin failed the blind test and felt generic, or if the free tier showed no real stats on my own play, I would skip the pass.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 2.99,
+  "price_expensive": 8,
+  "price_too_expensive": 15
+}

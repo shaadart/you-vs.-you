@@ -1,0 +1,13 @@
+{
+  "id": "P001",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already pay for Chess.com Diamond and use Game Review after my losses. The free app is fine to try, but $5.99 a month on top of that is not happening.",
+  "objection": "Chess.com already has bots and Game Review. I don't see what Plus gives me that I'm not already paying for.",
+  "would_change_my_mind": "Seeing my friends' Twins in the Discord and the weekly drill actually fixing a habit I keep repeating, for under $3 a month.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 6
+}

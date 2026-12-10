@@ -1,0 +1,13 @@
+{
+  "id": "P062",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I already pay for Chess.com Diamond and use Game Review after losses, so I'd try the free app out of curiosity but I wouldn't add another $5.99 a month on top. The free version covers what I'd want anyway.",
+  "objection": "I already pay for Chess.com and Game Review. Another subscription for drills I can probably get there is hard to justify, and a free Twin that runs on my own machine for an hour sounds like a hassle on a phone commute.",
+  "would_change_my_mind": "Proof the Twin really plays like me, not just a generic bot, and a clear gap it fills that Chess.com Game Review doesn't, for something like $2-3 a month.",
+  "price_too_cheap": 1,
+  "price_cheap": 2.5,
+  "price_expensive": 5,
+  "price_too_expensive": 9
+}

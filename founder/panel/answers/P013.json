@@ -1,0 +1,13 @@
+{
+  "id": "P013",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "price",
+  "reason": "The free app already does what I would try first: build my Twin from my games and show where it differs from me. I would not pay $5.99 a month on about $9,000 a year when Lichess and Chess.com already give me stats for free.",
+  "objection": "Will a bot that copies my mistakes actually make me better, or is it a gimmick? Nothing here proves the weekly drills improve my rating.",
+  "would_change_my_mind": "Proof, such as before-and-after rating data from real users, that the paid drills raise ratings, plus a price of about $2 a month or a cheap one-time unlock.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 3.5,
+  "price_too_expensive": 6
+}

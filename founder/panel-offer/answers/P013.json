@@ -1,0 +1,13 @@
+{
+  "id": "P013",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "need",
+  "reason": "The free part is what I'd try: my Twin and the blind test cost nothing. The 30-day pass is $2.99 for drills on my own mistakes, but Lichess already gives me game analysis for free and I never finish what I buy.",
+  "objection": "I don't know if the drills would show me anything Lichess's free analysis doesn't. I also buy courses on sale and then don't finish them, so I'd probably let the pass sit unused.",
+  "would_change_my_mind": "Seeing a sample drill set built from my own games that points out a repeated mistake I didn't already know about, before I pay.",
+  "price_too_cheap": 0.5,
+  "price_cheap": 1.5,
+  "price_expensive": 4,
+  "price_too_expensive": 8
+}

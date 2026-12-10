@@ -1,0 +1,52 @@
+{
+  "business": "You vs. You: the 30-day pass, India first paid test. All money in INR.",
+  "unit": "30-day pass",
+  "price": 149,
+  "variable": [
+    {
+      "label": "Payment gateway fee, 2% of ₹149 (illustrative rate from docs/APP_LAUNCH_PLAN.md, not a quote)",
+      "cost": 2.98
+    },
+    {
+      "label": "18% GST on the gateway fee (same source)",
+      "cost": 0.54
+    },
+    {
+      "label": "Expected refunds under the money-back promise: 20% claim rate (estimate, no data) x ₹149",
+      "cost": 29.8
+    }
+  ],
+  "fixed_monthly": [
+    {
+      "label": "Firebase Spark plan (free tier; target ₹0, idea.md)",
+      "cost": 0
+    },
+    {
+      "label": "Hosting of releases and the web page (GitHub releases, Firebase Hosting free tier; target ₹0)",
+      "cost": 0
+    }
+  ],
+  "startup": [
+    {
+      "label": "First-month discretionary cash ceiling (idea.md; nothing committed yet)",
+      "cost": 500
+    }
+  ],
+  "days_per_month": 30,
+  "plan_per_day": 0.167,
+  "ramp_per_day": [
+    0,
+    0.167,
+    0.167,
+    0.167,
+    0.167,
+    0.167,
+    0.167,
+    0.167,
+    0.167,
+    0.167,
+    0.167,
+    0.167
+  ],
+  "_ramp_note": "Month 1 = December 2026 (volunteer gate, nothing sold). Months 2-12 = 5 passes a month: a target of 100 new free players a month x the 5% buy rate of the 20-buyer offer re-test (founder/panel-offer). The panel leans agreeable, so treat this as an upper bound. The 100-buyer panel case is 0 sales."
+}

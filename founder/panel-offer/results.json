@@ -1,0 +1,178 @@
+{
+ "business": "You vs. You: a chess app that builds a bot of how you play (your Twin) from your own Chess.com or Lichess games, plus bots of historical legends",
+ "seed": 916936,
+ "dealt": 20,
+ "answered": 20,
+ "skipped": [],
+ "buys": 1,
+ "passes": 19,
+ "buy_rate": 0.05,
+ "by_segment": [
+  [
+   "Working adult improver (US, UK, EU)",
+   8,
+   0.125
+  ],
+  [
+   "Student or early-career player (India, SE Asia, LatAm)",
+   6,
+   0.0
+  ],
+  [
+   "Casual adult who plays daily blitz for fun",
+   4,
+   0.0
+  ],
+  [
+   "Club player or amateur coach",
+   2,
+   0.0
+  ]
+ ],
+ "by_behaviour": [
+  [
+   "Data nerd",
+   2,
+   0.5
+  ],
+  [
+   "Tries every new chess app",
+   2,
+   0.0
+  ],
+  [
+   "Plays for fun, not study",
+   3,
+   0.0
+  ],
+  [
+   "Already pays for Chess.com",
+   5,
+   0.0
+  ],
+  [
+   "Free-only Lichess loyalist",
+   4,
+   0.0
+  ],
+  [
+   "Coach-led",
+   2,
+   0.0
+  ],
+  [
+   "Course buyer",
+   2,
+   0.0
+  ]
+ ],
+ "by_income": [
+  [
+   "$36,000 to $82,000",
+   7,
+   0.14285714285714285
+  ],
+  [
+   "under $36,000",
+   6,
+   0.0
+  ],
+  [
+   "$82,000 and up",
+   7,
+   0.0
+  ]
+ ],
+ "why_not": [
+  [
+   "need",
+   8,
+   [
+    "I play blitz for fun and never study, so weekly drills on my mistakes are not something I would do. The free Twin and the legend bots already cover what I would try.",
+    "I already pay for Chess.com Diamond and use Game Review after losses, so I don't need another review tool. I'd maybe try the free Twin out of curiosity, but I wouldn't pay for the pass."
+   ],
+   [
+    "P002",
+    "P008"
+   ]
+  ],
+  [
+   "habit",
+   7,
+   [
+    "I'd try the free Twin and the blind test for the fun of it, but I drop most chess tools within a week, so I wouldn't pay for a 30-day pass before I knew I'd still be using it. The free part already gives me what I wanted.",
+    "I play blitz on my phone for fun and I never study, so weekly drills on my own mistakes is homework I would not do. The free Twin sounds like a fun thing to try once, but I would not pay for the drills."
+   ],
+   [
+    "P001",
+    "P003"
+   ]
+  ],
+  [
+   "convenience",
+   2,
+   [
+    "I only play on my phone and the Twin has to be built on a computer, so I can't even start. And I use Lichess for free, I don't pay for chess stuff.",
+    "I only play on my phone, and the Twin gets built on a computer, so I would not even start. The stats on my own play sound fun, but I would not pay before I see the free Twin work for me."
+   ],
+   [
+    "P007",
+    "P010"
+   ]
+  ],
+  [
+   "values",
+   1,
+   [
+    "I don't pay for chess software, Lichess gives me analysis and puzzles for free. The free Twin sounds fun to try, but I'd stay on the free part and not pay for the pass."
+   ],
+   [
+    "P016"
+   ]
+  ],
+  [
+   "price",
+   1,
+   [
+    "Lichess already gives me analysis and puzzles for free, and I do not pay for chess stuff. The free Twin and legend bots on my phone sound fine, but the paid drills I can live without."
+   ],
+   [
+    "P020"
+   ]
+  ]
+ ],
+ "why_yes": [
+  [
+   "price",
+   1,
+   [
+    "Three bucks with a refund promise is a no-brainer for a stats nerd. I'd build the free Twin first, and if it feels like me I'd pay to see the weekly mistake drills and the month-vs-month numbers."
+   ],
+   [
+    "P004"
+   ]
+  ]
+ ],
+ "flip": [
+  "If my Twin felt really like me in the blind test and a friend in the Discord showed me a drill that caught a mistake I keep making, I'd pay ₹149.",
+  "If the drills showed up on my phone as quick blitz-length puzzles from my own games with no setup, and the free blind test convinced me the Twin plays like me.",
+  "A free demo showing the drills find a repeated mistake that Chess.com Game Review missed in my own games.",
+  "If the drills showed up on my phone as quick commute-sized puzzles from my own blitz losses, with no computer step, I might pay the $2.99.",
+  "Build the Twin on my phone, and keep everything I'd use free.",
+  "Seeing that the free Twin really plays like me and that drills catch a repeated mistake Chess.com Game Review misses, with nothing leaving my laptop.",
+  "My coach saying the weekly drills are useful, or seeing the repeated-mistake drills give real insight in a free sample.",
+  "Build the Twin on my phone, or show me a free Twin from my own games with real numbers about my habits first.",
+  "If the drills were quick, a few minutes on my phone in a break, and I could see the Twin was clearly better than Lichess's free analysis.",
+  "Evidence from a friend in my Discord with a similar rating who gained rating from the weekly drills, or a free trial week of the five-position drills that shows me a real repeated mistake I had not noticed.",
+  "Seeing a sample drill set built from my own games that points out a repeated mistake I didn't already know about, before I pay.",
+  "A free trial week showing me a repeated mistake that Game Review never flagged.",
+  "Seeing a friend in my Discord get a clear 'you keep doing this' result from the free blind test, so I know the drills find something real.",
+  "Seeing my own real games turn up a repeated mistake I didn't know about, for free, before I'm asked to pay.",
+  "The free blind test fooling me, and then a sample drill that finds a repeated mistake in my own games which Game Review never pointed out.",
+  "If the whole thing, Twin building and drills, ran on my phone and the drills were free or nearly free.",
+  "Proof that the drills fixed a repeated mistake for someone at my rating, plus the full pass working on my phone without a computer, or my coach saying it's worth using.",
+  "If the weekly drills were free, or cost under a dollar, and worked from my phone alone."
+ ],
+ "purchases_first_month_per_buyer": 1.0,
+ "price_answers": 20
+}

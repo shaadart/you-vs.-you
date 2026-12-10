@@ -1,0 +1,13 @@
+{
+  "id": "P091",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "habit",
+  "reason": "I'd install the free app, play Morphy once or twice and drop it within a week like most chess tools. I can't see paying monthly for something I'd barely open.",
+  "objection": "Building the Twin takes an hour of my computer's time, and after the novelty I doubt a bot of my own moves teaches me anything. I already get free analysis on Lichess.",
+  "would_change_my_mind": "Proof that replaying my own costly mistakes made someone's rating go up, plus a free tier that keeps the weekly drill.",
+  "price_too_cheap": 1,
+  "price_cheap": 2.5,
+  "price_expensive": 6,
+  "price_too_expensive": 12
+}

@@ -1,0 +1,13 @@
+{
+  "id": "P066",
+  "buys": false,
+  "purchases_first_month": 0,
+  "reason_code": "convenience",
+  "reason": "I play only on my phone, and the Twin gets built on a computer for about an hour. That is a hassle I will not do, and I do not have a good PC anyway. $6 a month is also too much when I already have free Lichess and YouTube.",
+  "objection": "I have to build it on a computer? I only play on my phone. Then I pay monthly for something I may drop in two weeks, like my Chessable courses.",
+  "would_change_my_mind": "Build the Twin inside the Android app, or in the cloud, in a few minutes, with a free trial that shows my own mistakes first.",
+  "price_too_cheap": 1,
+  "price_cheap": 2,
+  "price_expensive": 4,
+  "price_too_expensive": 7
+}
