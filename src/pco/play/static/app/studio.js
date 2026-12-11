@@ -3,10 +3,11 @@
 // measured. The page gives it a post and gets one back on save; it stores nothing itself.
 import * as P from "./posts.js";
 import * as C from "./cards.js";
+import * as V from "./voice.js";
 
 const $ = id => document.getElementById(id);
 const reduced = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-const MODES = ["write", "draw", "stickers", "colours", "words"];
+const MODES = ["write", "draw", "voice", "stickers", "colours", "words"];
 let s = null;  // the open studio
 
 // post: the post to change (a copy is made). ctx: { face, handle, rating, words, templates,
@@ -19,24 +20,29 @@ export function openStudio(post, ctx) {
   $("ps-done").textContent = ctx.isNew ? "Post" : "Save";
   notice(null);
   showGuides();
+  vcOpen();
   setMode("write");
 }
 // The face changed while the studio was away: draw with the new one.
+// the window changed size or the system went light or dark: draw the waveform again at its new size and ink
+export function redraw() { if (s?.vc && s.mode === "voice") vcDraw(); }
 export function refresh(ctx) { if (s) { Object.assign(s, ctx, { face: s.post.face || ctx.face }); render(); } }
 export const isOpen = () => !!s;
 export const dirty = () => !!(s && s.dirty);
 
 /* ------------------------------------------------------------ history */
+const state = () => JSON.stringify({ items: s.post.items, bg: s.post.bg, sign: s.post.sign, voice: s.post.voice || null });
 function snapshot() {
-  s.undo.push(JSON.stringify(s.post.items) + "\u0000" + s.post.bg + "\u0000" + s.post.sign);
+  s.undo.push(state());
   if (s.undo.length > 80) s.undo.shift();
   s.redo = []; s.dirty = true;
 }
 function restore(from, to) {
   if (!from.length) return;
-  to.push(JSON.stringify(s.post.items) + "\u0000" + s.post.bg + "\u0000" + s.post.sign);
-  const [items, bg, sign] = from.pop().split("\u0000");
-  s.post.items = JSON.parse(items); s.post.bg = bg; s.post.sign = sign === "true";
+  to.push(state());
+  const back = JSON.parse(from.pop());
+  s.post.items = back.items; s.post.bg = back.bg; s.post.sign = back.sign;
+  if (back.voice) s.post.voice = back.voice; else delete s.post.voice;
   s.sel = -1; s.editing = false; s.dirty = true;
   renderAll();
 }
@@ -54,8 +60,8 @@ function render() {
   P.paint(ctx, L.ops);
   if (!s.post.items.length) {  // an empty square says where to start, and never leaves with it
     ctx.save(); ctx.fillStyle = L.colours.fg + "8c"; ctx.textAlign = "center";
-    ctx.font = C.FONTS.serif(52); ctx.fillText("Start with words,", P.SIZE / 2, 500);
-    ctx.fillText("a drawing or your face.", P.SIZE / 2, 568); ctx.restore();
+    ctx.font = C.FONTS.serif(52); ctx.fillText("Start with words, a drawing,", P.SIZE / 2, 500);
+    ctx.fillText("your voice or your face.", P.SIZE / 2, 568); ctx.restore();
   }
   drawGuides(ctx);
   const b = s.boxes[s.sel];
@@ -199,6 +205,7 @@ function renderTools() {
   }));
   $("ps-sign").checked = s.post.sign;
   $("ps-sign-text").textContent = s.handle ? `Sign it @${s.handle}` : "Sign it";
+  if (s.mode === "voice") vcRender();
   if (s.mode === "stickers") renderStickers();
   if (s.mode === "words") renderWords();
 }
@@ -343,6 +350,185 @@ function renderWords() {
   }));
 }
 
+/* ------------------------------------------------------------ voice */
+// Record, stop, and the words follow: from the phone's own recognizer, from a computer's local
+// one while it records, or typed while it plays (slower if that helps). Then onto the square.
+const lang = () => (globalThis.navigator && navigator.language) || "en-US";
+let vcFrame = 0;
+function vcOpen() {
+  vcStop(true);
+  const v = s.post.voice;
+  s.vc = v ? { phase: "ready", id: v.id, ms: v.ms, mime: v.mime, levels: V.decodePeaks(v.peaks), words: v.words, title: v.title || "", blob: null, speed: 1, onSquare: true, pos: 1 }
+    : { phase: "idle", levels: [], ms: 0, words: "", speed: 1 };
+  $("vc-words").value = s.vc.words || "";
+  $("vc-title").value = s.vc.title || "";
+  vcStatus("");
+  vcSay(null);
+  if (v) V.getAudio(v.id).then(b => { if (s && s.vc.id === v.id && b) s.vc.blob = b; }).catch(() => {});
+}
+function vcSay(text, ok = false) { $("vc-notice").hidden = !text; $("vc-notice").textContent = text || ""; $("vc-notice").classList.toggle("ok", ok); }
+function vcStatus(text) { $("vc-status").textContent = text; }
+const css = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+function vcDraw() {
+  const cv = $("vc-wave"), dpr = Math.min(3, globalThis.devicePixelRatio || 1), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+  if (!w || !h) return;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const v = s.vc, playing = v.audio && !v.audio.paused, live = v.phase === "rec";
+  V.drawWave(cv.getContext("2d"), w, h, v.levels, { live, progress: v.pos ?? 1, dpr, colours: {
+    ink: css("--ink"), faint: css("--rule"), rest: css("--ink-3"), line: live ? css("--check") : v.phase === "ready" ? (playing ? css("--human") : css("--ink-2")) : null } });
+}
+// the waveform is the seek bar: tap or drag anywhere on it
+{
+  let seeking = false;
+  const seek = e => {
+    const v = s && s.vc;
+    if (!v || v.phase !== "ready") return;
+    v.pos = V.at(e, $("vc-wave"));
+    if (v.audio) v.audio.currentTime = v.pos * v.ms / 1000;
+    v.playMs = v.pos * v.ms;
+    $("vc-time").textContent = V.clock(v.playMs);
+    vcDraw();
+  };
+  $("vc-wave").addEventListener("pointerdown", e => { seeking = true; try { $("vc-wave").setPointerCapture(e.pointerId); } catch { /* fine */ } seek(e); });
+  $("vc-wave").addEventListener("pointermove", e => { if (seeking) seek(e); });
+  $("vc-wave").addEventListener("pointerup", () => { seeking = false; });
+  $("vc-wave").addEventListener("pointercancel", () => { seeking = false; });
+}
+function vcRender() {
+  const v = s.vc, rec = v.phase === "rec", ready = v.phase === "ready";
+  $("vc-rec").hidden = ready;
+  $("vc-rec").classList.toggle("on", rec);
+  $("vc-rec-t").textContent = rec ? "Stop" : "Record";
+  $("vc-rec").setAttribute("aria-label", rec ? "Stop recording" : "Record a voice note");
+  $("vc-play").hidden = $("vc-speed").hidden = $("vc-again").hidden = !ready;
+  $("vc-play").textContent = v.audio && !v.audio.paused ? "Pause" : "Play";
+  $("vc-speed").textContent = `${v.speed}×`;
+  $("vc-words-wrap").hidden = !ready && !(rec && v.live);
+  $("vc-use").hidden = !ready;
+  $("vc-use").lastChild.textContent = v.onSquare ? " Update it on the square" : " Put it on the square";
+  $("vc-time").textContent = V.clock(v.phase === "ready" && v.pos < 1 ? v.pos * v.ms : v.playMs ?? v.ms);
+  document.querySelector("#ps-panel-voice .vc-of").textContent = ` / ${ready ? V.clock(v.ms) : "1:30"}`;
+  $("vc-wave").classList.toggle("seek", ready);
+  vcDraw();
+}
+async function vcStart() {
+  if (!V.canRecord()) return vcSay("This window can't reach a microphone. Record on your phone, or open the app in your browser.");
+  vcSay(null);
+  const v = s.vc = { phase: "rec", levels: [], ms: 0, words: "", speed: 1 };
+  $("vc-words").value = "";
+  try {
+    v.rec = await V.record({
+      onLevel: (levels, ms) => { if (s?.vc !== v) return; v.levels = levels; v.ms = ms; $("vc-time").textContent = V.clock(ms); vcDraw(); },
+      onEnd: () => { if (s?.vc === v) vcStop(); },
+    });
+  } catch (e) { s.vc = { phase: "idle", levels: [], ms: 0, words: "", speed: 1 }; vcRender(); return vcSay(e.message || String(e)); }
+  // a computer with Chrome's local recognizer writes the words down as you speak
+  V.liveWords(lang()).then(r => {
+    if (!r || s?.vc !== v || v.phase !== "rec") return;
+    let heard = "";
+    r.onresult = e => {
+      let live = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) heard += e.results[i][0].transcript.trim() + " ";
+        else live += e.results[i][0].transcript;
+      }
+      $("vc-words").value = (heard + live).trim(); v.live = true; v.liveText = heard.trim();
+      $("vc-words-wrap").hidden = false; vcStatus("WRITTEN ON THIS COMPUTER");
+    };
+    r.onerror = () => {};
+    try { r.start(v.rec.track); } catch { try { r.start(); } catch { return; } }
+    v.recognizer = r;
+  });
+  vcRender();
+}
+async function vcStop(discard = false) {
+  const v = s && s.vc;
+  if (!v) return;
+  if (v.audio) { v.audio.pause(); URL.revokeObjectURL(v.audio.src); v.audio = null; }
+  cancelAnimationFrame(vcFrame);
+  if (v.phase !== "rec") return;
+  try { v.recognizer?.stop(); } catch { /* it had stopped */ }
+  if (discard) { v.rec.cancel(); s.vc = { phase: "idle", levels: [], ms: 0, words: "", speed: 1 }; return; }
+  const r = await v.rec.stop();
+  if (s?.vc !== v) return;
+  if (r.ms < 700) { s.vc = { phase: "idle", levels: [], ms: 0, words: "", speed: 1 }; vcRender(); return vcSay("That was too short to keep. Hold on a moment longer."); }
+  Object.assign(v, { phase: "ready", id: V.newVoiceId(), blob: r.blob, mime: r.mime, ms: r.ms, levels: r.levels, onSquare: false, pos: 1 });
+  vcRender();
+  // the phone writes down what it heard, once the note is whole
+  if (v.live) return;
+  vcStatus("WRITING DOWN YOUR WORDS");
+  try {
+    const t = await V.transcribe(r.pcm, lang());
+    if (s?.vc !== v) return;
+    if (!t) return vcStatus("TYPE ALONG AS IT PLAYS");
+    if (t.text && !$("vc-words").value.trim()) $("vc-words").value = t.text;
+    vcStatus(!t.text ? "NO WORDS HEARD. TYPE THEM IN" : t.onDevice ? "WRITTEN ON THIS PHONE" : "WRITTEN BY YOUR PHONE'S SPEECH SERVICE");
+  } catch { if (s?.vc === v) vcStatus("COULDN'T WRITE IT DOWN. TYPE IT IN"); }
+}
+$("vc-rec").addEventListener("click", () => (s.vc.phase === "rec" ? vcStop() : vcStart()));
+$("vc-again").addEventListener("click", () => { vcStop(true); s.vc = { phase: "idle", levels: [], ms: 0, words: "", speed: 1 }; $("vc-words").value = ""; vcStatus(""); vcRender(); });
+$("vc-speed").addEventListener("click", () => {
+  const v = s.vc; v.speed = v.speed === 1 ? 0.75 : v.speed === 0.75 ? 0.5 : 1;
+  if (v.audio) v.audio.playbackRate = v.speed;
+  vcRender();
+});
+$("vc-play").addEventListener("click", async () => {
+  const v = s.vc;
+  if (v.audio && !v.audio.paused) { v.audio.pause(); return vcRender(); }
+  if (!v.blob) v.blob = await V.getAudio(v.id).catch(() => null);
+  if (!v.blob) return vcSay("This note's sound isn't on this device.");
+  if (!v.audio) {
+    v.audio = await V.player(v.blob);
+    v.audio.onended = () => { v.playMs = null; v.pos = 1; cancelAnimationFrame(vcFrame); vcRender(); };
+  }
+  // from where the line is, or from the start once it has played through
+  v.audio.currentTime = (v.pos ?? 1) >= 0.995 ? 0 : v.pos * v.ms / 1000;
+  v.audio.playbackRate = v.speed;
+  await v.audio.play().catch(() => vcSay("This device couldn't play the note."));
+  const loop = () => {
+    if (!v.audio || v.audio.paused) return;
+    v.playMs = v.audio.currentTime * 1000;
+    v.pos = Math.min(1, v.playMs / Math.max(1, v.ms));
+    $("vc-time").textContent = V.clock(v.playMs);
+    vcDraw();
+    vcFrame = requestAnimationFrame(loop);
+  };
+  vcRender(); loop();
+});
+$("vc-words").addEventListener("input", () => { s.vc.words = $("vc-words").value; s.dirty = true; });
+$("vc-title").addEventListener("input", () => { s.vc.title = $("vc-title").value; s.dirty = true; });
+$("vc-use").addEventListener("click", async () => {
+  const v = s.vc;
+  if (v.phase !== "ready") return;
+  if (v.blob) { try { await V.putAudio(v.id, v.blob); } catch { return vcSay("This device is out of room for the sound. Delete an old voice note first."); } }
+  snapshot();
+  const words = $("vc-words").value.trim().slice(0, P.MAX_WORDS), title = $("vc-title").value.trim().replace(/\s+/g, " ").slice(0, P.MAX_TITLE), first = !s.post.voice;
+  s.post.voice = { id: v.id, ms: v.ms, peaks: V.encodePeaks(V.resample(v.levels, Math.min(v.levels.length, 1800))), mime: v.mime, words, ...(title ? { title } : {}) };
+  if (!s.post.items.some(i => i.k === "wave")) {
+    const it = P.waveItem(), [, cy] = P.freeSpot(taken(), it.w, it.h);
+    it.y = Math.round(cy - it.h / 2);
+    s.post.items.push(it);
+  }
+  // the title and the words go on the square once; after that they are yours to change there
+  if (first && title) {
+    const t = P.textItem(title, "pixel");
+    t.size = title.length > 24 ? 64 : 84; t.y = 110;
+    s.post.items.push(t);
+  }
+  if (first && words) {
+    const t = P.textItem(words.length > P.MAX_TEXT ? words.slice(0, P.MAX_TEXT - 1).trimEnd() + "…" : words, "serif");
+    t.size = words.length > 140 ? 44 : words.length > 60 ? 56 : 72;
+    s.post.items.push(t);
+    s.boxes = P.layout(s.post, s, s.measure).boxes;
+    const b = s.boxes.pop(), [, cy] = P.freeSpot(taken(), b.w, b.h);
+    t.y = Math.round(cy - b.h / 2);
+  }
+  v.onSquare = true;
+  s.sel = -1;
+  renderAll();
+  vcSay("On the square. Post it when it's ready; the sound goes with it.", true);
+});
+
 /* ------------------------------------------------------------ colours */
 $("ps-sign").addEventListener("change", () => { snapshot(); s.post.sign = $("ps-sign").checked; render(); });
 
@@ -476,5 +662,5 @@ $("ps-done").addEventListener("click", () => {
   post.face ||= P.freeze(s.face);  // posted: its colours and face stay as they are now
   s.onSave(post);
 });
-export function leave() { pointers.clear(); gesture = null; }
+export function leave() { pointers.clear(); gesture = null; if (s) vcStop(true); }
 export const current = () => s && s.post;

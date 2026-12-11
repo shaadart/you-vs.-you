@@ -445,7 +445,7 @@
     </div>
     <div class="cd-tools ps-tools">
       <nav id="ps-modes" class="ps-modes" role="tablist" aria-label="Make">
-        <button role="tab" data-mode="write" aria-selected="true">Write</button><button role="tab" data-mode="draw" aria-selected="false">Draw</button><button role="tab" data-mode="stickers" aria-selected="false">Stickers</button><button role="tab" data-mode="colours" aria-selected="false">Colours</button><button role="tab" data-mode="words" aria-selected="false">Your games</button>
+        <button role="tab" data-mode="write" aria-selected="true">Write</button><button role="tab" data-mode="draw" aria-selected="false">Draw</button><button role="tab" data-mode="voice" aria-selected="false">Voice</button><button role="tab" data-mode="stickers" aria-selected="false">Stickers</button><button role="tab" data-mode="colours" aria-selected="false">Colours</button><button role="tab" data-mode="words" aria-selected="false">Your games</button>
       </nav>
       <div id="ps-panel-write" class="ps-panel" role="tabpanel">
         <button id="ps-add-text" class="ps-add" type="button"><span aria-hidden="true">+</span> Add words</button>
@@ -465,6 +465,27 @@
         <div class="ps-row"><p class="label">Kind</p><div id="ps-pen-kinds" class="ps-choices" role="radiogroup" aria-label="Kind"></div></div>
         <div class="ps-row"><p class="label">Colour</p><div id="ps-pen-colours" class="ps-choices" role="radiogroup" aria-label="Colour"></div></div>
         <button id="ps-clear" class="ps-mini ps-danger" type="button">Clear the drawing</button>
+      </div>
+      <div id="ps-panel-voice" class="ps-panel" role="tabpanel" hidden>
+        <p id="vc-hint" class="ps-hint">Say it in your own voice, up to a minute and a half. The words are written down on this device where it can; you can always type or correct them while it plays.</p>
+        <div class="vc-deck">
+          <canvas id="vc-wave" class="vc-wave" aria-hidden="true"></canvas>
+          <p class="vc-time machine"><span id="vc-time">0:00</span><span class="vc-of"> / 1:30</span></p>
+        </div>
+        <div class="vc-controls">
+          <button id="vc-rec" class="vc-rec" type="button"><i aria-hidden="true"></i><span id="vc-rec-t">Record</span></button>
+          <button id="vc-play" class="pv-btn vc-play" type="button" hidden>Play</button>
+          <button id="vc-speed" class="ps-mini" type="button" hidden title="Slower, to type along">1×</button>
+          <button id="vc-again" class="ps-mini ps-danger" type="button" hidden>Record again</button>
+        </div>
+        <div id="vc-words-wrap" class="vc-words" hidden>
+          <div class="vc-words-head"><label class="label" for="vc-words">The words</label><span id="vc-status" class="machine vc-status" role="status"></span></div>
+          <label class="sr-only" for="vc-title">Title</label>
+          <input id="vc-title" class="vc-title" type="text" maxlength="60" placeholder="Give it a title" autocomplete="off">
+          <textarea id="vc-words" rows="4" maxlength="1200" placeholder="Type what you said. Play it, slower if you like, and write along."></textarea>
+          <button id="vc-use" class="ps-add" type="button"><span aria-hidden="true">+</span> Put it on the square</button>
+        </div>
+        <p id="vc-notice" class="notice" role="status" hidden></p>
       </div>
       <div id="ps-panel-stickers" class="ps-panel" role="tabpanel" hidden>
         <p class="ps-hint">Cut from your own face as it is today. Once posted, a post keeps it.</p>
@@ -500,6 +521,13 @@
     </div>
     <div class="cd-tools pv-tools">
       <p id="pv-lede" class="pv-lede">It's on your page. Save it as a picture, or put it on your own site.</p>
+      <div id="pv-voice" class="pv-voice" hidden>
+        <p id="pv-vtitle" class="pv-vtitle" hidden></p>
+        <div class="vc-deck"><canvas id="pv-wave" class="vc-wave" aria-hidden="true"></canvas>
+          <p class="vc-time machine"><span id="pv-time">0:00</span><span id="pv-len" class="vc-of"></span></p></div>
+        <div class="vc-controls"><button id="pv-play" class="pv-btn vc-play" type="button">Play</button><button id="pv-speed" class="ps-mini" type="button" title="Slower">1×</button><button id="pv-audio" class="ps-mini" type="button">Save the sound</button></div>
+        <p id="pv-words" class="pv-words"></p>
+      </div>
       <div class="actions pv-actions">
         <button id="pv-save" class="cta" type="button">Save image</button>
         <button id="pv-embed" class="pv-btn" type="button">Embed code</button>

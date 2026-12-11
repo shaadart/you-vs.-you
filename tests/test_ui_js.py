@@ -68,3 +68,15 @@ def test_posts():
     )
     assert out.returncode == 0, out.stderr + out.stdout
     assert "posts_check ok" in out.stdout
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_voice():
+    out = subprocess.run(
+        ["node", str(ROOT / "tests" / "js" / "voice_check.mjs")],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert out.returncode == 0, out.stderr + out.stdout
+    assert "voice_check ok" in out.stdout

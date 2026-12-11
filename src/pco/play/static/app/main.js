@@ -11,6 +11,7 @@ import { openMaker, setAvatar } from "./maker.js";
 import * as C from "./cards.js";
 import * as P from "./posts.js";
 import * as Studio from "./studio.js";
+import * as V from "./voice.js";
 import { request, platform, readBank, readProgress, writeProgress, openBotFile } from "./api.js";
 import * as Cloud from "./cloud.js";
 
@@ -110,7 +111,11 @@ function go(name, param) {
 function show(name, param) {
   // Nothing plays until the model and the engine are on this machine.
   if (home && home.setup && !home.setup.ready && !["setup", "settings", "today"].includes(name)) name = "setup";
-  if (ui.route === "post" && name !== "post" && Studio.dirty()) ui.draft = structuredClone(Studio.current());
+  if (ui.route === "post" && name !== "post") {
+    if (Studio.dirty()) ui.draft = structuredClone(Studio.current());
+    Studio.leave();  // a recording stops, a note stops playing
+  }
+  if (ui.route === "view" && name !== "view") pvStop();
   ui.route = name; ui.param = param;
   if (name !== "game") ui.drag = null;
   document.body.dataset.route = name;
@@ -1322,7 +1327,14 @@ async function renderPosts() {
   make.firstChild.classList.add("pf-make");
   make.firstChild.innerHTML = `<span class="pf-plus" aria-hidden="true">+</span><span class="pf-make-t">New post</span>`;
   const px = Math.min(432, Math.ceil(((document.querySelector(".pf-posts")?.clientWidth || 600) / 3) * (window.devicePixelRatio || 1)));
-  const posts = myPosts().sort((a, b) => b.made - a.made).map(p => tile(`#/view/${p.id}`, P.describe(p, cardHandle()), postCanvas(p, px)));
+  const mine = myPosts();
+  const posts = mine.sort((a, b) => b.made - a.made).map(p => {
+    const li = tile(`#/view/${p.id}`, P.describe(p, cardHandle()), postCanvas(p, px));
+    if (p.voice) li.firstChild.insertAdjacentHTML("beforeend", `<span class="pf-voice-mark" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M1 5v2M3.5 3v6M6 1v10M8.5 3.5v5M11 5v2" stroke="currentColor" stroke-width="1.4"/></svg></span>`);
+    return li;
+  });
+  // sounds recorded and never posted, or left by deleted posts, go
+  V.prune(new Set([...mine, ui.draft].filter(p => p && p.voice).map(p => p.voice.id))).catch(() => {});
   const hidden = new Set(kept("hidden-cards", [])), all = cardList();
   const cards = all.map((card, i) => [card, i]).filter(([card]) => !hidden.has(card.id)).map(([card, i]) => {
     const li = tile(`#/cards/${encodeURIComponent(card.id)}`, C.describe(card, cardHandle()), cardCanvas(px, cardOps(card, i)));
@@ -1401,7 +1413,7 @@ async function shareCardFile(blob, name, title) {
     await share.share({ title, files: [uri], dialogTitle: "Share your picture" });
     return true;
   }
-  const file = typeof File === "function" ? new File([blob], name, { type: "image/png" }) : null;
+  const file = typeof File === "function" ? new File([blob], name, { type: blob.type || "image/png" }) : null;
   if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title }); return true; }
   return false;
 }
@@ -1465,7 +1477,11 @@ function savePost(post) {
   all.unshift(post);
   keep("posts", all.slice(0, P.MAX_POSTS));
 }
-function deletePost(id) { keep("posts", myPosts().filter(p => p.id !== id)); }
+function deletePost(id) {
+  const gone = myPosts().find(p => p.id === id);
+  keep("posts", myPosts().filter(p => p.id !== id));
+  if (gone && gone.voice) V.deleteAudio(gone.voice.id).catch(() => {});
+}
 // What the studio offers from your games: every measured card as a template, every line in your voice.
 function studioCtx(isNew) {
   const list = cardList();
@@ -1502,7 +1518,95 @@ function renderView() {
   $("pv-edit").href = `#/post/${post.id}`;
   $("pv-code-wrap").hidden = true;
   notice("pv-notice", null);
+  renderVoice(post);
 }
+// A voice note plays here, its waveform scrolling past the line as it does while recording.
+const pv = { audio: null, speed: 1, frame: 0, levels: [], pos: 0 };
+function pvStop() {
+  cancelAnimationFrame(pv.frame);
+  if (pv.audio) { pv.audio.pause(); URL.revokeObjectURL(pv.audio.src); pv.audio = null; }
+}
+{  // a waveform is drawn in pixels: draw it again when the window or the light changes
+  let queued = 0;
+  const again = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(() => {
+    if (ui.route === "view" && viewed()?.voice) pvDraw();
+    if (ui.route === "post") Studio.redraw();
+  }); };
+  window.addEventListener("resize", again);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", again);
+}
+function pvDraw() {
+  const cv = $("pv-wave"), dpr = Math.min(3, window.devicePixelRatio || 1), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+  if (!w || !h) return;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const css = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+  V.drawWave(cv.getContext("2d"), w, h, pv.levels, { progress: pv.pos, dpr,
+    colours: { ink: css("--ink"), faint: css("--rule"), rest: css("--ink-3"), line: pv.audio && !pv.audio.paused ? css("--human") : css("--ink-2") } });
+}
+{  // the waveform is the seek bar
+  let seeking = false;
+  const seek = e => {
+    const v = viewed()?.voice;
+    if (!v) return;
+    pv.pos = V.at(e, $("pv-wave"));
+    if (pv.audio) pv.audio.currentTime = pv.pos * v.ms / 1000;
+    $("pv-time").textContent = V.clock(pv.pos * v.ms);
+    pvDraw();
+  };
+  $("pv-wave").addEventListener("pointerdown", e => { seeking = true; try { $("pv-wave").setPointerCapture(e.pointerId); } catch { /* fine */ } seek(e); });
+  $("pv-wave").addEventListener("pointermove", e => { if (seeking) seek(e); });
+  $("pv-wave").addEventListener("pointerup", () => { seeking = false; });
+  $("pv-wave").addEventListener("pointercancel", () => { seeking = false; });
+}
+function renderVoice(post) {
+  pvStop();
+  const v = post.voice;
+  $("pv-voice").hidden = !v;
+  if (!v) return;
+  pv.levels = V.decodePeaks(v.peaks); pv.speed = 1; pv.pos = 0;
+  $("pv-vtitle").textContent = v.title || "";
+  $("pv-vtitle").hidden = !v.title;
+  $("pv-time").textContent = "0:00"; $("pv-len").textContent = ` / ${V.clock(v.ms)}`;
+  $("pv-play").textContent = "Play"; $("pv-speed").textContent = "1×";
+  $("pv-words").textContent = v.words || "";
+  $("pv-words").hidden = !v.words;
+  requestAnimationFrame(() => pvDraw());
+}
+$("pv-play").addEventListener("click", async () => {
+  const v = viewed()?.voice;
+  if (!v) return;
+  if (pv.audio && !pv.audio.paused) { pv.audio.pause(); $("pv-play").textContent = "Play"; return pvDraw(); }
+  if (!pv.audio) {
+    const blob = await V.getAudio(v.id).catch(() => null);
+    if (!blob) return pvSay("This note's sound isn't on this device.", false);
+    pv.audio = await V.player(blob);
+    pv.audio.onended = () => { $("pv-play").textContent = "Play"; cancelAnimationFrame(pv.frame); pv.pos = 1; pvDraw(); };
+  }
+  pv.audio.currentTime = pv.pos >= 0.995 ? 0 : pv.pos * v.ms / 1000;
+  pv.audio.playbackRate = pv.speed;
+  try { await pv.audio.play(); } catch { return pvSay("This device couldn't play the note.", false); }
+  $("pv-play").textContent = "Pause";
+  const loop = () => {
+    if (!pv.audio || pv.audio.paused) return;
+    $("pv-time").textContent = V.clock(pv.audio.currentTime * 1000);
+    pv.pos = Math.min(1, pv.audio.currentTime * 1000 / Math.max(1, v.ms));
+    pvDraw();
+    pv.frame = requestAnimationFrame(loop);
+  };
+  loop();
+});
+$("pv-speed").addEventListener("click", () => {
+  pv.speed = pv.speed === 1 ? 0.75 : pv.speed === 0.75 ? 0.5 : 1;
+  if (pv.audio) pv.audio.playbackRate = pv.speed;
+  $("pv-speed").textContent = `${pv.speed}×`;
+});
+const audioExt = mime => (/mp4|aac/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : "webm");
+$("pv-audio").addEventListener("click", async () => {
+  const v = viewed()?.voice, blob = v && await V.getAudio(v.id).catch(() => null);
+  if (!blob) return pvSay("This note's sound isn't on this device.", false);
+  try { pvSay((await shareImage(blob, `you-vs-you-voice-${v.id}.${audioExt(v.mime)}`, "A voice note")).replace("1080 × 1080", V.clock(v.ms)) || null); }
+  catch (e) { pvSay(e.message || String(e), false); }
+});
 const viewCanvas = () => { const c = document.createElement("canvas"); c.width = c.height = P.SIZE; P.paint(c.getContext("2d"), P.layout(viewed(), postCtx(), measure).ops); return c; };
 const pvSay = (text, ok = true) => { notice("pv-notice", text); $("pv-notice").classList.toggle("ok", ok); };
 $("pv-save").addEventListener("click", async () => {
@@ -1515,7 +1619,10 @@ $("pv-save").addEventListener("click", async () => {
 });
 $("pv-embed").addEventListener("click", async () => {
   const alt = P.describe(viewed(), cardHandle()).replace(/[&"<>]/g, ch => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" })[ch]);
-  const code = `<img src="${viewCanvas().toDataURL("image/png")}" alt="${alt}" width="540" height="540" style="max-width:100%;height:auto">`;
+  const img = `<img src="${viewCanvas().toDataURL("image/png")}" alt="${alt}" width="540" height="540" style="max-width:100%;height:auto;display:block">`;
+  const v = viewed().voice, blob = v && await V.getAudio(v.id).catch(() => null);
+  // a voice note embeds with its sound: one figure, the picture over a player, nothing else to host
+  const code = blob ? `<figure style="margin:0;max-width:540px">${img}<audio controls preload="none" src="${await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); })}" style="width:100%;margin-top:8px"></audio></figure>` : img;
   $("pv-code").value = code; $("pv-code-wrap").hidden = false;
   try { await navigator.clipboard.writeText(code); pvSay("Copied. Paste it into your site's HTML; it needs no other file."); }
   catch { $("pv-code-wrap").open = true; $("pv-code").focus(); $("pv-code").select(); pvSay("Select the code below and copy it.", false); }

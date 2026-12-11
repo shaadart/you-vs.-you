@@ -857,6 +857,8 @@ _APP_TYPES = {
 APP_CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
+    # a voice note plays from the device's own copy (a blob: URL), never from elsewhere
+    "media-src 'self' blob:; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 

@@ -414,6 +414,28 @@ the grid says how many are hidden and brings them back.
   and the 32 × 32 pixels), so a new accent or a new face never repaints it. Posting opens the
   post itself (`#/view/id`): only there do *Save image* (*Share image* on the phone) and
   *Embed code* appear, with *Edit* and *Delete* below a hairline.
+- **Voice** (`voice.js`, the studio's Voice tab): up to 1:30 of your own voice. *Record* is a
+  hairline button with a red dot that turns into a stop square. The waveform always spans the
+  whole width: while you speak, bars grow from the left edge to a red line and then scroll,
+  newest at the right edge; once the note is whole, all of it is gathered or stretched across
+  the width (every peak kept), heard bars in ink, the rest in `--ink-3`, a line at the place it
+  has reached (ochre while playing). The waveform is the seek bar: tap or drag anywhere on it
+  and play goes on from there. It redraws when the window or the light changes. A note may
+  have a **title** (up to 60 characters); it goes on the square in pixels above the words and
+  heads the posted view. The words:
+  - **Android:** once the note is whole, the phone's own speech recognizer reads it
+    (`TranscribePlugin.java`: a 16 kHz copy through a pipe, one segmented session, on the device
+    whenever the phone has an on-device recognizer, else the default one asked to prefer
+    offline). Any Android 13+ phone with a recognizer, not one maker's.
+  - **A computer:** Chrome's recognizer writes along while you speak, but only its local model
+    (`processLocally`); one that would send the voice away is never used.
+  - **Everywhere, always:** the words are a text box. *Play* at 1×, 0.75× or 0.5× and type or
+    correct along. *Put it on the square* adds the waveform (a `wave` item, the note's own
+    bars) and the words once; after that they are yours to move and change.
+  The sound stays in the device's database (IndexedDB), named by the post; sounds no post
+  names are cleared. The posted view shows the title, plays it with the same full-width
+  waveform (seekable), shows the words, saves the sound, and the embed becomes one `<figure>`: the picture over an `<audio>`
+  player carrying the sound. A voice post's square in your grid wears a small waveform mark.
 - On a phone the studio is the whole screen: the square edge to edge and pinned at the top,
   the tools under it, the tab bar gone. The chosen item wears a dashed cobalt hairline, the
   machine's colour, drawn only on the screen, never in the picture.

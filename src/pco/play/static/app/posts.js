@@ -4,6 +4,7 @@
 // the face changes, and is small enough to publish later. Pure: no DOM.
 import * as F from "./face.js";
 import * as C from "./cards.js";
+import * as V from "./voice.js";
 
 export const SIZE = C.SIZE;
 export const MAX_ITEMS = 40, MAX_POINTS = 12000, MAX_TEXT = 280, MAX_POSTS = 60;
@@ -54,6 +55,8 @@ export function normalize(p) {
         ...(it.track ? { track: num(it.track, 0, 12, 0) } : {}) });
     } else if (it.k === "sticker" && STICKERS.some(s => s[0] === it.s) && it.s !== "rule") {
       items.push({ k: "sticker", s: it.s, x: num(it.x, -540, 1620, 540), y: num(it.y, -540, 1620, 540), size: num(it.size, 48, 1080, 384) });
+    } else if (it.k === "wave") {
+      items.push({ k: "wave", x: num(it.x, -540, 1620, 88), y: num(it.y, -540, 1620, 440), w: num(it.w, 120, 1080, 904), h: num(it.h, 24, 1080, 200), color });
     } else if (it.k === "bar") {
       items.push({ k: "bar", x: num(it.x, -540, 1620, 240), y: num(it.y, -540, 1620, 535), w: num(it.w, 8, 1080, 600), h: num(it.h, 4, 1080, 12), color });
     } else if (it.k === "stroke" && Array.isArray(it.pts) && it.pts.length >= 2) {
@@ -63,9 +66,23 @@ export function normalize(p) {
       items.push({ k: "stroke", pts, w: num(it.w, 2, 120, 20), color, pixel: !!it.pixel });
     }
   }
-  const face = frozen(p.face);
-  return { v: 1, id, made: num(p.made, 0, 8.64e15, 0), bg: pick(p.bg, SCHEMES, "own"), sign: p.sign !== false, items, ...(face ? { face } : {}) };
+  const face = frozen(p.face), voice = voiceOf(p.voice);
+  // a waveform means nothing without its sound
+  const kept = voice ? items : items.filter(i => i.k !== "wave");
+  return { v: 1, id, made: num(p.made, 0, 8.64e15, 0), bg: pick(p.bg, SCHEMES, "own"), sign: p.sign !== false, items: kept,
+    ...(face ? { face } : {}), ...(voice ? { voice } : {}) };
 }
+// A voice note: which sound (kept apart, voice.js), how long, its waveform, its words.
+export const MAX_WORDS = 1200, MAX_TITLE = 60;
+export function voiceOf(v) {
+  if (!v || typeof v !== "object" || typeof v.id !== "string" || !/^v[0-9a-z]{4,14}$/.test(v.id)) return null;
+  if (typeof v.peaks !== "string" || !V.PEAKS.test(v.peaks) || !v.peaks.length) return null;
+  const mime = typeof v.mime === "string" && /^audio\/[a-z0-9.+-]+(;\s?codecs="?[a-z0-9.]+"?)?$/i.test(v.mime) ? v.mime : "audio/webm";
+  const title = typeof v.title === "string" ? v.title.replace(/\s+/g, " ").trim().slice(0, MAX_TITLE) : "";
+  return { id: v.id, ms: num(v.ms, 0, V.MAX_MS, 0), peaks: v.peaks, mime, words: typeof v.words === "string" ? v.words.slice(0, MAX_WORDS) : "",
+    ...(title ? { title } : {}) };
+}
+export const waveItem = () => ({ k: "wave", x: 88, y: 440, w: 904, h: 200, color: "fg" });
 // A posted post keeps the face it was made with: its three colours and its pixels, so changing
 // your face or your accent later never repaints what you already posted.
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -119,6 +136,15 @@ export function layout(post, { face: live, handle = "", rating = 0 }, measure) {
     } else if (it.k === "sticker") {
       const s = sticker(it, c, face, { handle, rating }, measure);
       ops.push(...s.ops); boxes.push(s.box);
+    } else if (it.k === "wave") {
+      // the note's shape, bar by bar, mirrored about its middle as a recorder draws it
+      const levels = V.decodePeaks(post.voice && post.voice.peaks), bar = Math.max(4, Math.round(it.h / 22)), step = bar * 1.75;
+      const n = Math.max(1, Math.floor((it.w + step - bar) / step)), mid = it.y + it.h / 2;
+      V.resample(levels, n).forEach((v, i) => {
+        const hh = Math.max(bar / 2, v * it.h / 2);
+        ops.push({ k: "rect", x: Math.round(it.x + i * step), y: Math.round(mid - hh), w: bar, h: Math.round(hh * 2), fill: fill(it.color) });
+      });
+      boxes.push({ x: it.x, y: it.y, w: it.w, h: it.h });
     } else if (it.k === "bar") {
       ops.push({ k: "rect", x: it.x, y: it.y, w: it.w, h: it.h, fill: fill(it.color) });
       boxes.push({ x: it.x, y: it.y - 12, w: it.w, h: it.h + 24 });
@@ -285,6 +311,10 @@ export function scale(it, f, box) {
     it.size = Math.round(size); it.w = Math.round(Math.max(120, Math.min(1080, it.w * g)));
     it.x = Math.round(cx - (cx - it.x) * g); it.y = Math.round(cy - (cy - it.y) * g);
   } else if (it.k === "sticker") it.size = Math.round(Math.max(48, Math.min(1080, it.size * f)));
+  else if (it.k === "wave") {
+    const w = Math.max(120, Math.min(1080, it.w * f)), g = w / it.w;
+    it.w = Math.round(w); it.h = Math.round(Math.max(24, Math.min(1080, it.h * g))); it.x = Math.round(cx - it.w / 2); it.y = Math.round(cy - it.h / 2);
+  }
   else if (it.k === "bar") {
     const w = Math.max(8, Math.min(1080, it.w * f)), g = w / it.w;
     it.w = Math.round(w); it.h = Math.round(Math.max(4, it.h * g)); it.x = Math.round(cx - it.w / 2); it.y = Math.round(cy - it.h / 2);
@@ -337,6 +367,7 @@ export function fromCard(ops, { scheme = "own", colours, measure, now = Date.now
 export function describe(post, handle = "") {
   const words = post.items.filter(i => i.k === "text").map(i => i.t.replace(/\s+/g, " ").trim()).join(" ");
   const drawn = post.items.some(i => i.k === "stroke"), faces = post.items.some(i => i.k === "sticker");
-  const what = [words, drawn ? "A drawing." : "", faces && !words ? "Their face." : ""].filter(Boolean).join(" ");
+  const voice = post.voice ? `A voice note${post.voice.title ? `, “${post.voice.title}”` : ""}, ${V.clock(post.voice.ms)}.` : "";
+  const what = [voice, words, drawn ? "A drawing." : "", faces && !words && !voice ? "Their face." : ""].filter(Boolean).join(" ");
   return `${what || "A post."} ${handle ? `@${handle} on You vs. You` : "You vs. You"}`.trim();
 }
