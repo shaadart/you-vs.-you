@@ -293,7 +293,8 @@ answer is up).
 - **+** builds a bot: *Me, on Chess.com* (your own account, ticked), *Anyone on
   Lichess*, *A PGN file* (desktop). On your computer, free; in the cloud, "coming soon,
   comes with Plus". The phone pairs with the computer here.
-- **You**: the portrait, your years, then Settings.
+- **You**: your face, your name, your cards, your style, your years, then Settings (see
+  "Your page and your cards").
 
 ## The lesson
 
@@ -329,9 +330,17 @@ screen), `#/face/you` and `#/face/player:<name>`.
 - **Colour.** Eight inks (deep), eight grounds (light), eight accents. Every ink is at
   least 4.5:1 on every ground (`tests/js/face_check.mjs`). "Swap ink and ground" gives a
   night portrait. A face keeps its own colours in every room.
-- **Three ways to make one, one face.** *Parts* (hair, eyes, brows, nose, mouth, beard,
-  glasses, hat, wear, cheeks, ears, head; each option drawn on your own face), *From a
-  photo*, *Draw*. A face is a base (its parts, or a photo's pixels) plus **touches**: what
+- **Three ways to make one, one face.** *Parts*, *From a photo*, *Draw*. Parts sit in seven
+  tabs, the places a person looks: **Looks** (eight starting faces), **Face** (face shape,
+  details), **Hair**, **Eyes** (eyes, brows, glasses), **Mouth** (mouth, nose, facial
+  hair), **Headwear**, **Wear** (clothes, ears). Every option is drawn on your own face; small
+  parts (eyes, brows, glasses, nose, mouth, facial hair, details, ears) are shown close up. On
+  the phone the tab row stays under the face while the pictures scroll.
+- **For everyone, in as few parts as it takes.** No skin tones: a face is ink on a ground,
+  the way a computer draws one, and colour is the person's own choice of ink, ground and
+  accent. Hair includes locs, coils, braids, an afro and a buzz; headwear a hijab, a turban,
+  a headwrap and a kufi; a long beard; a bindi, a nose ring and a hearing aid.
+- A face is a base (its parts, or a photo's pixels) plus **touches**: what
   the pen painted sits on top and survives a new photo, new parts or a new screen, so a
   Twin's face can be corrected a little at a time.
 - **The photo path, all on the device.** Find the face (the browser's `FaceDetector` where
@@ -362,6 +371,79 @@ screen), `#/face/you` and `#/face/player:<name>`.
   Only your cropped JPEG and the pixel portrait are saved locally, and the JPEG is never
   included in bot export or pairing. **Remove my match photo** leaves the pixel portrait.
   The legends use their existing archival portraits in matches.
+
+## Your page, your posts and your cards
+
+**You** is laid out the way every profile is, so nobody has to learn it, in Mirror's hand:
+your `@handle` small at the top, with Private or Public and a share icon at the right; your face in its hairline frame (a tap opens
+the maker) beside three counts, *Games*, *Rating* and *Downloads*, each a pixel number over a
+mono label (a dash until it is measured: downloads exist only once your page is published);
+then your name small (`you` in ochre serif, the name in pixels), your bio in the serif, and up
+to five links, each a title underlined in your face's accent with its site in the machine voice.
+Then one row, the same on every device, before the tabs: *Play yourself* (the one ink
+action), *Edit profile* in a hairline, and Settings as a hairline square. Under the tabs (Posts · Style ·
+Played · Saved · Loved) your squares sit three to a row, edge to edge on a phone, with no
+heading: a **(+)** square first, then your posts newest first, then the cards your games made.
+A card you don't want shown is hidden from its own screen (*Hide from my page*); a line under
+the grid says how many are hidden and brings them back.
+
+- **Edit profile** (`#/edit`): your name (the name your games are under shows beneath it), a
+  bio of up to 160 characters with *Write it from my games* (your strongest measured lines in
+  your own voice), and up to five links with a title each, moved up and down with arrows. A
+  link without a scheme gets `https://`; anything but http(s), or an address with a login in
+  it, is refused at the field (`cloud.webLink`, checked again by `firestore.rules`).
+- **Posts** (`posts.js`, `studio.js`, `#/post`): one 1080 square that is yours. A post is a
+  short list of items, not pixels: words (Serif, Pixel or Mono; any size; ink, accent or soft;
+  left, centre or right), a finger's lines (a smooth pen in three widths, or a pixel pen that
+  paints whole cells as the faces are drawn; ink, accent or ground), stickers cut from your own
+  face (*Your face*, *Cut out* with no ground, *Framed* with your handle, *Close up*, *Eyes*),
+  the wordmark, a *Rating* stamp with the measured number, and a rule. The ground is one of the
+  four colourways, so words stay readable, and every post follows your face when it changes.
+  *Your games* starts a post from any measured card (its words, face and bar become items you
+  can move) or adds one of your measured lines. Tap to choose, drag to move, pinch or wheel to
+  size, double-tap words to change them; Undo and Redo, arrow keys and Delete work too. A new
+  thing lands where it covers the least of what is already there. A post left unsaved comes
+  back when you return.
+- **Guides.** While anything moves or changes size, a grid fades in behind it, faint cobalt
+  hairlines: the rule of thirds, the golden section (0.382 and 0.618 of the side), or the
+  board's eight squares, chosen with the grid switch by Undo (*Off* hides them). Edges and
+  centres snap to its lines and to the middle within 14 px of 1080, and the line snapped to
+  shows in ochre. It fades out half a second after the finger lifts; it is never in the picture.
+- **Made, then posted, then shared.** The studio has one action, *Post* (or *Save* when
+  editing). A post keeps the face and colours it was posted with (`post.face`: three colours
+  and the 32 × 32 pixels), so a new accent or a new face never repaints it. Posting opens the
+  post itself (`#/view/id`): only there do *Save image* (*Share image* on the phone) and
+  *Embed code* appear, with *Edit* and *Delete* below a hairline.
+- On a phone the studio is the whole screen: the square edge to edge and pinned at the top,
+  the tools under it, the tab bar gone. The chosen item wears a dashed cobalt hairline, the
+  machine's colour, drawn only on the screen, never in the picture.
+
+The old "Your chess, unwrapped" story is gone (`#/wrapped` opens the cards). In its place,
+**cards** (`cards.js`, `#/cards`): every measured thing about you as a 1080 × 1080 picture.
+*Make it yours* turns the card on screen into a post.
+The first card is your name and your line; then one per trait the server measured, strongest
+first. The trait's line turns into your own voice ("You often delay castling." becomes "I often
+delay castling."), its title stays the name, its evidence stays in the machine voice. Nothing
+on a card is written by hand except your own line.
+
+- **Dressed in your face.** Four layouts (*Plate*: the face framed at the top, the words from
+  the bottom up; *Quote*: your words large under an ochre quotation mark; *Poster*: the title
+  in pixels across the card; *Sticker*: the face large, the title under it) and four colourways
+  (*Your colours*: your face's ground and ink; *Night*: swapped; *Bright*: your accent as the
+  ground, deepened until text reads at 4.5:1; *Paper*: the app's own). Every card has your
+  handle and the wordmark at the foot. New cards take turns through the layouts; each card
+  keeps the look you chose, on this device.
+- **The studio** shows the card large in a hairline frame; under it the words (every card as
+  a small picture), the layout (your card drawn four ways) and the colours. Arrow keys or a
+  swipe move through the cards. *Save image* downloads the PNG; on the phone it opens the
+  share sheet (Capacitor Filesystem + Share). *Embed code* copies one `<img>` tag with the
+  picture inside it and the card's words as its alt text, so it works on any site with no
+  other file.
+- Measured: `tests/js/cards_check.mjs` checks every server line comes out in the first
+  person, every layout keeps its words on the square, and text reads at 4.5:1 on every
+  colourway for every face the maker can make. `tests/js/posts_check.mjs` checks what a post
+  may keep, that words wrap inside their box, that a card becomes a post line for line, that
+  a pixel pen leaves no gaps, and which links are refused.
 
 ### Pose and editable portraits
 

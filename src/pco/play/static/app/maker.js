@@ -60,37 +60,57 @@ function setMode(mode) {
 }
 
 /* ------------------------------------------------------------ parts */
-const CAT_LABEL = { looks: "Looks", hair: "Hair", eyes: "Eyes", brows: "Brows", nose: "Nose", mouth: "Mouth", beard: "Facial hair",
-  glasses: "Glasses", hat: "Hat", wear: "Wear", cheeks: "Cheeks", ears: "Ears", head: "Head" };
+// Seven tabs, each with every part a person looks for there; small parts are shown zoomed in.
+const CAT_LABEL = { looks: "Looks", head: "Face shape", cheeks: "Details", hair: "Hair", eyes: "Eyes",
+  brows: "Brows", glasses: "Glasses", mouth: "Mouth", nose: "Nose", beard: "Facial hair", hat: "Headwear",
+  wear: "Clothes", ears: "Ears" };
+const TABS = [["looks", "Looks", ["looks"]], ...F.GROUPS];
+// [x, y, side] of the square each part is seen through, in face pixels
+const ZOOM = { eyes: [7, 6, 18], brows: [7, 4, 18], glasses: [6, 5, 20], nose: [9, 11, 14], mouth: [8, 13, 16],
+  beard: [5, 11, 22], cheeks: [5, 6, 22], ears: [1, 8, 16] };
 function replaceChoices(id, buttons) {
-  const group = $(id), focused = Array.from(group.children).indexOf(document.activeElement);
+  const group = $(id), focused = Array.from(group.querySelectorAll("button")).indexOf(document.activeElement);
   group.replaceChildren(...buttons);
-  if (focused >= 0) buttons[focused]?.focus({ preventScroll: true });
+  if (focused >= 0) group.querySelectorAll("button")[focused]?.focus({ preventScroll: true });
 }
 function renderCats() {
-  replaceChoices("face-cats", ["looks", ...F.PART_ORDER].map(cat => {
+  if (!TABS.some(t => t[0] === m.cat)) m.cat = "looks";
+  replaceChoices("face-cats", TABS.map(([id, label]) => {
     const b = document.createElement("button");
-    b.type = "button"; b.textContent = CAT_LABEL[cat]; b.dataset.cat = cat;
-    b.setAttribute("aria-pressed", String(cat === m.cat));
-    b.addEventListener("click", () => { m.cat = cat; renderCats(); renderOptions(); });
+    b.type = "button"; b.textContent = label; b.dataset.cat = id;
+    b.setAttribute("aria-pressed", String(id === m.cat));
+    b.addEventListener("click", () => { m.cat = id; renderCats(); renderOptions(); });
     return b;
   }));
 }
+function optionButton(cat, label, parts) {
+  const f = m.face, b = document.createElement("button");
+  b.type = "button"; b.className = "opt";
+  b.setAttribute("aria-pressed", String(!f.px && Object.entries(parts).every(([key, id]) => f.parts[key] === id)));
+  b.setAttribute("aria-label", `${CAT_LABEL[cat]}: ${label}`);
+  const next = { ...f, px: undefined, parts: { ...f.parts, ...parts } };
+  let art = F.svg(next);
+  if (ZOOM[cat]) art = art.replace(/viewBox="[^"]*"/, `viewBox="${ZOOM[cat][0]} ${ZOOM[cat][1]} ${ZOOM[cat][2]} ${ZOOM[cat][2]}"`);
+  b.innerHTML = art + `<span>${label}</span>`;
+  b.addEventListener("click", () => { m.face = next; paint(); });
+  return b;
+}
 function renderOptions() {
-  const cat = m.cat, f = m.face;
+  const f = m.face, tab = TABS.find(t => t[0] === m.cat) || TABS[0];
   $("face-drawn").hidden = !f.px;
-  const options = cat === "looks" ? F.LOOKS.map(([label, parts]) => [label, { ...F.defaults(), ...parts }])
-    : F.PARTS[cat].map(([id, label]) => [label, { [cat]: id }]);
-  replaceChoices("face-options", options.map(([label, parts]) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "opt";
-    b.setAttribute("aria-pressed", String(!f.px && Object.entries(parts).every(([key, id]) => f.parts[key] === id)));
-    b.setAttribute("aria-label", `${CAT_LABEL[cat]}: ${label}`);
-    const next = { ...f, px: undefined, parts: { ...f.parts, ...parts } };
-    b.innerHTML = F.svg(next) + `<span>${label}</span>`;
-    b.addEventListener("click", () => { m.face = next; paint(); });
-    return b;
-  }));
+  const sections = tab[2].map(cat => {
+    const options = cat === "looks" ? F.LOOKS.map(([label, parts]) => [label, { ...F.defaults(), ...parts }])
+      : F.PARTS[cat].map(([id, label]) => [label, { [cat]: id }]);
+    const sec = document.createElement("section");
+    sec.className = "fm-part";
+    if (tab[2].length > 1) sec.append(Object.assign(document.createElement("p"), { className: "label", textContent: CAT_LABEL[cat] }));
+    const grid = document.createElement("div");
+    grid.className = "fm-grid";
+    grid.append(...options.map(([label, parts]) => optionButton(cat, label, parts)));
+    sec.append(grid);
+    return sec;
+  });
+  replaceChoices("face-options", sections);
 }
 
 /* ------------------------------------------------------------ colours */
@@ -292,6 +312,10 @@ $("face-undo").addEventListener("click", () => {
 });
 
 /* ------------------------------------------------------------ the rest */
+// The sticky stage's height, for the tab row that sticks under it (it changes when drawing).
+if (globalThis.ResizeObserver) new ResizeObserver(([e]) => {
+  $("s-face").style.setProperty("--fm-stage-h", `${Math.round(e.target.getBoundingClientRect().height)}px`);
+}).observe(document.querySelector("#s-face .fm-stage"));
 for (const b of $("face-modes").children) b.addEventListener("click", () => setMode(b.dataset.mode));
 $("face-shuffle").addEventListener("click", () => { m.face = F.shuffle(m.face); paint(); });
 $("face-clear").addEventListener("click", () => { m.undo.push(m.face.touch || null); m.face = { ...m.face, touch: undefined }; paint(); renderPens(); });

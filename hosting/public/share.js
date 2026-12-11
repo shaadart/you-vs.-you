@@ -113,6 +113,21 @@ async function main() {
   const bio = f.bio && f.bio.stringValue;
   if (bio) { $("bio").textContent = `“${bio}”`; $("bio").hidden = false; }
   const styles = ((f.styles && f.styles.arrayValue && f.styles.arrayValue.values) || []).map(v => v.stringValue).filter(Boolean);
+  // their links, in their order: web addresses only, opened away from this page
+  const links = ((f.links && f.links.arrayValue && f.links.arrayValue.values) || []).slice(0, 5)
+    .map(v => (v.mapValue && v.mapValue.fields) || {})
+    .map(m => ({ t: (m.t && m.t.stringValue) || "", u: (m.u && m.u.stringValue) || "" }))
+    .filter(l => { try { return /^https?:$/.test(new URL(l.u).protocol); } catch { return false; } });
+  $("links").replaceChildren(...links.map(l => {
+    const li = document.createElement("li"), a = document.createElement("a");
+    a.href = l.u; a.rel = "noopener noreferrer nofollow ugc"; a.target = "_blank";
+    const host = new URL(l.u).hostname.replace(/^www\./, "");
+    a.append(Object.assign(document.createElement("span"), { className: "t", textContent: l.t.slice(0, 30) || host }),
+      Object.assign(document.createElement("span"), { className: "u", textContent: host.toUpperCase() }));
+    li.append(a);
+    return li;
+  }));
+  $("links").hidden = !links.length;
   $("styles").replaceChildren(...styles.slice(0, 4).map(t => Object.assign(document.createElement("li"), { textContent: t })));
   $("styles").hidden = !styles.length;
   $("c-games").textContent = games ? games.toLocaleString("en-US") : "–";

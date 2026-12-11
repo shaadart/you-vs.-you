@@ -90,7 +90,8 @@ export function split(bytes, size = PART_BYTES) {
 // one atomic commit (stale parts from a bigger earlier version are deleted in the same commit).
 // opens: your Twin's usual first move as White ({ move: "1.e4", share: 0.62 }), so a link
 // shows the bot's taste before anyone downloads it.
-// profile: what your page shows besides the Twin: { bio: "a line", speeds: { blitz: 1060, ... } }
+// profile: what your page shows besides the Twin: { name, bio: "a line", speeds: { blitz: 1060, ... },
+// links: [{ t: "My site", u: a web address }] (up to five, in order) }
 export async function publishTwin(me, twin, idToken = null, opens = null, profile = {}) {
   idToken = idToken || await token();
   const id = `twin-${me.uid}`, name = `${docs()}/bots/${id}`.replace(/^.*?\/v1\//, "");
@@ -102,11 +103,13 @@ export async function publishTwin(me, twin, idToken = null, opens = null, profil
   const games = Object.values(twin.games || {}).reduce((a, b) => a + b, 0);
   const writes = [
     { update: { name, fields: {
-      owner: str(me.uid), name: str((me.name || twin.player || "").slice(0, 100)), source: str("twin"),
+      owner: str(me.uid), name: str((profile.name || me.name || twin.player || "").slice(0, 100)), source: str("twin"),
       listed: bool(false), version: int(version), updated: time(new Date()),
       games: int(games), rating: int(twin.elo || 0), parts: int(parts.length),
       ...(opens ? { opens: str(String(opens.move).slice(0, 12)), opens_share: int(Math.max(0, Math.min(100, opens.share * 100))) } : {}),
       ...(profile.bio ? { bio: str(String(profile.bio).slice(0, 160)) } : {}),
+      ...(profile.links && profile.links.length ? { links: { arrayValue: { values: profile.links.map(l => ({ t: l.t, u: webLink(l.u) })).filter(l => l.u).slice(0, 5)
+        .map(l => ({ mapValue: { fields: { t: str(String(l.t || "").slice(0, 30)), u: str(l.u) } } })) } } } : {}),
       ...(profile.styles && profile.styles.length ? { styles: { arrayValue: { values: profile.styles.slice(0, 4).map(x => str(String(x).slice(0, 40))) } } } : {}),
       // your face: three colours and its 32 x 32 pixels (face.js encode), drawn on your page
       ...(profile.face ? { face: { mapValue: { fields: { ink: str(profile.face.ink), ground: str(profile.face.ground),
@@ -128,6 +131,19 @@ export async function unpublishTwin(me, idToken = null) {
   const was = Number(old.fields.parts.integerValue);
   const writes = [{ delete: name }, ...Array.from({ length: was }, (_, n) => ({ delete: `${name}/parts/${n}` }))];
   await call("POST", `${docs()}:commit`, idToken, { writes });
+}
+
+/* ------------------------------------------------------------------ profile links */
+// A link a person typed, as it may be published: only http(s), a scheme added when they leave
+// it out ("lichess.org/@/me"), no credentials, at most 200 characters. Anything else is "".
+export function webLink(raw) {
+  let t = String(raw || "").trim();
+  if (!t || t.length > 200 || /\s/.test(t)) return "";
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(t)) t = "https://" + t.replace(/^\/+/, "");
+  let u;
+  try { u = new URL(t); } catch { return ""; }
+  if (!/^https?:$/.test(u.protocol) || !u.hostname.includes(".") || u.username || u.password) return "";
+  return u.href.length <= 200 ? u.href : "";
 }
 
 /* ------------------------------------------------------------------ shared bots */
@@ -154,13 +170,16 @@ export function parseAppLink(url) {
   return null;
 }
 const field = (f, k) => (f[k] ? f[k].stringValue ?? (f[k].integerValue !== undefined ? Number(f[k].integerValue) : f[k].timestampValue) : undefined);
+const linksOf = f => ((f.links && f.links.arrayValue && f.links.arrayValue.values) || []).slice(0, 5)
+  .map(v => (v.mapValue && v.mapValue.fields) || {}).map(m => ({ t: (m.t && m.t.stringValue) || "", u: (m.u && m.u.stringValue) || "" }))
+  .filter(l => /^https?:\/\/\S+$/.test(l.u));
 function infoOf(id, doc) {
   const f = doc.fields || {};
   const sp = (f.speeds && f.speeds.mapValue && f.speeds.mapValue.fields) || {};
   return { id, name: field(f, "name") || "", version: field(f, "version") || 0, updated: field(f, "updated") || null,
     games: field(f, "games") || 0, rating: field(f, "rating") || 0, parts: field(f, "parts") || 1,
     opens: f.opens ? { move: f.opens.stringValue, share: Number((f.opens_share || {}).integerValue || 0) / 100 } : null,
-    bio: field(f, "bio") || "", styles: ((f.styles && f.styles.arrayValue && f.styles.arrayValue.values) || []).map(v => v.stringValue).filter(Boolean),
+    bio: field(f, "bio") || "", links: linksOf(f), styles: ((f.styles && f.styles.arrayValue && f.styles.arrayValue.values) || []).map(v => v.stringValue).filter(Boolean),
     speeds: Object.fromEntries(Object.entries(sp).filter(([k, v]) => SPEEDS.includes(k) && v && v.integerValue !== undefined).map(([k, v]) => [k, Number(v.integerValue)])) };
 }
 // What a link points at, without downloading the bot.

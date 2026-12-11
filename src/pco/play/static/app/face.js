@@ -38,7 +38,8 @@ export const PARTS = {
   hair: [["crop", "Crop"], ["part", "Side part"], ["slick", "Slicked"], ["center", "Centre part"],
     ["wavy", "Wavy"], ["curly", "Curly"], ["afro", "Afro"], ["long", "Long"], ["bob", "Bob"],
     ["bun", "Bun"], ["spiky", "Spiky"], ["mohawk", "Mohawk"], ["sides", "Receding"], ["none", "None"],
-    ["pixie", "Pixie"], ["braids", "Braids"], ["long-waves", "Long waves"]],
+    ["pixie", "Pixie"], ["braids", "Braids"], ["long-waves", "Long waves"],
+    ["locs", "Locs"], ["coils", "Coils"], ["buzz", "Buzz"]],
   brows: [["line", "Straight"], ["arch", "Arched"], ["thick", "Thick"], ["cross", "Cross"],
     ["raised", "Raised"], ["none", "None"]],
   eyes: [["dot", "Dots"], ["bead", "Beads"], ["ring", "Wide"], ["happy", "Smiling"],
@@ -47,26 +48,41 @@ export const PARTS = {
   mouth: [["smile", "Smile"], ["line", "Flat"], ["grin", "Grin"], ["smirk", "Smirk"], ["open", "Oh"],
     ["frown", "Frown"]],
   beard: [["none", "None"], ["stubble", "Stubble"], ["full", "Full"], ["mustache", "Mustache"],
-    ["handlebar", "Handlebar"], ["goatee", "Goatee"]],
+    ["handlebar", "Handlebar"], ["goatee", "Goatee"], ["long", "Long"]],
   glasses: [["none", "None"], ["round", "Round"], ["square", "Square"], ["shades", "Shades"],
     ["monocle", "Monocle"]],
   hat: [["none", "None"], ["tophat", "Top hat"], ["cap", "Flat cap"], ["beanie", "Beanie"],
-    ["scarf", "Headscarf"], ["phones", "Headphones"], ["clip", "Hair clip"]],
+    ["scarf", "Hijab"], ["phones", "Headphones"], ["clip", "Hair clip"],
+    ["turban", "Turban"], ["wrap", "Headwrap"], ["kufi", "Kufi"]],
   wear: [["tee", "Tee"], ["collar", "Collar"], ["tie", "Tie"], ["bowtie", "Bow tie"],
     ["turtleneck", "Turtleneck"], ["hoodie", "Hoodie"], ["necklace", "Necklace"]],
-  cheeks: [["none", "None"], ["blush", "Blush"], ["freckles", "Freckles"]],
-  ears: [["plain", "Plain"], ["stud", "Studs"], ["hoop", "Hoops"], ["drop", "Drop earrings"]],
+  cheeks: [["none", "None"], ["blush", "Blush"], ["freckles", "Freckles"], ["bindi", "Bindi"], ["nosering", "Nose ring"]],
+  ears: [["plain", "Plain"], ["stud", "Studs"], ["hoop", "Hoops"], ["drop", "Drop earrings"], ["aid", "Hearing aid"]],
 };
 export const PART_ORDER = ["hair", "eyes", "brows", "nose", "mouth", "beard", "glasses", "hat", "wear",
   "cheeks", "ears", "head"];
+// The maker's tabs: every part in as few places as a person looks for it.
+export const GROUPS = [
+  ["face", "Face", ["head", "cheeks"]],
+  ["hair", "Hair", ["hair"]],
+  ["eyes", "Eyes", ["eyes", "brows", "glasses"]],
+  ["mouth", "Mouth", ["mouth", "nose", "beard"]],
+  ["hat", "Headwear", ["hat"]],
+  ["wear", "Wear", ["wear", "ears"]],
+];
 // Parts that take the accent, so the accent row says where it goes.
-export const ACCENT_PARTS = { tie: 1, bowtie: 1, blush: 1, stud: 1, hoop: 1, drop: 1, beanie: 1, scarf: 1, phones: 1, tophat: 1, hoodie: 1, monocle: 1, clip: 1, necklace: 1 };
+export const ACCENT_PARTS = { tie: 1, bowtie: 1, blush: 1, stud: 1, hoop: 1, drop: 1, beanie: 1, scarf: 1, phones: 1, tophat: 1,
+  hoodie: 1, monocle: 1, clip: 1, necklace: 1, turban: 1, wrap: 1, bindi: 1, nosering: 1, aid: 1 };
 
 export const LOOKS = [
   ["Soft bob", { hair: "bob", brows: "arch", eyes: "lashes", nose: "button", ears: "hoop", wear: "necklace" }],
   ["Braids", { hair: "braids", head: "round", eyes: "bead", cheeks: "freckles", ears: "stud" }],
   ["Short layers", { hair: "pixie", brows: "arch", eyes: "happy", glasses: "round", ears: "drop", hat: "clip" }],
   ["Long waves", { hair: "long-waves", head: "long", eyes: "ring", nose: "dots", wear: "turtleneck" }],
+  ["Locs", { hair: "locs", eyes: "happy", brows: "thick", mouth: "grin", wear: "hoodie" }],
+  ["Hijab", { hat: "scarf", eyes: "lashes", brows: "arch", nose: "button", cheeks: "blush" }],
+  ["Turban", { hat: "turban", eyes: "bead", brows: "thick", glasses: "square", wear: "collar" }],
+  ["Coils", { hair: "coils", head: "round", eyes: "ring", ears: "hoop", cheeks: "bindi" }],
 ];
 
 /* ------------------------------------------------------------ drawing */
@@ -101,7 +117,6 @@ function headTest(kind) {
 }
 const checker = (x, y) => ((x + y) % 2 ? GROUND : INK);
 const sparse = (x, y) => ((x % 2 === 0 && y % 2 === 0) || ((x + 1) % 4 === 0 && (y + 1) % 4 === 0) ? INK : GROUND);
-const dots = (x, y) => ((x * 3 + y * 5) % 7 === 0 ? INK : GROUND);
 
 function shoulders(g, wear) {
   const body = mask(ellipse(CX, 37, 16.5, 10.5));
@@ -155,6 +170,10 @@ function earrings(g, head, kind) {
     both(g, ex + 1, 18, ACCENT); both(g, ex + 1, 20, ACCENT);
     both(g, ex, 21, ACCENT); both(g, ex + 1, 22, ACCENT); both(g, ex + 2, 21, ACCENT);
   }
+  if (kind === "aid") {  // behind the ear, a curve of accent from its top to the lobe
+    for (let y = 13; y < 18; y++) set(g, ex - 1, y, ACCENT);
+    set(g, ex, 12, ACCENT); set(g, ex, 18, ACCENT);
+  }
 }
 
 const EY = 14;  // the eyes' row
@@ -202,6 +221,8 @@ function mouth(g, kind) {
 function cheeks(g, kind) {
   if (kind === "blush") for (let x = 9; x < 11; x++) { both(g, x, 18, ACCENT); }
   else if (kind === "freckles") { both(g, 10, 17, INK); both(g, 12, 18, INK); both(g, 9, 19, INK); }
+  else if (kind === "bindi") { set(g, 15, EY - 5, ACCENT); set(g, 16, EY - 5, ACCENT); }
+  else if (kind === "nosering") { set(g, 13, 18, ACCENT); set(g, 13, 19, ACCENT); set(g, 14, 19, ACCENT); }
 }
 function beard(g, kind, headM) {
   if (kind === "none") return;
@@ -214,14 +235,20 @@ function beard(g, kind, headM) {
     for (const [x, y] of [[14, MY + 2], [15, MY + 2], [15, MY + 3]]) both(g, x, y, INK);
     return;
   }
-  // full or stubble: the jaw, below the cheekbones, around the mouth
-  const tex = kind === "full" ? checker : sparse;
+  // full or stubble (or the start of a long one): the jaw, below the cheekbones, around the mouth
+  const tex = kind === "stubble" ? sparse : checker;
   for (let y = 17; y < N; y++) for (let x = 0; x < N; x++) {
     if (!inM(headM, x, y) || at(g, x, y) !== GROUND) continue;
     const jaw = y >= 19 || Math.abs(x + 0.5 - CX) > 6.2;
     if (jaw && !(y === MY && Math.abs(x + 0.5 - CX) < 4)) set(g, x, y, tex(x, y));
   }
   if (kind === "full") for (let x = 12; x < 16; x++) both(g, x, MY - 1, INK);
+  if (kind === "long") {  // the full beard, carried on below the chin
+    const fall = mask((x, y) => y > 21 && ellipse(CX, 22.5, 6.6, 7.5, 2.4)(x, y));
+    stamp(g, fall, INK, INK, checker);
+    for (let x = 12; x < 16; x++) both(g, x, MY - 1, INK);
+    for (let x = 13; x < 16; x++) both(g, x, MY, GROUND);
+  }
 }
 
 // Hair: an outer shape, minus the face below the hairline. `texture` fills it.
@@ -229,7 +256,7 @@ function hair(g, kind, head, headM) {
   if (kind === "none") return;
   const [rx, ry] = HEADS[head] || HEADS.oval;
   const top = CY - ry;  // the head's top edge
-  let hairline = top + 5.2, outer, texture = null, after = null;
+  let hairline = top + 5.2, outer, texture = null, after = null, edge = INK;
   const cap = ellipse(CX, CY, rx + 1, ry + 1);
   switch (kind) {
     case "crop": outer = (x, y) => cap(x, y) && y < top + 6; hairline = top + 5; break;
@@ -270,10 +297,23 @@ function hair(g, kind, head, headM) {
         (y >= top + 4 && y < 28 && Math.abs(Math.abs(x - CX) - rx - .8 - Math.sin(y * .8)) < 2.2);
       hairline = top + 6;
       texture = (x, y) => (x + Math.round(Math.sin(y * .8))) % 4 === 0 ? GROUND : INK; break;
+    case "locs":  // thick ropes from the crown to the shoulders
+      outer = (x, y) => (ellipse(CX, CY - 1, rx + 2.6, ry + 1.4)(x, y) && y < top + 6) ||
+        (y >= top + 4 && y < 29 && Math.abs(x - CX) > rx - 1.4 && Math.abs(x - CX) < rx + 3.4);
+      hairline = top + 5.5;
+      texture = (x, y) => { const u = Math.floor(Math.abs(x + 0.5 - CX));  // mirrored: parted at the centre
+        return y > top + 5 ? (u % 3 === 2 ? GROUND : INK) : ((u + y) % 4 === 0 ? GROUND : INK); }; break;
+    case "coils":  // a tight, rounded crown of curls
+      outer = (x, y) => ellipse(CX, CY - 2.2, rx + 2.2, ry + 1.6)(x, y) && y < top + 6.5;
+      hairline = top + 5.2;
+      texture = (x, y) => { const u = Math.floor(Math.abs(x + 0.5 - CX)); return y % 2 === 1 && (u + (y % 4 === 1 ? 0 : 2)) % 3 === 0 ? GROUND : INK; }; break;
+    case "buzz":  // close to the head: a stipple, no outline
+      outer = (x, y) => cap(x, y) && y < top + 5; hairline = top + 4.6;
+      edge = null; texture = (x, y) => ((x + y) % 2 === 0 ? INK : GROUND); break;
     default: return;
   }
   const m = mask((x, y) => outer(x, y) && !(inM(headM, Math.floor(x), Math.floor(y)) && y > hairline));
-  stamp(g, m, INK, INK, texture);
+  stamp(g, m, INK, edge, texture);
   if (after) after();
 }
 
@@ -310,6 +350,17 @@ function hat(g, kind, head) {
     stamp(g, cup, ACCENT, INK);
   } else if (kind === "clip") {
     for (let x = 10; x < 14; x++) set(g, x, top + (x < 12 ? 5 : 4), ACCENT);
+  } else if (kind === "turban") {  // wrapped folds rising to a peak over the brow
+    const crown = mask((x, y) => ellipse(CX, top + 1, rx + 2.4, 6.2)(x, y) && y < top + 5.6);
+    stamp(g, crown, ACCENT, INK, (x, y) => ((x - y + 64) % 5 === 0 && x < CX + 1) || ((x + y) % 5 === 0 && x >= CX) ? INK : ACCENT);
+    for (let y = top - 4; y < top + 3; y++) set(g, 15 + (y < top ? 1 : 0), y, INK);
+  } else if (kind === "wrap") {  // a tall headwrap with a knot to one side
+    const crown = mask((x, y) => (ellipse(CX, top - 0.5, rx + 2.2, 7)(x, y) && y < top + 5.6));
+    stamp(g, crown, ACCENT, INK, (x, y) => (y % 3 === 0 && y < top + 4 ? INK : ACCENT));
+    stamp(g, mask(ellipse(CX + 5.5, top - 1.8, 2.6, 2)), ACCENT, INK);  // the knot, to one side
+  } else if (kind === "kufi") {  // a small round cap
+    const crown = mask((x, y) => ellipse(CX, top + 2, rx + 0.8, 4.2)(x, y) && y < top + 3.6);
+    stamp(g, crown, GROUND, INK, (x, y) => ((x + 2 * y) % 4 === 0 ? INK : GROUND));
   }
 }
 
@@ -335,6 +386,8 @@ function glasses(g, kind) {
 }
 
 // The parts drawn back to front into a grid of GROUND / INK / ACCENT.
+const HIDES_HAIR = { scarf: 1, turban: 1, wrap: 1 };
+const LONG_HAIR = ["long", "bob", "braids", "long-waves", "locs"];
 export function compose(parts) {
   const p = { ...defaults(), ...(parts || {}) };
   const g = canvas();
@@ -343,15 +396,15 @@ export function compose(parts) {
   if (p.hat !== "scarf") ears(g, p.head);
   stamp(g, headM, GROUND);
   cheeks(g, p.cheeks);
-  beard(g, p.beard, headM);
   brows(g, p.brows);
   eyes(g, p.eyes);
   nose(g, p.nose);
   mouth(g, p.mouth);
+  beard(g, p.beard, headM);
   if (p.beard === "mustache" || p.beard === "handlebar") beard(g, p.beard, headM);  // over the mouth
-  if (p.hat !== "scarf" && p.hat !== "tophat" && p.hat !== "beanie" && p.hat !== "cap") hair(g, p.hair, p.head, headM);
-  else if (p.hat === "tophat" || p.hat === "cap") hair(g, p.hair === "none" ? "none" : ["afro", "curly", "long", "bob", "braids", "long-waves"].includes(p.hair) ? p.hair : "sides", p.head, headM);
-  else if (p.hat === "beanie" && ["long", "bob", "braids", "long-waves"].includes(p.hair)) hair(g, p.hair, p.head, headM);
+  if (!HIDES_HAIR[p.hat] && p.hat !== "tophat" && p.hat !== "beanie" && p.hat !== "cap") hair(g, p.hair, p.head, headM);
+  else if (p.hat === "tophat" || p.hat === "cap") hair(g, p.hair === "none" ? "none" : ["afro", "curly", "coils", ...LONG_HAIR].includes(p.hair) ? p.hair : "sides", p.head, headM);
+  else if (p.hat === "beanie" && LONG_HAIR.includes(p.hair)) hair(g, p.hair, p.head, headM);
   hat(g, p.hat, p.head);
   if (p.hat !== "scarf") earrings(g, p.head, p.ears);
   glasses(g, p.glasses);
@@ -400,8 +453,10 @@ function rng(seed) {
   return () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; };
 }
 // Weighted: plain faces are common, props are rare, so a crowd of bots still reads as people.
-const ODDS = { beard: [18, 1, 1, 1, 0.3, 0.6], glasses: [6, 1.2, 1.2, 0.5, 0.15], hat: [10, 0.2, 0.6, 0.8, 0.6, 0.6, 0.7],
-  cheeks: [3, 1, 1], ears: [5, 1, 0.6, 0.8], hair: [3, 2, 1, 0.6, 1.5, 1.5, 1, 1.5, 1.5, 0.8, 1, 0.3, 0.8, 0.8, 1.6, 1.5, 1.8] };
+const ODDS = { beard: [18, 1, 1, 1, 0.3, 0.6, 0.5], glasses: [6, 1.2, 1.2, 0.5, 0.15],
+  hat: [10, 0.2, 0.6, 0.8, 0.6, 0.6, 0.7, 0.6, 0.5, 0.4],
+  cheeks: [3, 1, 1, 0.5, 0.4], ears: [5, 1, 0.6, 0.8, 0.3],
+  hair: [3, 2, 1, 0.6, 1.5, 1.5, 1, 1.5, 1.5, 0.8, 1, 0.3, 0.8, 0.8, 1.6, 1.5, 1.8, 1.2, 1.4, 1.2] };
 function pick(r, opts, odds) {
   const w = odds || opts.map(() => 1), total = w.reduce((a, b) => a + b, 0);
   let x = r() * total;

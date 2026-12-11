@@ -34,9 +34,14 @@ service cloud.firestore {
     // enumerate unlisted bots. Each user may only own bots/twin-{uid}, preventing squatting or
     // hijacking another player's link.
     match /bots/{id} {
+      function validLink(l) {
+        return l is map && l.keys().hasOnly(['t', 'u']) && l.keys().hasAll(['t', 'u'])
+          && l.t is string && l.t.size() <= 30
+          && l.u is string && l.u.size() <= 200 && l.u.matches('https?://[^\\s"<>]+');
+      }
       function validBot() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['owner', 'name', 'source', 'listed', 'version', 'updated', 'games', 'rating', 'parts', 'opens', 'opens_share', 'bio', 'speeds', 'face', 'styles'])
+        return d.keys().hasOnly(['owner', 'name', 'source', 'listed', 'version', 'updated', 'games', 'rating', 'parts', 'opens', 'opens_share', 'bio', 'speeds', 'face', 'styles', 'links'])
           && d.owner == request.auth.uid && d.listed == false
           && d.name is string && d.name.size() <= 100 && d.source is string && d.source.size() <= 100
           && d.version is int && d.version >= 1
@@ -61,6 +66,11 @@ service cloud.firestore {
               && (d.styles.size() < 2 || d.styles[1] is string && d.styles[1].size() <= 40)
               && (d.styles.size() < 3 || d.styles[2] is string && d.styles[2].size() <= 40)
               && (d.styles.size() < 4 || d.styles[3] is string && d.styles[3].size() <= 40))
+          // up to five links, in the owner's order: a short title and a web address
+          && (!('links' in d) || d.links is list && d.links.size() <= 5
+              && (d.links.size() < 1 || validLink(d.links[0])) && (d.links.size() < 2 || validLink(d.links[1]))
+              && (d.links.size() < 3 || validLink(d.links[2])) && (d.links.size() < 4 || validLink(d.links[3]))
+              && (d.links.size() < 5 || validLink(d.links[4])))
           // your face: three #rrggbb colours and 256 bytes of pixels in base64
           && (!('face' in d) || d.face is map && d.face.keys().hasOnly(['ink', 'ground', 'accent', 'px'])
               && d.face.ink.matches('#[0-9a-fA-F]{6}') && d.face.ground.matches('#[0-9a-fA-F]{6}')
