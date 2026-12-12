@@ -56,6 +56,14 @@ for (const n of [3, 40, 1800]) {
   assert.equal(full.rects.slice(1, -1).at(-1).h, Math.round(100 * 0.44) * 2);  // the loudest, newest bar is the last drawn
 }
 
+// live words are never asked of an embedded Chromium: Android's WebView kills the app for it
+const WV = "Mozilla/5.0 (Linux; Android 16; Pixel 9a Build/BP3A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0 Mobile Safari/537.36";
+assert.equal(V.embedded({ userAgent: WV }, {}), true);
+assert.equal(V.embedded({ userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) QtWebEngine/6.8.0 Chrome/122.0 Safari/537.36" }, {}), true);
+assert.equal(V.embedded({ userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 9a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Mobile Safari/537.36" }, {}), false);
+assert.equal(V.embedded({ userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/157.0 Safari/537.36" }, { Capacitor: { isNativePlatform: () => true } }), true);
+assert.equal(V.embedded({ userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/157.0 Safari/537.36" }, {}), false);
+
 // a post keeps a voice note only whole: its id, a waveform, a known kind of audio
 const base = { id: "pmxjg9gxx", items: [P.waveItem(), P.textItem("hi")] };
 const voice = { id: "vmxjg9abc", ms: 12_345, peaks: s, mime: "audio/webm;codecs=opus", words: "Give me time." };

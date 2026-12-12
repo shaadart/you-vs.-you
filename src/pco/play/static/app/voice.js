@@ -168,7 +168,15 @@ export async function nativeWords() {
 }
 // A computer: Chrome's recognizer, live while recording, and only when it runs on this
 // computer (its local model). Never one that sends the voice away. Resolves to null otherwise.
+// Only in a real browser: an embedded Chromium (Android's WebView, the desktop window's Qt)
+// has no on-device recognizer behind this call, and asking it kills the page and the app.
+export function embedded(nav = globalThis.navigator, g = globalThis) {
+  if (g.Capacitor?.isNativePlatform?.()) return true;
+  const ua = (nav && nav.userAgent) || "";
+  return /; wv\)|QtWebEngine/.test(ua);
+}
 export async function liveWords(lang) {
+  if (embedded()) return null;
   const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
   if (!SR || typeof SR.available !== "function") return null;
   try { if ((await SR.available({ langs: [lang], processLocally: true })) !== "available") return null; } catch { return null; }

@@ -1321,8 +1321,8 @@ body[data-route="start"] .tabbar { display: none; }
   .vc-wave { height: 80px; }
   .vc-deck { margin-top: 12px; }
   .vc-time { margin-top: 8px; }
-  /* recording: nothing to post yet, so the bar steps aside and the wave has the room */
-  #s-post.recording .cd-actions { display: none; }
+  /* making a voice note: its own steps come first, so the bar steps aside and the wave has the room */
+  #s-post.vc-making .cd-actions { display: none; }
   .vc-rec { flex: 1; justify-content: center; }
   .vc-controls { flex-wrap: nowrap; gap: 0 18px; }
   .vc-controls .vc-play { flex: 1; min-width: 0; }

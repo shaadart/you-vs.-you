@@ -145,6 +145,7 @@ function setMode(mode) {
   if (mode === "draw") s.sel = -1;
   for (const b of document.querySelectorAll("#ps-modes [role=tab]")) b.setAttribute("aria-selected", String(b.dataset.mode === mode));
   for (const m of MODES) $("ps-panel-" + m).hidden = m !== mode;
+  vcBar();
   $("ps-canvas").classList.toggle("drawing", mode === "draw");
   renderAll();
 }
@@ -395,6 +396,12 @@ function vcDraw() {
   $("vc-wave").addEventListener("pointerup", () => { seeking = false; });
   $("vc-wave").addEventListener("pointercancel", () => { seeking = false; });
 }
+// On a phone the Post bar floats over the tools. While a note is being made (not yet on the
+// square) the next step is the note's own, so the bar steps aside and the wave keeps the room.
+function vcBar() {
+  const v = s && s.vc;
+  $("s-post").classList.toggle("vc-making", !!(s && s.mode === "voice" && v && !(v.phase === "ready" && v.onSquare)));
+}
 function vcRender() {
   const v = s.vc, rec = v.phase === "rec", ready = v.phase === "ready";
   $("vc-rec").hidden = ready;
@@ -410,7 +417,7 @@ function vcRender() {
   $("vc-time").textContent = V.clock(v.phase === "ready" && v.pos < 1 ? v.pos * v.ms : v.playMs ?? v.ms);
   document.querySelector("#ps-panel-voice .vc-of").textContent = ` / ${ready ? V.clock(v.ms) : "1:30"}`;
   $("vc-wave").classList.toggle("seek", ready);
-  $("s-post").classList.toggle("recording", rec);
+  vcBar();
   vcDraw();
 }
 async function vcStart() {
@@ -664,5 +671,5 @@ $("ps-done").addEventListener("click", () => {
   post.face ||= P.freeze(s.face);  // posted: its colours and face stay as they are now
   s.onSave(post);
 });
-export function leave() { pointers.clear(); gesture = null; if (s) vcStop(true); $("s-post").classList.remove("recording"); }
+export function leave() { pointers.clear(); gesture = null; if (s) vcStop(true); $("s-post").classList.remove("vc-making"); }
 export const current = () => s && s.post;
