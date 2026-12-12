@@ -467,16 +467,15 @@
         <button id="ps-clear" class="ps-mini ps-danger" type="button">Clear the drawing</button>
       </div>
       <div id="ps-panel-voice" class="ps-panel" role="tabpanel" hidden>
-        <p id="vc-hint" class="ps-hint">Say it in your own voice, up to a minute and a half. The words are written down on this device where it can; you can always type or correct them while it plays.</p>
-        <div class="vc-deck">
-          <canvas id="vc-wave" class="vc-wave" aria-hidden="true"></canvas>
-          <p class="vc-time machine"><span id="vc-time">0:00</span><span class="vc-of"> / 1:30</span></p>
-        </div>
         <div class="vc-controls">
           <button id="vc-rec" class="vc-rec" type="button"><i aria-hidden="true"></i><span id="vc-rec-t">Record</span></button>
           <button id="vc-play" class="pv-btn vc-play" type="button" hidden>Play</button>
           <button id="vc-speed" class="ps-mini" type="button" hidden title="Slower, to type along">1×</button>
           <button id="vc-again" class="ps-mini ps-danger" type="button" hidden>Record again</button>
+        </div>
+        <div class="vc-deck">
+          <canvas id="vc-wave" class="vc-wave" aria-hidden="true"></canvas>
+          <p class="vc-time machine"><span id="vc-time">0:00</span><span class="vc-of"> / 1:30</span></p>
         </div>
         <div id="vc-words-wrap" class="vc-words" hidden>
           <div class="vc-words-head"><label class="label" for="vc-words">The words</label><span id="vc-status" class="machine vc-status" role="status"></span></div>
@@ -486,6 +485,7 @@
           <button id="vc-use" class="ps-add" type="button"><span aria-hidden="true">+</span> Put it on the square</button>
         </div>
         <p id="vc-notice" class="notice" role="status" hidden></p>
+        <p id="vc-hint" class="ps-hint vc-hint">Up to a minute and a half. Where this device can, it writes your words down without sending them anywhere; you can always type or correct them as it plays.</p>
       </div>
       <div id="ps-panel-stickers" class="ps-panel" role="tabpanel" hidden>
         <p class="ps-hint">Cut from your own face as it is today. Once posted, a post keeps it.</p>

@@ -140,6 +140,7 @@ function renderAll() { render(); renderTools(); }
 
 /* ------------------------------------------------------------ the modes */
 function setMode(mode) {
+  if (mode !== "voice" && s.vc?.phase === "rec") vcStop();  // leaving the tab ends the recording, and keeps it
   s.mode = mode;
   if (mode === "draw") s.sel = -1;
   for (const b of document.querySelectorAll("#ps-modes [role=tab]")) b.setAttribute("aria-selected", String(b.dataset.mode === mode));
@@ -409,6 +410,7 @@ function vcRender() {
   $("vc-time").textContent = V.clock(v.phase === "ready" && v.pos < 1 ? v.pos * v.ms : v.playMs ?? v.ms);
   document.querySelector("#ps-panel-voice .vc-of").textContent = ` / ${ready ? V.clock(v.ms) : "1:30"}`;
   $("vc-wave").classList.toggle("seek", ready);
+  $("s-post").classList.toggle("recording", rec);
   vcDraw();
 }
 async function vcStart() {
@@ -662,5 +664,5 @@ $("ps-done").addEventListener("click", () => {
   post.face ||= P.freeze(s.face);  // posted: its colours and face stay as they are now
   s.onSave(post);
 });
-export function leave() { pointers.clear(); gesture = null; if (s) vcStop(true); }
+export function leave() { pointers.clear(); gesture = null; if (s) vcStop(true); $("s-post").classList.remove("recording"); }
 export const current = () => s && s.post;
