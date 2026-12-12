@@ -311,41 +311,38 @@
     </div>
   </section>
 
-  <!-- YOU: a portrait, your years, the way to settings -->
-  <section id="s-you" class="screen column portrait profile" hidden>
-    <!-- a profile you curate: who you are at the board, private until you share it -->
-    <a class="pf-gear" href="#/settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm8.2 4.6-1.6-.3a6.9 6.9 0 0 1-.6 1.5l.9 1.4-1.9 1.9-1.4-.9a6.9 6.9 0 0 1-1.5.6l-.3 1.6h-2.6l-.3-1.6a6.9 6.9 0 0 1-1.5-.6l-1.4.9-1.9-1.9.9-1.4a6.9 6.9 0 0 1-.6-1.5l-1.6-.3v-2.6l1.6-.3c.1-.5.3-1 .6-1.5l-.9-1.4 1.9-1.9 1.4.9c.5-.3 1-.5 1.5-.6l.3-1.6h2.6l.3 1.6c.5.1 1 .3 1.5.6l1.4-.9 1.9 1.9-.9 1.4c.3.5.5 1 .6 1.5l1.6.3Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></a>
-    <header class="pf-head">
-      <a id="you-face" class="you-face pf-plate" href="#/face/you" aria-label="Change your face"></a>
-      <ul class="pf-counts" aria-label="You in numbers">
-        <li><b id="pf-games">–</b><span>GAMES</span></li>
-        <li><b id="pf-rating">–</b><span>RATING</span></li>
-        <li><b id="pf-downloads">–</b><span>DOWNLOADS</span></li>
-      </ul>
+  <!-- YOU: your face, your name, the cards your games made, your style. Private until you share it. -->
+  <section id="s-you" class="screen column profile" hidden>
+    <header class="pf-top">
+      <p id="pf-handle" class="pf-handle"></p>
+      <span class="pf-top-end"><span id="pf-state" class="pf-state"></span><button id="pf-share" class="pf-icon" type="button" aria-label="Share your profile" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg></button></span>
     </header>
-    <h1 class="pf-name"><span class="you-human">you</span><span id="pf-name" class="you-pixel">YOU</span></h1>
-    <p id="pf-handle" class="machine pf-handle"></p>
-    <div class="pf-bio-wrap">
-      <button id="pf-bio" class="pf-bio" type="button"></button>
-      <form id="pf-bio-form" class="pf-bio-form" hidden>
-        <label class="sr-only" for="pf-bio-in">A line about your chess</label>
-        <input id="pf-bio-in" type="text" maxlength="160" autocomplete="off" placeholder="Fast, stubborn, loves an early h4.">
-        <button class="quiet" type="submit">Save</button>
-      </form>
+    <div class="pf-head">
+      <a class="pf-plate" href="#/face/you" aria-label="Change your face"><span id="you-face" class="you-face"></span></a>
+      <ul id="pf-counts" class="pf-counts" aria-label="In numbers">
+        <li><b id="pf-games">–</b><span>Games</span></li><li><b id="pf-rating">–</b><span>Rating</span></li><li><b id="pf-downloads">–</b><span>Downloads</span></li>
+      </ul>
     </div>
-    <!-- what you are, in three or four words you chose -->
-    <ul id="pf-pins" class="pf-pins" aria-label="Your styles"></ul>
-    <button id="pf-unwrap" class="pf-unwrap" type="button" hidden><span class="pf-unwrap-k">Your chess,</span><span class="pf-unwrap-t">unwrapped</span><span id="pf-unwrap-meta" class="pf-unwrap-m"></span></button>
-    <div class="actions pf-actions thumb"><button class="cta" id="you-play">Play yourself</button><button id="pf-share" class="quiet" type="button" hidden>Share your profile</button><span id="pf-state" class="pf-state"></span></div>
+    <h1 class="pf-name"><span class="you-human">you</span> <span id="pf-name" class="you-pixel">YOU</span></h1>
+    <p id="pf-bio" class="pf-bio"></p>
+    <a id="pf-bio-add" class="pf-bio-add" href="#/edit" hidden>Add a bio and your links</a>
+    <ul id="pf-links" class="pf-links" aria-label="Links" hidden></ul>
+    <div class="pf-actions"><button class="cta" id="you-play">Play yourself</button><a class="pf-btn" href="#/edit">Edit profile</a><a class="pf-icon pf-settings" href="#/settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Zm8.2 4.6-1.6-.3a6.9 6.9 0 0 1-.6 1.5l.9 1.4-1.9 1.9-1.4-.9a6.9 6.9 0 0 1-1.5.6l-.3 1.6h-2.6l-.3-1.6a6.9 6.9 0 0 1-1.5-.6l-1.4.9-1.9-1.9.9-1.4a6.9 6.9 0 0 1-.6-1.5l-1.6-.3v-2.6l1.6-.3c.1-.5.3-1 .6-1.5l-.9-1.4 1.9-1.9 1.4.9c.5-.3 1-.5 1.5-.6l.3-1.6h2.6l.3 1.6c.5.1 1 .3 1.5.6l1.4-.9 1.9 1.9-.9 1.4c.3.5.5 1 .6 1.5l1.6.3Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></a></div>
     <p id="pf-notice" class="notice" hidden></p>
-    <div id="twin-none" hidden>
+    <div id="twin-none" class="pf-none" hidden>
+      <p class="lede">Bring your games, and your Twin learns how you play. Your cards come from what it finds.</p>
       <div class="actions"><button class="cta" data-go="start">Bring your games</button></div>
     </div>
 
     <nav class="pf-tabs" role="tablist" aria-label="Your page">
-      <button role="tab" data-tab="style" aria-selected="true">Style</button><button role="tab" data-tab="played" aria-selected="false">Played</button><button role="tab" data-tab="downloaded" aria-selected="false">Saved</button><button role="tab" data-tab="favourites" aria-selected="false">Loved</button>
+      <button role="tab" data-tab="posts" aria-selected="true">Posts</button><button role="tab" data-tab="style" aria-selected="false">Style</button><button role="tab" data-tab="played" aria-selected="false">Played</button><button role="tab" data-tab="downloaded" aria-selected="false">Saved</button><button role="tab" data-tab="favourites" aria-selected="false">Loved</button>
     </nav>
-    <div id="pf-style-panel" role="tabpanel">
+    <!-- what you made, then what your games measured: squares, three to a row -->
+    <div id="pf-posts-panel" role="tabpanel">
+      <ul id="pf-posts" class="pf-posts" aria-label="Your posts and cards"></ul>
+      <p id="pf-hidden" class="pf-hidden" hidden><span id="pf-hidden-n"></span><button id="pf-unhide" class="ps-mini" type="button">Show them</button></p>
+    </div>
+    <div id="pf-style-panel" role="tabpanel" hidden>
       <section id="pf-style-wrap" class="pf-style" hidden>
         <ul id="pf-style" class="pf-facts"></ul>
       </section>
@@ -363,19 +360,187 @@
     </div>
   </section>
 
-  <!-- UNWRAPPED: what your games say about you, one card at a time; pin three or four -->
-  <section id="s-wrapped" class="screen wrapped" hidden>
-    <div class="wr-top"><ol id="wr-dots" class="wr-dots" aria-hidden="true"></ol><button id="wr-close" class="wr-close" type="button" aria-label="Close">×</button></div>
-    <article id="wr-card" class="wr-card" aria-live="polite">
-      <p id="wr-k" class="wr-k"></p>
-      <h1 id="wr-title" class="wr-title"></h1>
-      <p id="wr-line" class="wr-line"></p>
-      <p id="wr-fact" class="wr-fact"></p>
-      <ul id="wr-all" class="wr-all" hidden></ul>
-    </article>
-    <div class="wr-actions thumb">
-      <button id="wr-pin" class="wr-pin" type="button" aria-pressed="false">Pin to my page</button>
-      <button id="wr-next" class="cta" type="button">Next</button>
+  <!-- CARDS: what your games say about you, as square pictures. Pick the words, the layout and
+       the colours; save the picture or copy a snippet for your own site. -->
+  <section id="s-cards" class="screen cards" hidden>
+    <header class="cd-top">
+      <a class="cd-back" href="#/you" aria-label="Back to your page"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.5 3.5 6 8 10.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+      <h1 class="cd-title">From your games</h1>
+      <p id="cd-count" class="machine cd-count"></p>
+    </header>
+    <div class="cd-stage">
+      <canvas id="cd-big" class="cd-big" width="1080" height="1080" role="img"></canvas>
+    </div>
+    <div class="cd-tools">
+      <div class="cd-row">
+        <p class="label" id="cd-words-l">Words</p>
+        <ul id="cd-quotes" class="cd-quotes" role="radiogroup" aria-labelledby="cd-words-l"></ul>
+      </div>
+      <div class="cd-row">
+        <p class="label" id="cd-layout-l">Layout</p>
+        <div id="cd-layouts" class="cd-layouts" role="radiogroup" aria-labelledby="cd-layout-l"></div>
+      </div>
+      <div class="cd-row">
+        <p class="label" id="cd-colour-l">Colours</p>
+        <div id="cd-schemes" class="cd-schemes" role="radiogroup" aria-labelledby="cd-colour-l"></div>
+        <a class="quiet cd-face" href="#/face/you">Change your face</a>
+      </div>
+      <p id="cd-notice" class="notice" role="status" hidden></p>
+      <details id="cd-code-wrap" class="cd-code" hidden>
+        <summary>The embed code</summary>
+        <textarea id="cd-code" readonly rows="4" aria-label="Embed code for your site"></textarea>
+      </details>
+      <div class="pv-more cd-more">
+        <button id="cd-embed" class="ps-mini" type="button">Embed code</button>
+        <button id="cd-hide" class="ps-mini" type="button">Hide from my page</button>
+      </div>
+    </div>
+    <div class="actions cd-actions thumb">
+      <button id="cd-save" class="cta" type="button">Save image</button>
+      <button id="cd-edit" class="quiet" type="button">Make it yours</button>
+    </div>
+  </section>
+
+  <!-- EDIT: your name, a bio and up to five links, in the order you choose -->
+  <section id="s-edit" class="screen column edit" hidden>
+    <header class="cd-top">
+      <a class="cd-back" href="#/you" aria-label="Back to your page"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.5 3.5 6 8 10.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+      <h1 class="cd-title">Edit profile</h1>
+    </header>
+    <form id="ed-form" class="ed-form" novalidate>
+      <div class="ed-field">
+        <label class="label" for="ed-name">Name</label>
+        <input id="ed-name" type="text" maxlength="40" autocomplete="name" spellcheck="false">
+        <p class="ed-under machine" id="ed-handle"></p>
+      </div>
+      <div class="ed-field">
+        <label class="label" for="ed-bio">Bio</label>
+        <textarea id="ed-bio" maxlength="160" rows="3" placeholder="Fast, stubborn, loves an early h4."></textarea>
+        <p class="ed-under"><button type="button" id="ed-draft" class="ed-mini">Write it from my games</button><span id="ed-bio-n" class="machine">0 / 160</span></p>
+      </div>
+      <fieldset class="ed-field ed-links">
+        <legend class="label">Links</legend>
+        <p class="ed-note">Up to five, shown in this order. Your site, your Lichess, your stream.</p>
+        <ol id="ed-links"></ol>
+        <button type="button" id="ed-add" class="ed-mini ed-add">Add a link</button>
+      </fieldset>
+      <p id="ed-notice" class="notice" role="status" hidden></p>
+      <div class="actions ed-actions thumb"><button class="cta" type="submit">Save</button><a class="quiet" href="#/you">Cancel</a></div>
+    </form>
+  </section>
+
+  <!-- POST: one square of your own. Words, a finger's drawing, stickers cut from your face,
+       your face's colours, and the lines your games measured -->
+  <section id="s-post" class="screen cards post" hidden>
+    <header class="cd-top">
+      <a class="cd-back" href="#/you" aria-label="Back to your page"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.5 3.5 6 8 10.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+      <h1 id="ps-title" class="cd-title">New post</h1>
+      <div class="ps-history"><button id="ps-guides" class="ps-mini ps-guides" type="button" title="The grid behind what you move"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M.5.5h11v11H.5zM4.17.5v11M7.83.5v11M.5 4.17h11M.5 7.83h11" fill="none" stroke="currentColor"/></svg><span id="ps-guides-t">Thirds</span></button><button id="ps-undo" class="ps-mini" type="button">Undo</button><button id="ps-redo" class="ps-mini" type="button">Redo</button></div>
+    </header>
+    <div class="cd-stage ps-stage">
+      <canvas id="ps-canvas" class="cd-big ps-canvas" width="1080" height="1080" role="img" tabindex="0"></canvas>
+      <div id="ps-sel" class="ps-sel" role="toolbar" aria-label="The chosen item" hidden>
+        <button id="ps-smaller" class="ps-mini" type="button">Smaller</button><button id="ps-bigger" class="ps-mini" type="button">Bigger</button><button id="ps-front" class="ps-mini" type="button">To front</button><button id="ps-copy" class="ps-mini" type="button">Copy</button><button id="ps-remove" class="ps-mini ps-danger" type="button">Remove</button>
+      </div>
+    </div>
+    <div class="cd-tools ps-tools">
+      <nav id="ps-modes" class="ps-modes" role="tablist" aria-label="Make">
+        <button role="tab" data-mode="write" aria-selected="true">Write</button><button role="tab" data-mode="draw" aria-selected="false">Draw</button><button role="tab" data-mode="voice" aria-selected="false">Voice</button><button role="tab" data-mode="stickers" aria-selected="false">Stickers</button><button role="tab" data-mode="colours" aria-selected="false">Colours</button><button role="tab" data-mode="words" aria-selected="false">Your games</button>
+      </nav>
+      <div id="ps-panel-write" class="ps-panel" role="tabpanel">
+        <button id="ps-add-text" class="ps-add" type="button"><span aria-hidden="true">+</span> Add words</button>
+        <p id="ps-write-hint" class="ps-hint">Or tap words on the square to change them. Drag anything to move it; pinch, or use Bigger and Smaller, to size it.</p>
+        <div id="ps-text-tools" hidden>
+          <label class="sr-only" for="ps-text">The words</label>
+          <textarea id="ps-text" rows="3" maxlength="280" placeholder="Say it your way."></textarea>
+          <div class="ps-row"><p class="label">Type</p><div id="ps-kinds" class="ps-choices" role="radiogroup" aria-label="Type"></div></div>
+          <div class="ps-row"><label class="label" for="ps-size">Size</label><input id="ps-size" type="range" min="18" max="420" step="1"></div>
+          <div class="ps-row"><p class="label">Colour</p><div id="ps-text-colours" class="ps-choices" role="radiogroup" aria-label="Colour"></div></div>
+          <div class="ps-row"><p class="label">Align</p><div id="ps-aligns" class="ps-choices" role="radiogroup" aria-label="Align"></div></div>
+        </div>
+      </div>
+      <div id="ps-panel-draw" class="ps-panel" role="tabpanel" hidden>
+        <p class="ps-hint">Draw on the square with a finger or a mouse. Undo takes back the last line.</p>
+        <div class="ps-row"><p class="label">Pen</p><div id="ps-pens" class="ps-choices" role="radiogroup" aria-label="Pen"></div></div>
+        <div class="ps-row"><p class="label">Kind</p><div id="ps-pen-kinds" class="ps-choices" role="radiogroup" aria-label="Kind"></div></div>
+        <div class="ps-row"><p class="label">Colour</p><div id="ps-pen-colours" class="ps-choices" role="radiogroup" aria-label="Colour"></div></div>
+        <button id="ps-clear" class="ps-mini ps-danger" type="button">Clear the drawing</button>
+      </div>
+      <div id="ps-panel-voice" class="ps-panel" role="tabpanel" hidden>
+        <div class="vc-controls">
+          <button id="vc-rec" class="vc-rec" type="button"><i aria-hidden="true"></i><span id="vc-rec-t">Record</span></button>
+          <button id="vc-play" class="pv-btn vc-play" type="button" hidden>Play</button>
+          <button id="vc-speed" class="ps-mini" type="button" hidden title="Slower, to type along">1×</button>
+          <button id="vc-again" class="ps-mini ps-danger" type="button" hidden>Record again</button>
+        </div>
+        <div class="vc-deck">
+          <canvas id="vc-wave" class="vc-wave" aria-hidden="true"></canvas>
+          <p class="vc-time machine"><span id="vc-time">0:00</span><span class="vc-of"> / 1:30</span></p>
+        </div>
+        <div id="vc-words-wrap" class="vc-words" hidden>
+          <div class="vc-words-head"><label class="label" for="vc-words">The words</label><span id="vc-status" class="machine vc-status" role="status"></span></div>
+          <label class="sr-only" for="vc-title">Title</label>
+          <input id="vc-title" class="vc-title" type="text" maxlength="60" placeholder="Give it a title" autocomplete="off">
+          <textarea id="vc-words" rows="4" maxlength="1200" placeholder="Type what you said. Play it, slower if you like, and write along."></textarea>
+          <button id="vc-use" class="ps-add" type="button"><span aria-hidden="true">+</span> Put it on the square</button>
+        </div>
+        <p id="vc-notice" class="notice" role="status" hidden></p>
+        <p id="vc-hint" class="ps-hint vc-hint">Up to a minute and a half. Where this device can, it writes your words down without sending them anywhere; you can always type or correct them as it plays.</p>
+      </div>
+      <div id="ps-panel-stickers" class="ps-panel" role="tabpanel" hidden>
+        <p class="ps-hint">Cut from your own face as it is today. Once posted, a post keeps it.</p>
+        <ul id="ps-stickers" class="ps-stickers"></ul>
+      </div>
+      <div id="ps-panel-colours" class="ps-panel" role="tabpanel" hidden>
+        <p class="ps-hint">Your face's three colours, four ways. Words always stay readable.</p>
+        <div id="ps-schemes" class="cd-schemes" role="radiogroup" aria-label="Colours"></div>
+        <label class="ps-check"><input id="ps-sign" type="checkbox"> <span id="ps-sign-text">Sign it</span></label>
+      </div>
+      <div id="ps-panel-words" class="ps-panel" role="tabpanel" hidden>
+        <p class="label">Start from a card</p>
+        <ul id="ps-templates" class="ps-templates"></ul>
+        <p class="label ps-lines-label">Or say what your games say</p>
+        <ul id="ps-lines" class="ps-lines"></ul>
+      </div>
+      <p id="ps-notice" class="notice" role="status" hidden></p>
+    </div>
+    <div class="actions cd-actions thumb">
+      <button id="ps-done" class="cta" type="button">Post</button>
+    </div>
+  </section>
+
+  <!-- VIEW: a post as it was posted. Only now does it leave: as a picture or as an embed -->
+  <section id="s-view" class="screen cards view" hidden>
+    <header class="cd-top">
+      <a class="cd-back" href="#/you" aria-label="Back to your page"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.5 3.5 6 8 10.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+      <h1 id="pv-title" class="cd-title">Your post</h1>
+      <p id="pv-when" class="machine cd-count"></p>
+    </header>
+    <div class="cd-stage">
+      <canvas id="pv-big" class="cd-big" width="1080" height="1080" role="img"></canvas>
+    </div>
+    <div class="cd-tools pv-tools">
+      <p id="pv-lede" class="pv-lede">It's on your page. Save it as a picture, or put it on your own site.</p>
+      <div id="pv-voice" class="pv-voice" hidden>
+        <p id="pv-vtitle" class="pv-vtitle" hidden></p>
+        <div class="vc-deck"><canvas id="pv-wave" class="vc-wave" aria-hidden="true"></canvas>
+          <p class="vc-time machine"><span id="pv-time">0:00</span><span id="pv-len" class="vc-of"></span></p></div>
+        <div class="vc-controls"><button id="pv-play" class="pv-btn vc-play" type="button">Play</button><button id="pv-speed" class="ps-mini" type="button" title="Slower">1×</button><button id="pv-audio" class="ps-mini" type="button">Save the sound</button></div>
+        <p id="pv-words" class="pv-words"></p>
+      </div>
+      <div class="actions pv-actions">
+        <button id="pv-save" class="cta" type="button">Save image</button>
+        <button id="pv-embed" class="pv-btn" type="button">Embed code</button>
+      </div>
+      <p id="pv-notice" class="notice" role="status" hidden></p>
+      <details id="pv-code-wrap" class="cd-code" hidden>
+        <summary>Embed code</summary>
+        <textarea id="pv-code" readonly rows="4" aria-label="Embed code for your site"></textarea>
+      </details>
+      <div class="pv-more">
+        <a id="pv-edit" class="ps-mini" href="#/you">Edit</a>
+        <button id="pv-delete" class="ps-mini ps-danger" type="button">Delete</button>
+      </div>
     </div>
   </section>
 
@@ -401,7 +566,7 @@
       </div>
 
       <div data-face-panel="parts">
-        <div id="face-cats" class="fm-cats" role="group" aria-label="Part"></div>
+        <div id="face-cats" class="fm-cats" role="group" aria-label="Which part"></div>
         <p id="face-drawn" class="where-note" hidden>From a photo. Pick a part to switch to parts.</p>
         <div id="face-options" class="fm-options"></div>
       </div>

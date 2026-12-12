@@ -8,6 +8,10 @@ import * as L from "./lesson.js";
 import { LEGENDS, legend } from "./legends.js";
 import * as F from "./face.js";
 import { openMaker, setAvatar } from "./maker.js";
+import * as C from "./cards.js";
+import * as P from "./posts.js";
+import * as Studio from "./studio.js";
+import * as V from "./voice.js";
 import { request, platform, readBank, readProgress, writeProgress, openBotFile } from "./api.js";
 import * as Cloud from "./cloud.js";
 
@@ -87,10 +91,10 @@ const sleep = ms => new Promise(res => setTimeout(res, ms));
 const paceFor = c => Math.min(1000, 250 + 750 * (1 - c.probability));
 
 /* ------------------------------------------------------------ router */
-const SCREENS = ["welcome", "start", "home", "today", "practice", "bots", "link", "wrapped", "meet", "game", "reflection", "review", "you", "settings", "new", "build", "setup", "face"];
-const NAV = { welcome: "", start: "", home: "today", today: "today", practice: "today", bots: "bots", link: "bots", wrapped: "you", meet: "bots", game: "", reflection: "", review: "",
+const SCREENS = ["welcome", "start", "home", "today", "practice", "bots", "link", "cards", "post", "view", "edit", "meet", "game", "reflection", "review", "you", "settings", "new", "build", "setup", "face"];
+const NAV = { welcome: "", start: "", home: "today", today: "today", practice: "today", bots: "bots", link: "bots", cards: "you", post: "you", view: "you", edit: "you", meet: "bots", game: "", reflection: "", review: "",
   you: "you", settings: "you", new: "new", build: "new", setup: "", face: "" };
-const ALIASES = { "": "today", home: "today", style: "you", twin: "you", import: "new" };
+const ALIASES = { "": "today", home: "today", style: "you", twin: "you", import: "new", wrapped: "cards" };
 function parseRoute() {
   const h = (window.location && window.location.hash) || "";
   const [raw, param] = h.replace(/^#\/?/, "").split("/");
@@ -107,6 +111,11 @@ function go(name, param) {
 function show(name, param) {
   // Nothing plays until the model and the engine are on this machine.
   if (home && home.setup && !home.setup.ready && !["setup", "settings", "today"].includes(name)) name = "setup";
+  if (ui.route === "post" && name !== "post") {
+    if (Studio.dirty()) ui.draft = structuredClone(Studio.current());
+    Studio.leave();  // a recording stops, a note stops playing
+  }
+  if (ui.route === "view" && name !== "view") pvStop();
   ui.route = name; ui.param = param;
   if (name !== "game") ui.drag = null;
   document.body.dataset.route = name;
@@ -572,7 +581,7 @@ function renderBots() {
   }));
   const yours = [];
   if (home && home.has_twin) {
-    const myPins = kept("pins", []).map(id => ((home && home.traits) || []).find(t => t.id === id)).filter(Boolean).map(t => t.title);
+    const myPins = myStyles();
     yours.push(botRow({
       faceKey: "you", name: PHONE && home.player ? home.player : "Your Twin",
       era: myPins.length ? segs(myPins.slice(0, 2)) : "YOUR TWIN",
@@ -1166,9 +1175,11 @@ function profileTile(key, meta) {
   return li;
 }
 function renderProfileGrid() {
-  const tab = ui.pfTab || "style", plays = kept("plays", {});
+  const tab = ui.pfTab || "posts", plays = kept("plays", {});
   for (const b of document.querySelectorAll(".pf-tabs [role=tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
-  $("pf-style-panel").hidden = tab !== "style"; $("pf-bots-panel").hidden = tab === "style";
+  $("pf-posts-panel").hidden = tab !== "posts";
+  $("pf-style-panel").hidden = tab !== "style"; $("pf-bots-panel").hidden = tab === "style" || tab === "posts";
+  if (tab === "posts") return void renderPosts();
   if (tab === "style") return;
   let tiles = [], empty = "";
   if (tab === "played") {
@@ -1196,33 +1207,48 @@ function faceTint(el, face) {
   el.style.setProperty("--f-ink", face.ink);
   el.style.setProperty("--f-accent", face.accent);
 }
+// Three numbers, as every profile has them: games read, rating, and how many phones took your
+// Twin once it is public. A number nobody measured shows a dash.
+function renderProfileLine() {
+  const h = home || {}, twin = !!h.has_twin;
+  $("pf-games").textContent = twin && h.games ? n(h.games) : "–";
+  $("pf-rating").textContent = twin && h.rating ? String(h.rating) : "–";
+  $("pf-downloads").textContent = ui.downloads != null ? n(ui.downloads) : "–";
+  $("pf-counts").hidden = !twin;
+}
+// Your name as you write it (else the name your games are under), a bio, up to five links.
+const myName = () => store.get("name", "") || (home && home.player) || "you";
+const myLinks = () => normalLinks(kept("links", []));
+function normalLinks(list) {
+  return (Array.isArray(list) ? list : []).map(l => l && typeof l === "object" ? { t: String(l.t || "").trim().slice(0, 30), u: safeUrl(l.u) } : null)
+    .filter(l => l && l.u).slice(0, 5);
+}
+const safeUrl = Cloud.webLink;
+const linkHost = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+function renderLinks() {
+  const links = myLinks();
+  $("pf-links").replaceChildren(...links.map(l => {
+    const li = document.createElement("li"), a = document.createElement("a");
+    a.href = l.u; a.target = "_blank"; a.rel = "noopener noreferrer";
+    a.innerHTML = `<span class="pf-link-t"></span><span class="pf-link-u machine"></span>`;
+    a.firstChild.textContent = l.t || linkHost(l.u);
+    a.lastChild.textContent = linkHost(l.u).toUpperCase();
+    li.append(a);
+    return li;
+  }));
+  $("pf-links").hidden = !links.length;
+}
 function renderProfile() {
   const h = home || {}, twin = !!h.has_twin, st = h.style || { replies: [], speeds: {} };
   faceTint($("s-you"), faceFor("you"));
-  // the three or four words you chose about yourself, from what your games measured
-  const traits = h.traits || [], pins = kept("pins", []).map(id => traits.find(t => t.id === id)).filter(Boolean);
-  $("pf-pins").replaceChildren(...pins.map(t => {
-    const li = document.createElement("li"), btn = document.createElement("button");
-    btn.type = "button"; btn.title = t.line;
-    btn.innerHTML = `<b></b><span></span>`;
-    btn.querySelector("b").textContent = t.title; btn.querySelector("span").textContent = t.fact;
-    btn.addEventListener("click", () => { ui.wrapStart = traits.findIndex(x => x.id === t.id) + 1; go("wrapped"); });
-    li.append(btn);
-    return li;
-  }));
-  $("pf-unwrap").hidden = !twin || !traits.length;
-  $("pf-unwrap").classList.toggle("again", pins.length > 0);
-  $("pf-unwrap-meta").textContent = pins.length
-    ? `${pins.length} OF ${MAX_PINS} PINNED · EDIT`
-    : `${traits.length} MEASURED · PICK UP TO ${MAX_PINS}`;
-  $("pf-name").textContent = (h.player || "you").toUpperCase();
+  $("pf-name").textContent = myName().toUpperCase();
   $("pf-handle").textContent = h.player ? `@${h.player}` : "";
-  $("pf-games").textContent = twin && h.games ? n(h.games) : "–";
-  $("pf-rating").textContent = twin && h.rating ? String(h.rating) : "–";
+  renderProfileLine();
   const bio = store.get("bio", "");
-  $("pf-bio").textContent = bio || (twin ? "Add a line about your chess." : "");
-  $("pf-bio").classList.toggle("empty", !bio);
-  $("pf-bio").hidden = !twin;
+  $("pf-bio").textContent = bio;
+  $("pf-bio").hidden = !bio;
+  renderLinks();
+  $("pf-bio-add").hidden = !twin || !!bio || myLinks().length > 0;
   const facts = [];
   if (h.signature) facts.push(["As White", `<span class="san">${esc(h.signature.move)}</span>`, `${Math.round(h.signature.share * 100)}% OF YOUR GAMES AS WHITE`]);
   for (const r of st.replies) facts.push([`Against <span class="san">${esc(r.after)}</span>`, `<span class="san">${esc(r.move)}</span>`, `${Math.round(r.share * 100)}% OF THE TIME`]);
@@ -1233,80 +1259,455 @@ function renderProfile() {
   $("pf-style-wrap").hidden = !twin || (!facts.length && !speeds.length);
   renderProfileGrid();
 }
-$("pf-unwrap").addEventListener("click", () => go("wrapped"));
 
-/* ------------------------------------------------------------ your chess, unwrapped */
-// One measured thing per card, in your face's colours, strongest first; pin up to four.
-const MAX_PINS = 4;
-function wrapCards() {
+// The few words your page and your Twin's row carry: the ones you pinned before cards existed,
+// else your three strongest measured traits.
+function myStyles() {
   const traits = (home && home.traits) || [];
-  const name = (home && home.player) || "you";
-  return [
-    { k: `${n((home && home.games) || 0)} GAMES READ`, title: name.toUpperCase(), line: "Here is what they say about you.", fact: "" },
-    ...traits.map((t, i) => ({ ...t, k: `${i + 1} OF ${traits.length}` })),
-    { k: "YOUR PAGE", title: "This is you.", line: "", fact: "", end: true },
-  ];
+  const pinned = kept("pins", []).map(id => traits.find(t => t.id === id)).filter(Boolean);
+  return (pinned.length ? pinned : traits.slice(0, 3)).map(t => t.title);
 }
-function renderWrapped() {
-  const cards = wrapCards(), i = Math.max(0, Math.min(ui.wrapI || 0, cards.length - 1)), c = cards[i];
-  const pins = kept("pins", []);
-  $("wr-dots").replaceChildren(...cards.map((_, k) => Object.assign(document.createElement("li"), { className: k <= i ? "on" : "" })));
-  $("wr-k").textContent = c.k; $("wr-title").textContent = c.title;
-  $("wr-line").textContent = c.end ? (pins.length ? `Tap to adjust your ${MAX_PINS} styles:` : `Tap up to ${MAX_PINS} styles to pin on your page:`) : c.line;
-  $("wr-fact").textContent = c.end ? `${pins.length} OF ${MAX_PINS} PINNED` : c.fact;
-  const all = (home && home.traits) || [];
-  $("wr-all").hidden = !c.end;
-  $("wr-all").replaceChildren(...(c.end ? all.map(t => {
-    const li = document.createElement("li"), b = document.createElement("button");
-    const isOn = pins.includes(t.id);
-    b.type = "button"; b.textContent = t.title;
-    b.setAttribute("aria-pressed", String(isOn));
-    b.disabled = !isOn && pins.length >= MAX_PINS;
-    b.addEventListener("click", e => {
-      e.stopPropagation();
-      const cur = kept("pins", []);
-      keep("pins", cur.includes(t.id) ? cur.filter(x => x !== t.id) : [...cur, t.id].slice(0, MAX_PINS));
-      renderWrapped();
-    });
-    li.append(b);
+
+/* ------------------------------------------------------------ your cards */
+// Each measured thing about you as a square picture in your face's colours (cards.js). The
+// studio picks the words, the layout and the colours; the picture leaves as a PNG or as an
+// image tag for your own site. Every look is kept per card on this device.
+const cardUi = { id: null };
+let measureCtx = null, fontsReady = null;
+const measure = (t, font) => { const c = (measureCtx ||= document.createElement("canvas").getContext("2d")); c.font = font; return c.measureText(t).width; };
+// canvas text uses only fonts already loaded: wait for the three before the first card
+const cardFonts = () => (fontsReady ||= document.fonts
+  ? Promise.all([C.FONTS.pixel(40), C.FONTS.serif(40), C.FONTS.mono(40)].map(f => document.fonts.load(f).catch(() => null)))
+  : Promise.resolve());
+const cardList = () => C.cards(home, store.get("bio", ""));
+const cardHandle = () => (home && home.player) || "";
+const cardStyle = (id, i) => C.style(kept("card-styles", {})[id], i);
+function setCardStyle(id, patch) {
+  const all = kept("card-styles", {});
+  keep("card-styles", { ...all, [id]: { ...(all[id] || {}), ...patch } });
+}
+function cardOps(card, i, over = {}) {
+  return C.build(card, { ...cardStyle(card.id, i), ...over, face: faceFor("you"), handle: cardHandle() }, measure);
+}
+function drawCard(canvas, ops) {
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  C.paint(ctx, ops, canvas.width / C.SIZE);
+}
+function cardCanvas(px, ops) {
+  const c = document.createElement("canvas");
+  c.width = c.height = px;
+  drawCard(c, ops);
+  return c;
+}
+// Your posts, newest first, then what your games measured, three to a row. The first square
+// makes a new post.
+const myPosts = () => (Array.isArray(kept("posts", [])) ? kept("posts", []) : []).map(P.normalize).filter(Boolean);
+const postCtx = () => ({ face: faceFor("you"), handle: cardHandle(), rating: (home && home.rating) || 0 });
+function postCanvas(post, px) {
+  const c = document.createElement("canvas");
+  c.width = c.height = px;
+  P.paint(c.getContext("2d"), P.layout(post, postCtx(), measure).ops, px / P.SIZE);
+  return c;
+}
+async function renderPosts() {
+  const twin = !!(home && home.has_twin);
+  $("pf-posts-panel").hidden = !twin || (ui.pfTab || "posts") !== "posts";
+  if (!twin) return;
+  await cardFonts();
+  if (ui.route !== "you") return;
+  const tile = (href, label, canvas) => {
+    const li = document.createElement("li"), a = document.createElement("a");
+    a.className = "pf-post"; a.href = href; a.setAttribute("aria-label", label);
+    if (canvas) { canvas.setAttribute("aria-hidden", "true"); a.append(canvas); }
+    li.append(a);
     return li;
-  }) : []));
-  const pinnable = !!c.id, on = pinnable && pins.includes(c.id);
-  $("wr-pin").hidden = !pinnable;
-  $("wr-pin").setAttribute("aria-pressed", String(on));
-  $("wr-pin").textContent = on ? "Pinned" : pins.length >= MAX_PINS ? `Your page holds ${MAX_PINS}` : "Pin to my page";
-  $("wr-pin").disabled = !on && pins.length >= MAX_PINS;
-  $("wr-next").textContent = c.end ? "See your page" : "Next";
-  const card = $("wr-card");
-  card.classList.remove("in"); void card.offsetWidth; card.classList.add("in");
+  };
+  const make = tile("#/post", "Make a post");
+  make.firstChild.classList.add("pf-make");
+  make.firstChild.innerHTML = `<span class="pf-plus" aria-hidden="true">+</span><span class="pf-make-t">New post</span>`;
+  const px = Math.min(432, Math.ceil(((document.querySelector(".pf-posts")?.clientWidth || 600) / 3) * (window.devicePixelRatio || 1)));
+  const mine = myPosts();
+  const posts = mine.sort((a, b) => b.made - a.made).map(p => {
+    const li = tile(`#/view/${p.id}`, P.describe(p, cardHandle()), postCanvas(p, px));
+    if (p.voice) li.firstChild.insertAdjacentHTML("beforeend", `<span class="pf-voice-mark" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M1 5v2M3.5 3v6M6 1v10M8.5 3.5v5M11 5v2" stroke="currentColor" stroke-width="1.4"/></svg></span>`);
+    return li;
+  });
+  // sounds recorded and never posted, or left by deleted posts, go
+  V.prune(new Set([...mine, ui.draft].filter(p => p && p.voice).map(p => p.voice.id))).catch(() => {});
+  const hidden = new Set(kept("hidden-cards", [])), all = cardList();
+  const cards = all.map((card, i) => [card, i]).filter(([card]) => !hidden.has(card.id)).map(([card, i]) => {
+    const li = tile(`#/cards/${encodeURIComponent(card.id)}`, C.describe(card, cardHandle()), cardCanvas(px, cardOps(card, i)));
+    li.firstChild.classList.add("pf-measured");
+    return li;
+  });
+  $("pf-posts").replaceChildren(make, ...posts, ...cards);
+  const n = all.length - cards.length;
+  $("pf-hidden").hidden = !n;
+  $("pf-hidden-n").textContent = `${plural(n, "card")} from your games hidden.`;
 }
-function wrapStep(d) {
-  const last = wrapCards().length - 1;
-  if (d > 0 && (ui.wrapI || 0) >= last) return go("you");
-  ui.wrapI = Math.max(0, (ui.wrapI || 0) + d);
-  renderWrapped();
+$("pf-unhide").addEventListener("click", () => { keep("hidden-cards", []); renderPosts(); });
+// A measured card you don't want on your page goes, and can come back from under the grid.
+$("cd-hide").addEventListener("click", () => {
+  const { card } = currentCard(), hidden = new Set(kept("hidden-cards", []));
+  if (hidden.has(card.id)) { hidden.delete(card.id); keep("hidden-cards", [...hidden]); return void renderCards(); }
+  hidden.add(card.id); keep("hidden-cards", [...hidden]);
+  ui.pfTab = "posts"; go("you");
+});
+function cardNotice(text, ok = true) {
+  $("cd-notice").hidden = !text;
+  $("cd-notice").textContent = text || "";
+  $("cd-notice").classList.toggle("ok", ok);
 }
-$("wr-next").addEventListener("click", () => wrapStep(1));
-$("wr-close").addEventListener("click", () => go("you"));
-// tap the left third to go back, anywhere else to go on, as stories do
-$("wr-card").addEventListener("click", e => { const r = $("wr-card").getBoundingClientRect(); wrapStep(e.clientX - r.left < r.width / 3 ? -1 : 1); });
-$("wr-pin").addEventListener("click", () => {
-  const c = wrapCards()[ui.wrapI || 0], pins = kept("pins", []);
-  if (!c.id) return;
-  keep("pins", pins.includes(c.id) ? pins.filter(x => x !== c.id) : [...pins, c.id].slice(0, MAX_PINS));
-  renderWrapped();
+function currentCard() {
+  const list = cardList();
+  let i = list.findIndex(c => c.id === cardUi.id);
+  if (i < 0) { i = 0; cardUi.id = list[0].id; }
+  return { list, i, card: list[i] };
+}
+function radio(label, on, onPick, canvas) {
+  const b = document.createElement("button");
+  b.type = "button"; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on));
+  b.setAttribute("aria-label", label); b.title = label;
+  if (canvas) { canvas.setAttribute("aria-hidden", "true"); b.append(canvas); }
+  b.addEventListener("click", onPick);
+  return b;
+}
+function renderCards() {
+  const { list, i, card } = currentCard(), st = cardStyle(card.id, i), face = faceFor("you");
+  $("cd-count").textContent = `${i + 1} OF ${list.length}`;
+  $("cd-hide").textContent = kept("hidden-cards", []).includes(card.id) ? "Show on my page" : "Hide from my page";
+  drawCard($("cd-big"), cardOps(card, i));
+  $("cd-big").setAttribute("aria-label", C.describe(card, cardHandle()));
+  $("cd-quotes").replaceChildren(...list.map((c, k) => {
+    const li = document.createElement("li");
+    li.append(radio(c.title, k === i, () => { cardUi.id = c.id; cardNotice(null); renderCards(); }, cardCanvas(216, cardOps(c, k))));
+    return li;
+  }));
+  $("cd-layouts").replaceChildren(...C.LAYOUTS.map(([id, label]) => {
+    const b = radio(label, st.layout === id, () => { setCardStyle(card.id, { layout: id }); renderCards(); }, cardCanvas(216, cardOps(card, i, { layout: id })));
+    b.append(Object.assign(document.createElement("span"), { textContent: label }));
+    return b;
+  }));
+  $("cd-schemes").replaceChildren(...C.SCHEMES.map(([id, label]) => {
+    const c = C.colours(id, face), b = radio(label, st.scheme === id, () => { setCardStyle(card.id, { scheme: id }); renderCards(); });
+    b.className = "cd-scheme";
+    b.style.setProperty("--s-bg", c.bg); b.style.setProperty("--s-fg", c.fg); b.style.setProperty("--s-ac", c.accent);
+    b.innerHTML = `<i aria-hidden="true"></i><span></span>`;
+    b.querySelector("span").textContent = label;
+    return b;
+  }));
+  // keep the chosen words in view in their strip
+  const on = $("cd-quotes").children[i];
+  if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "center", behavior: reducedMotion ? "auto" : "smooth" });
+}
+const cardFile = card => `you-vs-you-${String(card.title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "card"}.png`;
+const fullCard = () => { const { card, i } = currentCard(); return { card, canvas: cardCanvas(C.SIZE, cardOps(card, i)) }; };
+const pngOf = canvas => new Promise(r => canvas.toBlob(r, "image/png"));
+// The phone app shares through the system sheet when it can write a file; a browser downloads.
+async function shareCardFile(blob, name, title) {
+  const fs = globalThis.Capacitor?.Plugins?.Filesystem, share = globalThis.Capacitor?.Plugins?.Share;
+  if (fs && share) {
+    const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
+    const { uri } = await fs.writeFile({ path: name, data, directory: "CACHE" });
+    await share.share({ title, files: [uri], dialogTitle: "Share your picture" });
+    return true;
+  }
+  const file = typeof File === "function" ? new File([blob], name, { type: blob.type || "image/png" }) : null;
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title }); return true; }
+  return false;
+}
+// The phone hands the picture to the share sheet; a computer downloads it. Returns what to say.
+async function shareImage(blob, name, title) {
+  if (PHONE) {
+    try { if (await shareCardFile(blob, name, title)) return ""; }
+    catch (e) { if (/cancel/i.test(String(e && e.message))) return ""; }
+    throw new Error("This phone can't save pictures from the app yet. Copy the embed code instead.");
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  return `Saving ${name}, 1080 × 1080.`;
+}
+$("cd-save").addEventListener("click", async () => {
+  const b = $("cd-save"); b.disabled = true;
+  try {
+    const { card, canvas } = fullCard(), blob = await pngOf(canvas);
+    const said = await shareImage(blob, cardFile(card), card.title);
+    cardNotice(said || null);
+  } catch (e) { cardNotice(e.message || String(e), false); }
+  finally { b.disabled = false; }
+});
+$("cd-embed").addEventListener("click", async () => {
+  const { card, canvas } = fullCard();
+  const code = C.embed(canvas.toDataURL("image/png"), card, cardHandle());
+  $("cd-code").value = code;
+  $("cd-code-wrap").hidden = false;
+  try {
+    await navigator.clipboard.writeText(code);
+    cardNotice("Copied. Paste it into your site's HTML; it needs no other file.");
+  } catch (e) {
+    $("cd-code-wrap").open = true; $("cd-code").focus(); $("cd-code").select();
+    cardNotice("Select the code below and copy it.", false);
+  }
+});
+// left and right walk the cards, as a strip of pictures should
+$("cd-big").addEventListener("keydown", e => {
+  const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!d) return;
+  const { list, i } = currentCard();
+  cardUi.id = list[(i + d + list.length) % list.length].id; renderCards();
+});
+{  // a swipe on the big card moves to the next words
+  let x0 = null;
+  $("cd-big").addEventListener("pointerdown", e => { x0 = e.clientX; });
+  $("cd-big").addEventListener("pointerup", e => {
+    if (x0 === null || Math.abs(e.clientX - x0) < 40) { x0 = null; return; }
+    const { list, i } = currentCard(), d = e.clientX < x0 ? 1 : -1; x0 = null;
+    cardUi.id = list[(i + d + list.length) % list.length].id; cardNotice(null); renderCards();
+  });
+}
+$("cd-big").tabIndex = 0;
+
+/* ------------------------------------------------------------ your posts */
+// Kept on this device as small lists of items (posts.js), newest first, at most sixty.
+function savePost(post) {
+  const all = myPosts().filter(p => p.id !== post.id);
+  all.unshift(post);
+  keep("posts", all.slice(0, P.MAX_POSTS));
+}
+function deletePost(id) {
+  const gone = myPosts().find(p => p.id === id);
+  keep("posts", myPosts().filter(p => p.id !== id));
+  if (gone && gone.voice) V.deleteAudio(gone.voice.id).catch(() => {});
+}
+// What the studio offers from your games: every measured card as a template, every line in your voice.
+function studioCtx(isNew) {
+  const list = cardList();
+  return { ...postCtx(), measure, phone: PHONE, isNew,
+    words: list.filter(c => !c.name).map(c => ({ title: c.title, line: c.line })),
+    templates: list.slice(0, 8).map((card, i) => ({ label: card.title, scheme: cardStyle(card.id, i).scheme, ops: cardOps(card, i) })),
+    guides: store.get("guides", "thirds"), setGuides: g => store.set("guides", g),
+    onSave(post) {
+      try { savePost(post); } catch { return void notice("ps-notice", "This device is out of room for posts. Delete an old one first."); }
+      ui.posted = post.id;
+      go("view", post.id);
+    } };
+}
+const notice = (id, text) => { $(id).hidden = !text; $(id).textContent = text || ""; $(id).classList.remove("ok"); };
+
+/* ------------------------------------------------------------ a post, posted */
+// Made, then posted, and only then shared: as a picture or as an embed, as it was posted.
+const viewUi = { id: null };
+const viewed = () => myPosts().find(p => p.id === viewUi.id);
+function renderView() {
+  const post = viewed();
+  if (!post) return void go("you");
+  const just = ui.posted === post.id;
+  ui.posted = null;
+  const c = $("pv-big");
+  c.getContext("2d").clearRect(0, 0, P.SIZE, P.SIZE);
+  P.paint(c.getContext("2d"), P.layout(post, postCtx(), measure).ops);
+  c.setAttribute("aria-label", P.describe(post, cardHandle()));
+  $("pv-title").textContent = just ? "Posted" : "Your post";
+  const d = new Date(post.made), two = v => String(v).padStart(2, "0");  // the day it was posted, where you are
+  $("pv-when").textContent = post.made ? `POSTED ${two(d.getDate())}.${two(d.getMonth() + 1)}.${String(d.getFullYear()).slice(2)}` : "";
+  $("pv-lede").hidden = !just;
+  $("pv-save").textContent = PHONE ? "Share image" : "Save image";
+  $("pv-edit").href = `#/post/${post.id}`;
+  $("pv-code-wrap").hidden = true;
+  notice("pv-notice", null);
+  renderVoice(post);
+}
+// A voice note plays here, its waveform scrolling past the line as it does while recording.
+const pv = { audio: null, speed: 1, frame: 0, levels: [], pos: 0 };
+function pvStop() {
+  cancelAnimationFrame(pv.frame);
+  if (pv.audio) { pv.audio.pause(); URL.revokeObjectURL(pv.audio.src); pv.audio = null; }
+}
+{  // a waveform is drawn in pixels: draw it again when the window or the light changes
+  let queued = 0;
+  const again = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(() => {
+    if (ui.route === "view" && viewed()?.voice) pvDraw();
+    if (ui.route === "post") Studio.redraw();
+  }); };
+  window.addEventListener("resize", again);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", again);
+}
+function pvDraw() {
+  const cv = $("pv-wave"), dpr = Math.min(3, window.devicePixelRatio || 1), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+  if (!w || !h) return;
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const css = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+  V.drawWave(cv.getContext("2d"), w, h, pv.levels, { progress: pv.pos, dpr,
+    colours: { ink: css("--ink"), faint: css("--rule"), rest: css("--ink-3"), line: pv.audio && !pv.audio.paused ? css("--human") : css("--ink-2") } });
+}
+{  // the waveform is the seek bar
+  let seeking = false;
+  const seek = e => {
+    const v = viewed()?.voice;
+    if (!v) return;
+    pv.pos = V.at(e, $("pv-wave"));
+    if (pv.audio) pv.audio.currentTime = pv.pos * v.ms / 1000;
+    $("pv-time").textContent = V.clock(pv.pos * v.ms);
+    pvDraw();
+  };
+  $("pv-wave").addEventListener("pointerdown", e => { seeking = true; try { $("pv-wave").setPointerCapture(e.pointerId); } catch { /* fine */ } seek(e); });
+  $("pv-wave").addEventListener("pointermove", e => { if (seeking) seek(e); });
+  $("pv-wave").addEventListener("pointerup", () => { seeking = false; });
+  $("pv-wave").addEventListener("pointercancel", () => { seeking = false; });
+}
+function renderVoice(post) {
+  pvStop();
+  const v = post.voice;
+  $("pv-voice").hidden = !v;
+  if (!v) return;
+  pv.levels = V.decodePeaks(v.peaks); pv.speed = 1; pv.pos = 0;
+  $("pv-vtitle").textContent = v.title || "";
+  $("pv-vtitle").hidden = !v.title;
+  $("pv-time").textContent = "0:00"; $("pv-len").textContent = ` / ${V.clock(v.ms)}`;
+  $("pv-play").textContent = "Play"; $("pv-speed").textContent = "1×";
+  $("pv-words").textContent = v.words || "";
+  $("pv-words").hidden = !v.words;
+  requestAnimationFrame(() => pvDraw());
+}
+$("pv-play").addEventListener("click", async () => {
+  const v = viewed()?.voice;
+  if (!v) return;
+  if (pv.audio && !pv.audio.paused) { pv.audio.pause(); $("pv-play").textContent = "Play"; return pvDraw(); }
+  if (!pv.audio) {
+    const blob = await V.getAudio(v.id).catch(() => null);
+    if (!blob) return pvSay("This note's sound isn't on this device.", false);
+    pv.audio = await V.player(blob);
+    pv.audio.onended = () => { $("pv-play").textContent = "Play"; cancelAnimationFrame(pv.frame); pv.pos = 1; pvDraw(); };
+  }
+  pv.audio.currentTime = pv.pos >= 0.995 ? 0 : pv.pos * v.ms / 1000;
+  pv.audio.playbackRate = pv.speed;
+  try { await pv.audio.play(); } catch { return pvSay("This device couldn't play the note.", false); }
+  $("pv-play").textContent = "Pause";
+  const loop = () => {
+    if (!pv.audio || pv.audio.paused) return;
+    $("pv-time").textContent = V.clock(pv.audio.currentTime * 1000);
+    pv.pos = Math.min(1, pv.audio.currentTime * 1000 / Math.max(1, v.ms));
+    pvDraw();
+    pv.frame = requestAnimationFrame(loop);
+  };
+  loop();
+});
+$("pv-speed").addEventListener("click", () => {
+  pv.speed = pv.speed === 1 ? 0.75 : pv.speed === 0.75 ? 0.5 : 1;
+  if (pv.audio) pv.audio.playbackRate = pv.speed;
+  $("pv-speed").textContent = `${pv.speed}×`;
+});
+const audioExt = mime => (/mp4|aac/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : "webm");
+$("pv-audio").addEventListener("click", async () => {
+  const v = viewed()?.voice, blob = v && await V.getAudio(v.id).catch(() => null);
+  if (!blob) return pvSay("This note's sound isn't on this device.", false);
+  try { pvSay((await shareImage(blob, `you-vs-you-voice-${v.id}.${audioExt(v.mime)}`, "A voice note")).replace("1080 × 1080", V.clock(v.ms)) || null); }
+  catch (e) { pvSay(e.message || String(e), false); }
+});
+const viewCanvas = () => { const c = document.createElement("canvas"); c.width = c.height = P.SIZE; P.paint(c.getContext("2d"), P.layout(viewed(), postCtx(), measure).ops); return c; };
+const pvSay = (text, ok = true) => { notice("pv-notice", text); $("pv-notice").classList.toggle("ok", ok); };
+$("pv-save").addEventListener("click", async () => {
+  const b = $("pv-save"); b.disabled = true;
+  try {
+    const blob = await pngOf(viewCanvas());
+    pvSay((await shareImage(blob, `you-vs-you-post-${viewUi.id}.png`, P.describe(viewed(), cardHandle()))) || null);
+  } catch (e) { pvSay(e.message || String(e), false); }
+  finally { b.disabled = false; }
+});
+$("pv-embed").addEventListener("click", async () => {
+  const alt = P.describe(viewed(), cardHandle()).replace(/[&"<>]/g, ch => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" })[ch]);
+  const img = `<img src="${viewCanvas().toDataURL("image/png")}" alt="${alt}" width="540" height="540" style="max-width:100%;height:auto;display:block">`;
+  const v = viewed().voice, blob = v && await V.getAudio(v.id).catch(() => null);
+  // a voice note embeds with its sound: one figure, the picture over a player, nothing else to host
+  const code = blob ? `<figure style="margin:0;max-width:540px">${img}<audio controls preload="none" src="${await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); })}" style="width:100%;margin-top:8px"></audio></figure>` : img;
+  $("pv-code").value = code; $("pv-code-wrap").hidden = false;
+  try { await navigator.clipboard.writeText(code); pvSay("Copied. Paste it into your site's HTML; it needs no other file."); }
+  catch { $("pv-code-wrap").open = true; $("pv-code").focus(); $("pv-code").select(); pvSay("Select the code below and copy it.", false); }
+});
+armed($("pv-delete"), "Tap again to delete it", () => { deletePost(viewUi.id); ui.pfTab = "posts"; go("you"); });
+// A measured card, made yours: its words and face become items you can move and change.
+$("cd-edit").addEventListener("click", () => {
+  const { card, i } = currentCard(), st = cardStyle(card.id, i);
+  const post = P.fromCard(cardOps(card, i), { scheme: st.scheme, colours: C.colours(st.scheme, faceFor("you")), measure });
+  ui.draft = post;
+  go("post");
 });
 
-$("pf-bio").addEventListener("click", () => {
-  $("pf-bio-in").value = store.get("bio", "");
-  $("pf-bio").hidden = true; $("pf-bio-form").hidden = false; $("pf-bio-in").focus();
+/* ------------------------------------------------------------ edit profile */
+// A bio drafted from the strongest things your games measured, in your voice, under 160.
+function draftBio() {
+  const lines = cardList().filter(c => !c.name).map(c => c.line.trim()).filter(Boolean);
+  let out = "";
+  for (const l of lines) {
+    const next = out ? `${out} ${l}` : l;
+    if (next.length > 160) continue;
+    out = next;
+    if (out.length > 90) break;
+  }
+  return out;
+}
+const edLinks = { list: [] };
+function renderEdLinks() {
+  const list = edLinks.list;
+  $("ed-links").replaceChildren(...list.map((l, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<div class="ed-link-in"><label class="sr-only" for="ed-t${i}">Title of link ${i + 1}</label><input id="ed-t${i}" class="ed-t" type="text" maxlength="30" placeholder="Title">
+      <label class="sr-only" for="ed-u${i}">Address of link ${i + 1}</label><input id="ed-u${i}" class="ed-u" type="url" inputmode="url" maxlength="200" placeholder="yoursite.com" autocomplete="url" spellcheck="false" autocapitalize="off"></div>
+      <div class="ed-link-do"><button type="button" class="ed-ico" data-do="up" aria-label="Move link ${i + 1} up"${i ? "" : " disabled"}>↑</button><button type="button" class="ed-ico" data-do="down" aria-label="Move link ${i + 1} down"${i < list.length - 1 ? "" : " disabled"}>↓</button><button type="button" class="ed-ico" data-do="remove" aria-label="Remove link ${i + 1}">×</button></div>`;
+    li.querySelector(".ed-t").value = l.t; li.querySelector(".ed-u").value = l.u;
+    li.querySelector(".ed-t").addEventListener("input", e => { l.t = e.target.value; });
+    li.querySelector(".ed-u").addEventListener("input", e => { l.u = e.target.value; e.target.removeAttribute("aria-invalid"); });
+    for (const b of li.querySelectorAll("[data-do]")) b.addEventListener("click", () => {
+      const d = b.dataset.do;
+      if (d === "remove") list.splice(i, 1);
+      else { const j = d === "up" ? i - 1 : i + 1; [list[i], list[j]] = [list[j], list[i]]; }
+      renderEdLinks();
+      const focus = $("ed-links").children[Math.min(d === "up" ? i - 1 : d === "down" ? i + 1 : i, list.length - 1)];
+      (focus?.querySelector(`[data-do="${d === "remove" ? "remove" : d}"]:not(:disabled)`) || focus?.querySelector(".ed-t") || $("ed-add")).focus();
+    });
+    return li;
+  }));
+  $("ed-add").hidden = list.length >= 5;
+}
+function renderEdit() {
+  $("ed-name").value = store.get("name", "");
+  $("ed-name").placeholder = (home && home.player) || "Your name";
+  $("ed-handle").textContent = home && home.player ? `YOUR GAMES ARE UNDER @${home.player.toUpperCase()}` : "";
+  $("ed-bio").value = store.get("bio", "");
+  $("ed-bio-n").textContent = `${$("ed-bio").value.length} / 160`;
+  $("ed-draft").hidden = !draftBio();
+  edLinks.list = myLinks().map(l => ({ ...l }));
+  if (!edLinks.list.length) edLinks.list.push({ t: "", u: "" });
+  renderEdLinks();
+  notice("ed-notice", null);
+}
+$("ed-bio").addEventListener("input", () => { $("ed-bio-n").textContent = `${$("ed-bio").value.length} / 160`; });
+$("ed-draft").addEventListener("click", () => {
+  $("ed-bio").value = draftBio(); $("ed-bio").dispatchEvent(new Event("input")); $("ed-bio").focus();
 });
-$("pf-bio-form").addEventListener("submit", e => {
+$("ed-add").addEventListener("click", () => {
+  if (edLinks.list.length >= 5) return;
+  edLinks.list.push({ t: "", u: "" }); renderEdLinks();
+  $("ed-links").lastElementChild.querySelector(".ed-t").focus();
+});
+$("ed-form").addEventListener("submit", e => {
   e.preventDefault();
-  store.set("bio", $("pf-bio-in").value.trim().slice(0, 160));
-  $("pf-bio-form").hidden = true; $("pf-bio").hidden = false;
-  renderProfile();
+  const rows = edLinks.list.filter(l => l.t.trim() || l.u.trim());
+  const bad = rows.findIndex(l => !safeUrl(l.u));
+  if (bad >= 0) {
+    const i = edLinks.list.indexOf(rows[bad]), input = $("ed-u" + i);
+    input.setAttribute("aria-invalid", "true"); input.focus();
+    return notice("ed-notice", rows[bad].u.trim() ? "That address doesn't look like a web link. Try one like yoursite.com." : "Add the address for this link, or remove it.");
+  }
+  store.set("name", $("ed-name").value.trim().slice(0, 40));
+  store.set("bio", $("ed-bio").value.trim().replace(/\s+/g, " ").slice(0, 160));
+  keep("links", rows.map(l => ({ t: l.t.trim().slice(0, 30), u: safeUrl(l.u) })));
+  go("you");
 });
+
 $("pf-share").addEventListener("click", () => (me ? $("acct-publish") : $("acct-in")).click());
 
 const ENTER = {
@@ -1327,14 +1728,38 @@ const ENTER = {
     else renderLesson();
   },
   async bots() { await loadHome(); renderBots(); },
-  async wrapped() {
+  async cards(param) {
     await loadHome();
-    const f = faceFor("you"), ok = F.contrast(f.ink, f.ground) >= 4.5;
-    // your face's own pair when it reads well; else the room's ink on the room's paper
-    $("s-wrapped").style.setProperty("--w-bg", ok ? f.ground : "var(--bg)");
-    $("s-wrapped").style.setProperty("--w-ink", ok ? f.ink : "var(--ink)");
-    $("s-wrapped").style.setProperty("--w-accent", f.accent);
-    ui.wrapI = ui.wrapStart || 0; ui.wrapStart = 0; renderWrapped();
+    if (!(home && home.has_twin)) { go("you"); return; }
+    if (param) cardUi.id = param;
+    $("cd-save").textContent = PHONE ? "Share image" : "Save image";
+    $("cd-code-wrap").hidden = true; cardNotice(null);
+    await cardFonts();
+    if (ui.route === "cards") renderCards();
+  },
+  async post(param) {
+    await loadHome();
+    if (!(home && home.has_twin)) { go("you"); return; }
+    await cardFonts();
+    if (ui.route !== "post") return;
+    // a post you left unsaved comes back as you left it
+    const old = param ? myPosts().find(p => p.id === param) : null, draft = ui.draft;
+    ui.draft = null;
+    if (param && !old) { go("you"); return; }
+    const post = (draft && (!old || draft.id === old.id) ? draft : old) || P.blank();
+    Studio.openStudio(post, studioCtx(!myPosts().some(p => p.id === post.id)));
+  },
+  async view(id) {
+    await loadHome();
+    await cardFonts();
+    if (ui.route !== "view") return;
+    viewUi.id = id;
+    renderView();
+  },
+  async edit() {
+    await loadHome();
+    if (!(home && home.has_twin)) { go("you"); return; }
+    renderEdit();
   },
   async link(id) { await renderLink(id); },
   async home() { await loadHome(); renderHome(); },
@@ -1578,13 +2003,15 @@ async function renderAccount() {
   if (twin) try { mine = await Cloud.botInfo(`twin-${me.uid}`); } catch { mine = null; }
   profileState(!twin ? "" : mine ? "Public" : "Private", twin);
   $("pf-state").classList.toggle("public", !!mine);
-  $("pf-share").textContent = mine ? "Share your profile" : "Publish your profile";
-  if (mine) Cloud.downloads(mine.id).then(d => { $("pf-downloads").textContent = n(d); }).catch(() => {});
+  $("pf-share").setAttribute("aria-label", mine ? "Share your profile" : "Publish your profile");
+  $("pf-share").title = mine ? "Share your profile" : "Publish your profile";
+  ui.downloads = null;
+  if (mine) Cloud.downloads(mine.id).then(d => { ui.downloads = d; renderProfileLine(); }).catch(() => {});
   $("acct-unshare").hidden = !mine;
   $("acct-publish").textContent = mine ? "Share your link" : "Share your Twin";
   // the link keeps its case: a bot's id is case-sensitive
   $("acct-pub").innerHTML = mine ? `<span class="link-text">${esc(Cloud.shareUrl(mine.id).replace(/^https:\/\//, ""))}</span> · VERSION ${mine.version}` : "";
-  $("acct-as").textContent = twin ? `Your page shows your name (${me.name || "your Google name"}), your line, your rating and your style. Anyone with the link can play your Twin. Your games stay on your computer.` : "";
+  $("acct-as").textContent = twin ? `Your page shows your name (${store.get("name", "") || me.name || "your Google name"}), your bio, your links, your rating and your style. Anyone with the link can play your Twin. Your games stay on your computer.` : "";
 }
 async function acctDo(btn, fn) {
   btn.disabled = true; acctNotice(null);
@@ -1599,14 +2026,14 @@ $("acct-off").addEventListener("click", () => acctDo($("acct-off"), () => Cloud.
 // the link is shared again as it is.
 $("acct-publish").addEventListener("click", () => acctDo($("acct-publish"), async () => {
   const fc = faceFor("you");
-  const built = `${(home && home.built) || ""}|${store.get("bio", "")}|${store.get("pins", "")}|${F.encode(F.grid(fc))}|${fc.ink}${fc.ground}${fc.accent}`, id = `twin-${me.uid}`;
+  const built = `${(home && home.built) || ""}|${store.get("name", "")}|${store.get("bio", "")}|${store.get("links", "")}|${store.get("pins", "")}|${F.encode(F.grid(fc))}|${fc.ink}${fc.ground}${fc.accent}`, id = `twin-${me.uid}`;
   if (store.get("shared-built", "") === built && (await Cloud.botInfo(id).catch(() => null))) return shareLink(Cloud.shareUrl(id));
   const t = await request("/api/twinfile");
   if (!t.ok) throw new Error(t.data.error);
   const st = (home && home.style) || {};
   const f = faceFor("you"), face = { ink: f.ink, ground: f.ground, accent: f.accent, px: F.encode(F.grid(f)) };
-  const r = await Cloud.publishTwin(me, t.data, null, home && home.signature, { bio: store.get("bio", ""), speeds: st.speeds || {}, face,
-    styles: kept("pins", []).map(id => ((home && home.traits) || []).find(t => t.id === id)).filter(Boolean).map(t => t.title) });
+  const r = await Cloud.publishTwin(me, t.data, null, home && home.signature, { name: store.get("name", ""), bio: store.get("bio", ""), links: myLinks(), speeds: st.speeds || {}, face,
+    styles: myStyles() });
   store.set("shared-built", built);
   await shareLink(Cloud.shareUrl(r.id));
 }));

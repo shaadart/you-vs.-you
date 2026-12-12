@@ -58,6 +58,12 @@ h1 .who.px-name { font: 500 .92em/1 var(--pixel); font-style: normal; color: var
 @media (prefers-reduced-motion: no-preference) { .plate:not([hidden]) { animation: settle .8s var(--ease) both; } }
 .facts { margin-top: 18px; }
 .bio { margin: 18px 0 0; max-width: 36ch; font: italic 400 clamp(20px, 2vw, 24px)/1.4 var(--serif); color: var(--ink); }
+.links { margin: 14px 0 0; padding: 0; list-style: none; }
+.links a { display: inline-flex; align-items: baseline; gap: 12px; min-height: 36px; padding: 6px 0; color: var(--ink); text-decoration: none; }
+.links .t { font: 500 16px/1.3 var(--sans, system-ui, sans-serif); text-decoration: underline; text-underline-offset: 4px;
+  text-decoration-color: color-mix(in srgb, var(--f-accent, var(--human)) 60%, var(--rule)); }
+.links a:hover .t { text-decoration-color: var(--ink); }
+.links .u { font: 400 11px/1 var(--mono); letter-spacing: .08em; color: var(--ink-3); }
 .styles { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
 .styles li { padding: 8px 12px; border-radius: 8px; font: 500 16px/1 var(--pixel);
   background: color-mix(in srgb, var(--f-ground, var(--surface)) 70%, var(--surface));
